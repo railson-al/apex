@@ -1,0 +1,237 @@
+use std::path::Path;
+use std::process::Command;
+use std::time::Duration;
+
+use asaf_core::Store;
+use asaf_protocol::{methods as m, Message, Project, Role, Thread, Worktree};
+use asafd::Daemon;
+use serde_json::{json, Value};
+
+fn git(dir: &Path, args: &[&str]) {
+    assert!(Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .status()
+        .unwrap()
+        .success());
+}
+
+fn repo() -> tempfile::TempDir {
+    let d = tempfile::tempdir().unwrap();
+    git(d.path(), &["init", "-q", "-b", "main"]);
+    git(
+        d.path(),
+        &[
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "user.name=t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "init",
+        ],
+    );
+    std::fs::write(d.path().join("README.md"), "oi").unwrap();
+    d
+}
+
+fn fixture_daemon() -> Daemon {
+    let fx = format!(
+        "{}/../asaf-agents/tests/fixtures/claude.jsonl",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    Daemon::new(Store::in_memory().unwrap()).with_spec_hook(move |mut s| {
+        s.program = "cat".into();
+        s.args = vec![fx.clone()];
+        s
+    })
+}
+
+async fn call<T: serde::de::DeserializeOwned>(d: &Daemon, method: &str, params: Value) -> T {
+    serde_json::from_value(
+        d.handle(method, params)
+            .await
+            .unwrap_or_else(|e| panic!("{method}: {e:?}")),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn full_flow_project_worktree_thread() {
+    let r = repo();
+    let d = fixture_daemon();
+    let proj: Project = call(&d, m::PROJECT_ADD, json!({"path": r.path()})).await;
+
+    let wts: Vec<Worktree> = call(
+        &d,
+        m::WORKTREE_ADD,
+        json!({"project_id": proj.id, "branch": "feat/a"}),
+    )
+    .await;
+    assert_eq!(wts.len(), 2);
+    let wt = wts.iter().find(|w| !w.is_main).unwrap().path.clone();
+
+    let th: Thread = call(
+        &d,
+        m::THREAD_CREATE,
+        json!({"project_id": proj.id, "worktree_path": wt}),
+    )
+    .await;
+    let mut notes = d.subscribe();
+    let _: Message = call(
+        &d,
+        m::THREAD_SEND,
+        json!({"id": th.id, "text": "liste os arquivos"}),
+    )
+    .await;
+
+    // aguarda o estado voltar para idle
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let n: Value = serde_json::from_str(&notes.recv().await.unwrap()).unwrap();
+            if n["method"] == m::EV_THREAD_STATE && n["params"]["state"] == "idle" {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("turno não terminou");
+
+    let msgs: Vec<Message> = call(&d, m::THREAD_MESSAGES, json!({"id": th.id})).await;
+    let roles: Vec<Role> = msgs.iter().map(|m| m.role).collect();
+    assert_eq!(
+        roles,
+        [Role::User, Role::Assistant, Role::Tool, Role::Assistant]
+    );
+    assert_eq!(msgs.last().unwrap().content, "Pronto.");
+
+    let t2: Vec<Thread> = call(&d, m::THREAD_LIST, json!({"project_id": proj.id})).await;
+    assert_eq!(t2[0].agent_session_id.as_deref(), Some("c-1"));
+    assert_eq!(t2[0].title, "liste os arquivos");
+
+    let status: Vec<Value> = call(&d, m::AGENT_STATUS, json!(null)).await;
+    let claude = status.iter().find(|s| s["agent"] == "claude").unwrap();
+    assert_eq!(claude["usage"]["input_tokens"], 100);
+
+    // remover worktree principal é proibido; secundária ok
+    assert!(d
+        .handle(
+            m::WORKTREE_REMOVE,
+            json!({"project_id": proj.id, "path": wts[0].path})
+        )
+        .await
+        .is_err());
+    let left: Vec<Worktree> = call(
+        &d,
+        m::WORKTREE_REMOVE,
+        json!({"project_id": proj.id, "path": wt, "force": true}),
+    )
+    .await;
+    assert_eq!(left.len(), 1);
+}
+
+#[tokio::test]
+async fn fs_and_git_are_restricted_to_known_projects() {
+    let r = repo();
+    let d = fixture_daemon();
+    assert!(
+        d.handle(m::FS_TREE, json!({"root": r.path()}))
+            .await
+            .is_err(),
+        "projeto não registrado"
+    );
+    let _: Project = call(&d, m::PROJECT_ADD, json!({"path": r.path()})).await;
+    let tree: Vec<Value> = call(&d, m::FS_TREE, json!({"root": r.path()})).await;
+    assert_eq!(tree[0]["name"], "README.md");
+    let content: String = call(
+        &d,
+        m::FS_READ,
+        json!({"root": r.path(), "path": "README.md"}),
+    )
+    .await;
+    assert_eq!(content, "oi");
+    assert!(d
+        .handle(m::FS_READ, json!({"root": r.path(), "path": "../x"}))
+        .await
+        .is_err());
+    assert!(d.handle(m::FS_TREE, json!({"root": "/etc"})).await.is_err());
+    let st: Value = call(&d, m::GIT_STATUS, json!({"root": r.path()})).await;
+    assert_eq!(st["branch"], "main");
+}
+
+#[tokio::test]
+async fn rejects_non_git_project_and_unknown_method() {
+    let d = fixture_daemon();
+    let dir = tempfile::tempdir().unwrap();
+    assert!(d
+        .handle(m::PROJECT_ADD, json!({"path": dir.path()}))
+        .await
+        .is_err());
+    let e = d.handle("nope", json!(null)).await.unwrap_err();
+    assert_eq!(e.code, asaf_protocol::RpcError::METHOD_NOT_FOUND);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn socket_roundtrip() {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let dir = tempfile::tempdir().unwrap();
+    let sock = dir.path().join("s/asafd.sock");
+    let sock_s = sock.to_string_lossy().to_string();
+    let d = fixture_daemon();
+    tokio::spawn(async move { asafd::serve(d, &sock_s).await.unwrap() });
+    let mut stream = None;
+    for _ in 0..50 {
+        if let Ok(s) = tokio::net::UnixStream::connect(&sock).await {
+            stream = Some(s);
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let (rd, mut wr) = stream.expect("conectar").into_split();
+    wr.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"app.ping\"}\nlixo\n")
+        .await
+        .unwrap();
+    let mut lines = BufReader::new(rd).lines();
+    let mut got = vec![];
+    for _ in 0..2 {
+        got.push(
+            serde_json::from_str::<Value>(&lines.next_line().await.unwrap().unwrap()).unwrap(),
+        );
+    }
+    assert!(got
+        .iter()
+        .any(|v| v["id"] == 9 && v["result"]["pong"] == true));
+    assert!(got.iter().any(|v| v["error"]["code"] == -32700));
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(&sock).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+}
+
+#[tokio::test]
+async fn concurrent_sends_start_only_one_turn() {
+    let r = repo();
+    let d = Daemon::new(Store::in_memory().unwrap()).with_spec_hook(|mut s| {
+        s.program = "sleep".into();
+        s.args = vec!["2".into()];
+        s
+    });
+    let proj: Project = call(&d, m::PROJECT_ADD, json!({"path": r.path()})).await;
+    let th: Thread = call(
+        &d,
+        m::THREAD_CREATE,
+        json!({"project_id": proj.id, "worktree_path": proj.path}),
+    )
+    .await;
+    let (a, b) = tokio::join!(
+        d.handle(m::THREAD_SEND, json!({"id": th.id, "text": "1"})),
+        d.handle(m::THREAD_SEND, json!({"id": th.id, "text": "2"})),
+    );
+    assert_eq!([a.is_ok(), b.is_ok()].iter().filter(|x| **x).count(), 1);
+    let c: Value = call(&d, m::THREAD_CANCEL, json!({"id": th.id})).await;
+    assert_eq!(c["cancelled"], true);
+}
