@@ -5,6 +5,7 @@ import { languages } from "@codemirror/language-data";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
 import { useApi } from "../lib/api";
 import { M } from "../lib/protocol";
+import { setDirty } from "../lib/unsaved";
 
 /** Editor de um arquivo. Monte com `key={root + path}` para isolar estado por arquivo. */
 export function Editor({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
@@ -30,6 +31,9 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
   }, [api, root, path]);
 
   const dirty = original !== null && value !== original;
+  const dirtyKey = `${root}:${path}`;
+  useEffect(() => setDirty(dirtyKey, dirty), [dirtyKey, dirty]);
+  useEffect(() => () => setDirty(dirtyKey, false), [dirtyKey]);
   const extensions = useMemo(() => (lang ? [lang] : []), [lang]);
 
   async function save() {
@@ -45,6 +49,7 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
 
   function close() {
     if (dirty && !confirm(`Descartar alterações em ${path}?`)) return;
+    setDirty(dirtyKey, false);
     onClose();
   }
 

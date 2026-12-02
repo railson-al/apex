@@ -4,6 +4,7 @@ import { M, type Commit, type FileNode, type PullRequest, type RepoStatus } from
 import { pressable, useAsync } from "./useAsync";
 import { FileTree } from "./FileTree";
 import { Editor } from "./Editor";
+import { confirmDiscard } from "../lib/unsaved";
 
 type Tab = "changes" | "log" | "prs" | "files";
 
@@ -12,7 +13,15 @@ export function RightPanel({ root }: { root: string | null }) {
   // arquivo aberto é por worktree: trocar de root descarta a seleção na mesma renderização
   const [opened, setOpened] = useState<{ root: string; path: string } | null>(null);
   const openFile = opened && opened.root === root ? opened.path : null;
-  const setOpenFile = (path: string | null) => setOpened(path && root ? { root, path } : null);
+  const setOpenFile = (path: string | null) => {
+    if (path === openFile) return;
+    if (!confirmDiscard()) return;
+    setOpened(path && root ? { root, path } : null);
+  };
+  // A aba Arquivos fica montada (só escondida) depois da 1ª visita, para não
+  // perder o conteúdo do editor ao alternar entre abas.
+  const [filesMounted, setFilesMounted] = useState(false);
+  useEffect(() => { if (tab === "files") setFilesMounted(true); }, [tab]);
 
   return (
     <aside className="right">
@@ -30,7 +39,11 @@ export function RightPanel({ root }: { root: string | null }) {
           {tab === "changes" && <Changes key={root} root={root} />}
           {tab === "log" && <Log key={root} root={root} />}
           {tab === "prs" && <Prs key={root} root={root} />}
-          {tab === "files" && <Files root={root} openFile={openFile} setOpenFile={setOpenFile} />}
+          {(tab === "files" || filesMounted) && (
+            <div className="tab-pane" hidden={tab !== "files"}>
+              <Files key={root} root={root} openFile={openFile} setOpenFile={setOpenFile} />
+            </div>
+          )}
         </div>
       )}
     </aside>

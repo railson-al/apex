@@ -1,0 +1,63 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ApiProvider } from "../lib/api";
+import { mockApi } from "../lib/mockApi";
+import { M } from "../lib/protocol";
+import { hasUnsaved, setDirty, confirmDiscard } from "../lib/unsaved";
+import { RightPanel } from "./RightPanel";
+
+vi.mock("@uiw/react-codemirror", () => ({
+  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <textarea aria-label="editor" value={value} onChange={(e) => onChange(e.target.value)} />
+  ),
+}));
+
+function api() {
+  return mockApi({
+    [M.GIT_STATUS]: () => ({ branch: "main", upstream: null, ahead: 0, behind: 0, changes: [] }),
+    [M.GIT_LOG]: () => [],
+    [M.FS_TREE]: () => [{ name: "a.txt", path: "a.txt", is_dir: false }, { name: "b.txt", path: "b.txt", is_dir: false }],
+    [M.FS_READ]: (p: { path: string }) => `conteúdo ${p.path}`,
+  }).api;
+}
+
+afterEach(() => { setDirty("x", false); confirmDiscard(); vi.restoreAllMocks(); });
+
+describe("edições não salvas", () => {
+  it("sobrevivem à troca de aba", async () => {
+    render(<ApiProvider api={api()}><RightPanel root="/r" /></ApiProvider>);
+    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
+    await userEvent.click(await screen.findByText("a.txt"));
+    const ed = await screen.findByLabelText("editor");
+    await userEvent.type(ed, " editado");
+    await userEvent.click(screen.getByRole("tab", { name: "Histórico" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
+    expect(screen.getByLabelText("editor")).toHaveValue("conteúdo a.txt editado");
+    expect(hasUnsaved()).toBe(true);
+  });
+
+  it("pede confirmação ao trocar de arquivo e mantém o atual se recusado", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<ApiProvider api={api()}><RightPanel root="/r" /></ApiProvider>);
+    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
+    await userEvent.click(await screen.findByText("a.txt"));
+    await userEvent.type(await screen.findByLabelText("editor"), "!");
+    await userEvent.click(screen.getByText("b.txt"));
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(screen.getByLabelText("editor")).toHaveValue("conteúdo a.txt!");
+
+    confirmSpy.mockReturnValue(true);
+    await userEvent.click(screen.getByText("b.txt"));
+    await waitFor(() => expect(screen.getByLabelText("editor")).toHaveValue("conteúdo b.txt"));
+    expect(hasUnsaved()).toBe(false);
+  });
+
+  it("confirmDiscard só pergunta quando há alterações", () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+    expect(confirmDiscard()).toBe(true);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    act(() => setDirty("x", true));
+    expect(confirmDiscard()).toBe(false);
+    expect(hasUnsaved()).toBe(true);
+  });
+});

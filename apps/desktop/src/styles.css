@@ -102,3 +102,5 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 1
 .modal h3 { margin: 0; }
 .tab-select { display: flex; align-items: center; gap: 6px; background: none; color: inherit; padding: 0; min-width: 0; flex: 1; }
 [role="button"]:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tab-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.tab-pane[hidden] { display: none; }
