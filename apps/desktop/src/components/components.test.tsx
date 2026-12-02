@@ -1,0 +1,96 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ApiProvider } from "../lib/api";
+import { mockApi } from "../lib/mockApi";
+import { M, type Message, type Thread } from "../lib/protocol";
+import { FileTree } from "./FileTree";
+import { ChatPanel } from "./ThreadsPanel";
+import { AgentsStatus } from "./Sidebar";
+
+const thread: Thread = {
+  id: "t1", project_id: "p", worktree_path: "/r", agent: "claude", title: "x",
+  agent_session_id: null, state: "idle", created_at: 0,
+};
+
+describe("FileTree", () => {
+  it("expande diretórios e abre arquivos", async () => {
+    const onOpen = vi.fn();
+    render(<FileTree onOpen={onOpen} nodes={[
+      { name: "src", path: "src", is_dir: true, children: [{ name: "main.rs", path: "src/main.rs", is_dir: false }] },
+      { name: "a.txt", path: "a.txt", is_dir: false },
+    ]} />);
+    expect(screen.queryByText("main.rs")).toBeNull();
+    await userEvent.click(screen.getByText(/src/));
+    await userEvent.click(screen.getByText("main.rs"));
+    expect(onOpen).toHaveBeenCalledWith("src/main.rs");
+  });
+});
+
+describe("ChatPanel", () => {
+  it("envia mensagem e mostra eventos ao vivo", async () => {
+    const history: Message[] = [];
+    const { api, calls, emit } = mockApi({
+      [M.THREAD_MESSAGES]: () => history,
+      [M.THREAD_SEND]: (p) => ({ id: "m1", thread_id: "t1", role: "user", content: p.text, created_at: 1 }),
+    });
+    render(<ApiProvider api={api}><ChatPanel thread={thread} /></ApiProvider>);
+    await userEvent.type(screen.getByLabelText("Mensagem"), "olá");
+    await userEvent.click(screen.getByText("Enviar"));
+    expect(await screen.findByText("olá")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === M.THREAD_SEND)?.params).toEqual({ id: "t1", text: "olá" });
+
+    act(() => emit({ method: M.EV_THREAD_EVENT, params: { thread_id: "t1", event: { type: "text", text: "resposta **ok**" } } }));
+    expect(await screen.findByText("ok")).toBeInTheDocument();
+    act(() => emit({ method: M.EV_THREAD_EVENT, params: { thread_id: "outra", event: { type: "text", text: "intruso" } } }));
+    expect(screen.queryByText("intruso")).toBeNull();
+  });
+
+  it("mostra botão Parar quando a thread está rodando", async () => {
+    const { api, calls } = mockApi({ [M.THREAD_MESSAGES]: () => [], [M.THREAD_CANCEL]: () => ({ cancelled: true }) });
+    render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, state: "running" }} /></ApiProvider>);
+    await userEvent.click(screen.getByText("Parar"));
+    expect(calls.some((c) => c.method === M.THREAD_CANCEL)).toBe(true);
+  });
+});
+
+describe("AgentsStatus", () => {
+  it("exibe estado de instalação, login e uso", async () => {
+    const usage = { input_tokens: 1500, output_tokens: 500, cost_usd: 0.5, turns: 3 };
+    const zero = { input_tokens: 0, output_tokens: 0, cost_usd: 0, turns: 0 };
+    const { api } = mockApi({
+      [M.AGENT_STATUS]: () => [
+        { agent: "claude", installed: true, binary_path: "/b", version: "1", logged_in: true, usage },
+        { agent: "gemini", installed: false, binary_path: null, version: null, logged_in: null, usage: zero },
+        { agent: "codex", installed: true, binary_path: "/c", version: "1", logged_in: false, usage: zero },
+      ],
+    });
+    render(<ApiProvider api={api}><AgentsStatus /></ApiProvider>);
+    await waitFor(() => expect(screen.getByText(/2.0k tokens · 3 turnos · \$0.50/)).toBeInTheDocument());
+    expect(screen.getByText("não instalado")).toBeInTheDocument();
+    expect(screen.getByText("sem login")).toBeInTheDocument();
+  });
+});
+
+describe("useAsync", () => {
+  it("descarta respostas antigas fora de ordem", async () => {
+    const { renderHook } = await import("@testing-library/react");
+    const { useAsync } = await import("./useAsync");
+    const resolvers: Record<string, (v: string) => void> = {};
+    const { result, rerender } = renderHook(({ k }) =>
+      useAsync(() => new Promise<string>((r) => { resolvers[k] = r; }), [k]), { initialProps: { k: "a" } });
+    rerender({ k: "b" });
+    await act(async () => { resolvers.b("B"); });
+    await act(async () => { resolvers.a("A"); });
+    expect(result.current.data).toBe("B");
+  });
+});
+
+describe("FileTree teclado", () => {
+  it("abre arquivo com Enter", async () => {
+    const onOpen = vi.fn();
+    render(<FileTree onOpen={onOpen} nodes={[{ name: "a.txt", path: "a.txt", is_dir: false }]} />);
+    screen.getByText("a.txt").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onOpen).toHaveBeenCalledWith("a.txt");
+  });
+});

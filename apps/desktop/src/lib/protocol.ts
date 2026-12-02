@@ -1,0 +1,61 @@
+// Espelho de crates/asaf-protocol/src/lib.rs — manter em sincronia.
+export const M = {
+  PING: "app.ping",
+  PROJECT_LIST: "project.list",
+  PROJECT_ADD: "project.add",
+  PROJECT_REMOVE: "project.remove",
+  WORKTREE_LIST: "worktree.list",
+  WORKTREE_ADD: "worktree.add",
+  WORKTREE_REMOVE: "worktree.remove",
+  THREAD_LIST: "thread.list",
+  THREAD_CREATE: "thread.create",
+  THREAD_DELETE: "thread.delete",
+  THREAD_MESSAGES: "thread.messages",
+  THREAD_SEND: "thread.send",
+  THREAD_CANCEL: "thread.cancel",
+  AGENT_STATUS: "agent.status",
+  GIT_STATUS: "git.status",
+  GIT_DIFF: "git.diff",
+  GIT_LOG: "git.log",
+  GIT_PRS: "git.prs",
+  FS_TREE: "fs.tree",
+  FS_READ: "fs.read",
+  FS_WRITE: "fs.write",
+  SETTINGS_GET: "settings.get",
+  SETTINGS_SET: "settings.set",
+  EV_THREAD_EVENT: "thread.event",
+  EV_THREAD_STATE: "thread.state",
+} as const;
+
+export type AgentKind = "claude" | "codex" | "gemini" | "opencode";
+export const AGENTS: AgentKind[] = ["claude", "codex", "gemini", "opencode"];
+
+export interface Project { id: string; name: string; path: string; created_at: number }
+export interface Worktree { path: string; branch: string | null; head: string | null; is_main: boolean; locked: boolean }
+export type ThreadState = "idle" | "running" | "error";
+export interface Thread {
+  id: string; project_id: string; worktree_path: string; agent: AgentKind; title: string;
+  agent_session_id: string | null; state: ThreadState; created_at: number;
+}
+export type Role = "user" | "assistant" | "tool" | "system";
+export interface Message { id: string; thread_id: string; role: Role; content: string; created_at: number }
+export type AgentEvent =
+  | { type: "session_started"; session_id: string }
+  | { type: "text"; text: string }
+  | { type: "tool_use"; name: string; input: string }
+  | { type: "tool_result"; output: string }
+  | { type: "usage"; input_tokens: number; output_tokens: number; cost_usd: number | null }
+  | { type: "error"; message: string }
+  | { type: "done" };
+export interface UsageTotals { input_tokens: number; output_tokens: number; cost_usd: number; turns: number }
+export interface AgentStatus {
+  agent: AgentKind; installed: boolean; binary_path: string | null; version: string | null;
+  logged_in: boolean | null; usage: UsageTotals;
+}
+export interface FileChange { path: string; code: string }
+export interface RepoStatus { branch: string | null; upstream: string | null; ahead: number; behind: number; changes: FileChange[] }
+export interface Commit { hash: string; author: string; date: string; subject: string }
+export interface PullRequest { number: number; title: string; state: string; author: string; head_ref: string; url: string; is_draft: boolean }
+export interface FileNode { name: string; path: string; is_dir: boolean; children?: FileNode[] }
+export interface Settings { default_agent: AgentKind; theme: string; worktree_root: string }
+export interface DaemonNotification { method: string; params: any }

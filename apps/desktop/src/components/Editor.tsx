@@ -1,0 +1,64 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import CodeMirror from "@uiw/react-codemirror";
+import { oneDark } from "@codemirror/theme-one-dark";
+import { languages } from "@codemirror/language-data";
+import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
+import { useApi } from "../lib/api";
+import { M } from "../lib/protocol";
+
+/** Editor de um arquivo. Monte com `key={root + path}` para isolar estado por arquivo. */
+export function Editor({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
+  const api = useApi();
+  const [original, setOriginal] = useState<string | null>(null);
+  const [value, setValue] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [lang, setLang] = useState<LanguageSupport | null>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  useEffect(() => {
+    let cancelled = false;
+    setOriginal(null);
+    setLang(null);
+    api.call<string>(M.FS_READ, { root, path }).then(
+      (c) => { if (!cancelled) { setOriginal(c); setValue(c); setErr(null); } },
+      (e) => { if (!cancelled) setErr(String(e)); },
+    );
+    const desc = LanguageDescription.matchFilename(languages, path);
+    desc?.load().then((l) => { if (!cancelled) setLang(l); }, () => {});
+    return () => { cancelled = true; };
+  }, [api, root, path]);
+
+  const dirty = original !== null && value !== original;
+  const extensions = useMemo(() => (lang ? [lang] : []), [lang]);
+
+  async function save() {
+    if (original === null) return;
+    const content = valueRef.current;
+    try {
+      await api.call(M.FS_WRITE, { root, path, content });
+      setOriginal(content);
+    } catch (e) {
+      setErr(String(e));
+    }
+  }
+
+  function close() {
+    if (dirty && !confirm(`Descartar alterações em ${path}?`)) return;
+    onClose();
+  }
+
+  return (
+    <div className="editor" onKeyDown={(e) => { if (e.key === "s" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save(); } }}>
+      <div className="editor-bar">
+        <span className="label">{path}{dirty ? " •" : ""}</span>
+        <button onClick={save} disabled={!dirty}>Salvar</button>
+        <button className="ghost" onClick={close} aria-label="Fechar arquivo">×</button>
+      </div>
+      {err && <div className="error">{err}</div>}
+      {original !== null && (
+        <CodeMirror value={value} onChange={setValue} theme={oneDark} extensions={extensions} height="100%" className="cm" />
+      )}
+    </div>
+  );
+}
