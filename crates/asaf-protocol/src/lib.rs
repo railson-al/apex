@@ -1,0 +1,404 @@
+//! Contrato compartilhado entre o daemon `asafd` e qualquer UI (Tauri, SwiftUI).
+//!
+//! Transporte: JSON-RPC 2.0, uma mensagem JSON por linha (newline-delimited),
+//! via Unix socket (Linux/macOS) ou named pipe (Windows).
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub const PROTOCOL_VERSION: u32 = 1;
+
+// ---------- Envelope JSON-RPC ----------
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Request {
+    pub jsonrpc: String,
+    pub id: u64,
+    pub method: String,
+    #[serde(default)]
+    pub params: Value,
+}
+
+impl Request {
+    pub fn new(id: u64, method: impl Into<String>, params: Value) -> Self {
+        Self {
+            jsonrpc: "2.0".into(),
+            id,
+            method: method.into(),
+            params,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RpcError {
+    pub code: i64,
+    pub message: String,
+}
+
+impl RpcError {
+    pub const PARSE: i64 = -32700;
+    pub const METHOD_NOT_FOUND: i64 = -32601;
+    pub const INVALID_PARAMS: i64 = -32602;
+    pub const INTERNAL: i64 = -32603;
+
+    pub fn new(code: i64, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Response {
+    pub jsonrpc: String,
+    pub id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<RpcError>,
+}
+
+impl Response {
+    pub fn ok(id: u64, result: Value) -> Self {
+        Self {
+            jsonrpc: "2.0".into(),
+            id,
+            result: Some(result),
+            error: None,
+        }
+    }
+    pub fn err(id: u64, error: RpcError) -> Self {
+        Self {
+            jsonrpc: "2.0".into(),
+            id,
+            result: None,
+            error: Some(error),
+        }
+    }
+}
+
+/// Mensagem push do daemon (sem `id`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Notification {
+    pub jsonrpc: String,
+    pub method: String,
+    pub params: Value,
+}
+
+impl Notification {
+    pub fn new(method: impl Into<String>, params: Value) -> Self {
+        Self {
+            jsonrpc: "2.0".into(),
+            method: method.into(),
+            params,
+        }
+    }
+}
+
+/// Qualquer mensagem que trafega do daemon para o cliente.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum ServerMessage {
+    Response(Response),
+    Notification(Notification),
+}
+
+/// Nomes de métodos — mantenha em sincronia com `apps/desktop/src/lib/protocol.ts`.
+pub mod methods {
+    pub const PING: &str = "app.ping";
+    pub const PROJECT_LIST: &str = "project.list";
+    pub const PROJECT_ADD: &str = "project.add";
+    pub const PROJECT_REMOVE: &str = "project.remove";
+    pub const WORKTREE_LIST: &str = "worktree.list";
+    pub const WORKTREE_ADD: &str = "worktree.add";
+    pub const WORKTREE_REMOVE: &str = "worktree.remove";
+    pub const THREAD_LIST: &str = "thread.list";
+    pub const THREAD_CREATE: &str = "thread.create";
+    pub const THREAD_DELETE: &str = "thread.delete";
+    pub const THREAD_MESSAGES: &str = "thread.messages";
+    pub const THREAD_SEND: &str = "thread.send";
+    pub const THREAD_CANCEL: &str = "thread.cancel";
+    pub const AGENT_STATUS: &str = "agent.status";
+    pub const GIT_STATUS: &str = "git.status";
+    pub const GIT_DIFF: &str = "git.diff";
+    pub const GIT_LOG: &str = "git.log";
+    pub const GIT_PRS: &str = "git.prs";
+    pub const FS_TREE: &str = "fs.tree";
+    pub const FS_READ: &str = "fs.read";
+    pub const FS_WRITE: &str = "fs.write";
+    pub const SETTINGS_GET: &str = "settings.get";
+    pub const SETTINGS_SET: &str = "settings.set";
+
+    /// Notificações
+    pub const EV_THREAD_EVENT: &str = "thread.event";
+    pub const EV_THREAD_STATE: &str = "thread.state";
+}
+
+// ---------- Domínio ----------
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentKind {
+    Claude,
+    Codex,
+    Gemini,
+    Opencode,
+}
+
+impl AgentKind {
+    pub const ALL: [AgentKind; 4] = [
+        AgentKind::Claude,
+        AgentKind::Codex,
+        AgentKind::Gemini,
+        AgentKind::Opencode,
+    ];
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            AgentKind::Claude => "claude",
+            AgentKind::Codex => "codex",
+            AgentKind::Gemini => "gemini",
+            AgentKind::Opencode => "opencode",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Worktree {
+    pub path: String,
+    pub branch: Option<String>,
+    pub head: Option<String>,
+    pub is_main: bool,
+    pub locked: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ThreadState {
+    Idle,
+    Running,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Thread {
+    pub id: String,
+    pub project_id: String,
+    pub worktree_path: String,
+    pub agent: AgentKind,
+    pub title: String,
+    /// Id de sessão da CLI para continuar a conversa (`--resume` etc.).
+    pub agent_session_id: Option<String>,
+    pub state: ThreadState,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    User,
+    Assistant,
+    Tool,
+    System,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Message {
+    pub id: String,
+    pub thread_id: String,
+    pub role: Role,
+    pub content: String,
+    pub created_at: i64,
+}
+
+/// Evento normalizado emitido por qualquer adapter de agente.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum AgentEvent {
+    SessionStarted {
+        session_id: String,
+    },
+    Text {
+        text: String,
+    },
+    ToolUse {
+        name: String,
+        input: String,
+    },
+    ToolResult {
+        output: String,
+    },
+    Usage {
+        input_tokens: u64,
+        output_tokens: u64,
+        cost_usd: Option<f64>,
+    },
+    Error {
+        message: String,
+    },
+    Done,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ThreadEventPayload {
+    pub thread_id: String,
+    pub event: AgentEvent,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+pub struct UsageTotals {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cost_usd: f64,
+    pub turns: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentStatus {
+    pub agent: AgentKind,
+    pub installed: bool,
+    pub binary_path: Option<String>,
+    pub version: Option<String>,
+    /// `None` = não foi possível determinar.
+    pub logged_in: Option<bool>,
+    /// Uso registrado pelas threads deste app.
+    pub usage: UsageTotals,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileChange {
+    pub path: String,
+    /// Código de duas letras do `git status --porcelain` (ex.: " M", "??").
+    pub code: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RepoStatus {
+    pub branch: Option<String>,
+    pub upstream: Option<String>,
+    pub ahead: u32,
+    pub behind: u32,
+    pub changes: Vec<FileChange>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Commit {
+    pub hash: String,
+    pub author: String,
+    pub date: String,
+    pub subject: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct PullRequest {
+    pub number: u64,
+    pub title: String,
+    pub state: String,
+    pub author: String,
+    pub head_ref: String,
+    pub url: String,
+    pub is_draft: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileNode {
+    pub name: String,
+    /// Caminho relativo à raiz da worktree, com `/`.
+    pub path: String,
+    pub is_dir: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub children: Vec<FileNode>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Settings {
+    pub default_agent: AgentKind,
+    pub theme: String,
+    /// Diretório onde novas worktrees são criadas (relativo ao projeto se não absoluto).
+    pub worktree_root: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            default_agent: AgentKind::Claude,
+            theme: "dark".into(),
+            worktree_root: "../.asaf-worktrees".into(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn request_roundtrip_and_default_params() {
+        let r: Request =
+            serde_json::from_str(r#"{"jsonrpc":"2.0","id":7,"method":"app.ping"}"#).unwrap();
+        assert_eq!(r.id, 7);
+        assert_eq!(r.params, Value::Null);
+        let back: Request = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(r, back);
+    }
+
+    #[test]
+    fn response_omits_absent_fields() {
+        let s = serde_json::to_string(&Response::ok(1, json!(true))).unwrap();
+        assert!(!s.contains("error"));
+        let s = serde_json::to_string(&Response::err(1, RpcError::new(-1, "x"))).unwrap();
+        assert!(!s.contains("result"));
+    }
+
+    #[test]
+    fn server_message_distinguishes_notification() {
+        let n = serde_json::to_string(&Notification::new("thread.event", json!({}))).unwrap();
+        assert!(matches!(
+            serde_json::from_str::<ServerMessage>(&n).unwrap(),
+            ServerMessage::Notification(_)
+        ));
+        let r = serde_json::to_string(&Response::ok(3, json!(1))).unwrap();
+        assert!(matches!(
+            serde_json::from_str::<ServerMessage>(&r).unwrap(),
+            ServerMessage::Response(_)
+        ));
+    }
+
+    #[test]
+    fn agent_event_is_tagged_snake_case() {
+        let v = serde_json::to_value(AgentEvent::ToolUse {
+            name: "Bash".into(),
+            input: "ls".into(),
+        })
+        .unwrap();
+        assert_eq!(v, json!({"type":"tool_use","name":"Bash","input":"ls"}));
+        assert_eq!(
+            serde_json::to_value(AgentEvent::Done).unwrap(),
+            json!({"type":"done"})
+        );
+    }
+
+    #[test]
+    fn agent_kind_parse_and_serde() {
+        for k in AgentKind::ALL {
+            assert_eq!(AgentKind::parse(k.as_str()), Some(k));
+            assert_eq!(serde_json::to_value(k).unwrap(), json!(k.as_str()));
+        }
+        assert_eq!(AgentKind::parse("gpt"), None);
+    }
+}

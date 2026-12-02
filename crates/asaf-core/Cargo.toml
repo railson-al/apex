@@ -1,0 +1,14 @@
+[package]
+name = "asaf-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+asaf-protocol.workspace = true
+rusqlite.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

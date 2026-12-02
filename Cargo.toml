@@ -1,0 +1,41 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/asaf-protocol",
+  "crates/asaf-platform",
+  "crates/asaf-core",
+  "crates/asaf-git",
+  "crates/asaf-agents",
+  "crates/asafd",
+  "apps/desktop/src-tauri",
+]
+default-members = [
+  "crates/asaf-protocol",
+  "crates/asaf-platform",
+  "crates/asaf-core",
+  "crates/asaf-git",
+  "crates/asaf-agents",
+  "crates/asafd",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+tokio = { version = "1", features = ["full"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+tempfile = "3"
+dirs = "5"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+asaf-protocol = { path = "crates/asaf-protocol" }
+asaf-platform = { path = "crates/asaf-platform" }
+asaf-core = { path = "crates/asaf-core" }
+asaf-git = { path = "crates/asaf-git" }
+asaf-agents = { path = "crates/asaf-agents" }
