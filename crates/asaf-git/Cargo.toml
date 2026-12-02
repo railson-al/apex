@@ -1,0 +1,12 @@
+[package]
+name = "asaf-git"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+asaf-protocol.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
