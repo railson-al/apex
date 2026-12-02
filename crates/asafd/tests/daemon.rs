@@ -235,3 +235,58 @@ async fn concurrent_sends_start_only_one_turn() {
     let c: Value = call(&d, m::THREAD_CANCEL, json!({"id": th.id})).await;
     assert_eq!(c["cancelled"], true);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn oversized_line_is_rejected_and_connection_closed() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (client, server) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(asafd::handle_conn(fixture_daemon(), server));
+    let (mut rd, mut wr) = tokio::io::split(client);
+    let writer = tokio::spawn(async move {
+        let chunk = vec![b'a'; 1024 * 1024];
+        for _ in 0..(asafd::MAX_LINE_BYTES / chunk.len() + 2) {
+            if wr.write_all(&chunk).await.is_err() {
+                break;
+            }
+        }
+    });
+    let mut out = Vec::new();
+    tokio::time::timeout(Duration::from_secs(20), rd.read_to_end(&mut out))
+        .await
+        .expect("conexão não fechou")
+        .unwrap();
+    let first: Value = serde_json::from_slice(out.split(|b| *b == b'\n').next().unwrap()).unwrap();
+    assert!(first["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("excede"));
+    writer.abort();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn responses_survive_client_half_close() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (client, server) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(asafd::handle_conn(fixture_daemon(), server));
+    let (mut rd, mut wr) = tokio::io::split(client);
+    let mut reqs = String::new();
+    for i in 1..=50 {
+        reqs.push_str(&format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{i},\"method\":\"app.ping\"}}\n"
+        ));
+    }
+    wr.write_all(reqs.as_bytes()).await.unwrap();
+    wr.shutdown().await.unwrap();
+    let mut out = String::new();
+    tokio::time::timeout(Duration::from_secs(10), rd.read_to_string(&mut out))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        out.lines().filter(|l| l.contains("pong")).count(),
+        50,
+        "mais pedidos que o limite em voo ainda são todos respondidos"
+    );
+}

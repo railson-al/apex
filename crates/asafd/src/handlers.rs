@@ -124,7 +124,40 @@ impl Daemon {
         ))
     }
 
+    /// Ponto de entrada. Todo trabalho bloqueante (git/gh, SQLite, fs) roda no
+    /// pool de `spawn_blocking`, para não travar as threads do runtime async
+    /// (que também entregam as notificações de streaming).
     pub async fn handle(&self, method: &str, params: Value) -> RpcResult {
+        if method == m::AGENT_STATUS {
+            return self.agent_status().await;
+        }
+        let me = self.clone();
+        let method = method.to_string();
+        tokio::task::spawn_blocking(move || me.handle_sync(&method, params))
+            .await
+            .map_err(internal)?
+    }
+
+    async fn agent_status(&self) -> RpcResult {
+        let store = self.store.clone();
+        let usage = tokio::task::spawn_blocking(move || {
+            AgentKind::ALL
+                .iter()
+                .map(|k| store.usage(*k))
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+        let mut out = vec![];
+        for (k, u) in AgentKind::ALL.into_iter().zip(usage) {
+            out.push(asaf_agents::status::detect(k, u).await);
+        }
+        to_value(out)
+    }
+
+    /// Handlers síncronos — chamados sempre a partir de `spawn_blocking`.
+    fn handle_sync(&self, method: &str, params: Value) -> RpcResult {
         let s = &self.store;
         match method {
             m::PING => Ok(json!({"pong": true, "protocol": asaf_protocol::PROTOCOL_VERSION})),
@@ -294,14 +327,6 @@ impl Daemon {
                 Ok(json!({"cancelled": self.cancel(&a.id)}))
             }
 
-            m::AGENT_STATUS => {
-                let mut out = vec![];
-                for k in AgentKind::ALL {
-                    out.push(asaf_agents::status::detect(k, s.usage(k).map_err(internal)?).await);
-                }
-                to_value(out)
-            }
-
             m::GIT_STATUS => {
                 let a: RootP = p(params)?;
                 to_value(asaf_git::status(&self.known_root(&a.root)?).map_err(internal)?)
@@ -332,11 +357,7 @@ impl Daemon {
             }
             m::GIT_PRS => {
                 let a: RootP = p(params)?;
-                let root = self.known_root(&a.root)?;
-                let res = tokio::task::spawn_blocking(move || asaf_git::pull_requests(&root))
-                    .await
-                    .map_err(internal)?;
-                to_value(res.map_err(internal)?)
+                to_value(asaf_git::pull_requests(&self.known_root(&a.root)?).map_err(internal)?)
             }
 
             m::FS_TREE => {

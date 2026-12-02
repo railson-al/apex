@@ -1,8 +1,18 @@
+use std::sync::Arc;
+
 use asaf_protocol::{Request, Response, RpcError};
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
-use tokio::sync::mpsc;
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::sync::{mpsc, Semaphore};
 
 use crate::Daemon;
+
+/// Tamanho máximo de uma mensagem (linha). Cobre `fs.write` de arquivos até
+/// `asaf_git::MAX_READ_BYTES` com folga para o escape JSON.
+pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+/// Requisições simultâneas por conexão; acima disso a leitura pausa (backpressure).
+pub const MAX_INFLIGHT_PER_CONN: usize = 32;
+/// Conexões simultâneas no daemon.
+pub const MAX_CONNECTIONS: usize = 16;
 
 /// Atende uma conexão: requisições NDJSON → respostas + notificações push.
 pub async fn handle_conn<S>(daemon: Daemon, stream: S)
@@ -16,7 +26,8 @@ where
     let writer = tokio::spawn(async move {
         loop {
             let line = tokio::select! {
-                Some(l) = out_rx.recv() => l,
+                // None = leitor encerrou e todas as respostas em voo foram enviadas
+                msg = out_rx.recv() => match msg { Some(l) => l, None => break },
                 n = notes.recv() => match n {
                     Ok(l) => l,
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
@@ -31,14 +42,44 @@ where
         }
     });
 
-    let mut lines = BufReader::new(rd).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
+    let mut reader = BufReader::new(rd);
+    let inflight = Arc::new(Semaphore::new(MAX_INFLIGHT_PER_CONN));
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        // `take` limita quanto uma única linha pode crescer em memória.
+        let n = match (&mut reader)
+            .take(MAX_LINE_BYTES as u64 + 1)
+            .read_until(b'\n', &mut buf)
+            .await
+        {
+            Ok(0) | Err(_) => break,
+            Ok(n) => n,
+        };
+        if n > MAX_LINE_BYTES && buf.last() != Some(&b'\n') {
+            let resp = Response::err(
+                0,
+                RpcError::new(
+                    RpcError::INVALID_PARAMS,
+                    format!("mensagem excede {MAX_LINE_BYTES} bytes"),
+                ),
+            );
+            if let Ok(s) = serde_json::to_string(&resp) {
+                let _ = out_tx.send(s).await;
+            }
+            break; // o resto da linha não é confiável: encerra a conexão
+        }
+        let line = String::from_utf8_lossy(&buf).into_owned();
         if line.trim().is_empty() {
             continue;
         }
+        let Ok(permit) = inflight.clone().acquire_owned().await else {
+            break;
+        };
         let d = daemon.clone();
         let tx = out_tx.clone();
         tokio::spawn(async move {
+            let _permit = permit;
             let resp = match serde_json::from_str::<Request>(&line) {
                 Ok(req) => match d.handle(&req.method, req.params).await {
                     Ok(v) => Response::ok(req.id, v),
@@ -52,7 +93,14 @@ where
         });
     }
     drop(out_tx);
-    writer.abort();
+    // Espera respostas em voo saírem; depois disso, encerra o writer de qualquer jeito.
+    let mut writer = writer;
+    if tokio::time::timeout(std::time::Duration::from_secs(5), &mut writer)
+        .await
+        .is_err()
+    {
+        writer.abort();
+    }
 }
 
 #[cfg(unix)]
@@ -72,9 +120,27 @@ pub async fn serve(daemon: Daemon, endpoint: &str) -> anyhow::Result<()> {
     }
     let listener = tokio::net::UnixListener::bind(path)?;
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    let conns = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     loop {
-        let (stream, _) = listener.accept().await?;
-        tokio::spawn(handle_conn(daemon.clone(), stream));
+        let stream = match listener.accept().await {
+            Ok((s, _)) => s,
+            Err(e) => {
+                // erros transitórios (ex.: EMFILE) não devem derrubar o daemon
+                tracing::warn!("accept falhou: {e}");
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                continue;
+            }
+        };
+        let Ok(permit) = conns.clone().try_acquire_owned() else {
+            tracing::warn!("limite de {MAX_CONNECTIONS} conexões atingido; recusando");
+            drop(stream);
+            continue;
+        };
+        let d = daemon.clone();
+        tokio::spawn(async move {
+            handle_conn(d, stream).await;
+            drop(permit);
+        });
     }
 }
 
@@ -84,10 +150,17 @@ pub async fn serve(daemon: Daemon, endpoint: &str) -> anyhow::Result<()> {
     let mut server = ServerOptions::new()
         .first_pipe_instance(true)
         .create(endpoint)?;
+    let conns = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     loop {
+        // Só abre nova instância do pipe quando há vaga (aplica MAX_CONNECTIONS).
+        let permit = conns.clone().acquire_owned().await?;
         server.connect().await?;
         let conn = server;
         server = ServerOptions::new().create(endpoint)?;
-        tokio::spawn(handle_conn(daemon.clone(), conn));
+        let d = daemon.clone();
+        tokio::spawn(async move {
+            handle_conn(d, conn).await;
+            drop(permit);
+        });
     }
 }
