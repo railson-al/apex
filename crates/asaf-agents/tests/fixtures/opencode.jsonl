@@ -1,0 +1,4 @@
+{"type":"step_start","sessionID":"o-1","part":{}}
+{"type":"tool_use","sessionID":"o-1","part":{"tool":"bash","state":{"input":{"command":"ls"},"output":"a.txt"}}}
+{"type":"text","sessionID":"o-1","part":{"text":"Pronto."}}
+{"type":"step_finish","sessionID":"o-1","part":{"cost":0.001,"tokens":{"input":40,"output":5}}}

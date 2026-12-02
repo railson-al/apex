@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","session_id":"c-1","tools":[]}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Vou listar."},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"a.txt"}]}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Pronto."}]}}
+{"type":"result","subtype":"success","is_error":false,"result":"Pronto.","session_id":"c-1","total_cost_usd":0.012,"usage":{"input_tokens":100,"output_tokens":20}}

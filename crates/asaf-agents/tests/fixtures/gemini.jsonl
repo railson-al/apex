@@ -1,0 +1,6 @@
+{"type":"init","session_id":"g-1","model":"gemini"}
+{"type":"message","role":"user","content":"oi"}
+{"type":"tool_use","tool_name":"ls","tool_id":"1","parameters":{"path":"."}}
+{"type":"tool_result","tool_id":"1","status":"success","output":"a.txt"}
+{"type":"message","role":"assistant","content":"Pronto.","delta":true}
+{"type":"result","status":"success","stats":{"input_tokens":30,"output_tokens":4}}

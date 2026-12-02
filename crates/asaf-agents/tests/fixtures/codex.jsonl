@@ -1,0 +1,6 @@
+{"type":"thread.started","thread_id":"x-1"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"i0","type":"command_execution","command":"ls","status":"in_progress"}}
+{"type":"item.completed","item":{"id":"i0","type":"command_execution","command":"ls","aggregated_output":"a.txt\n","status":"completed"}}
+{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"Pronto."}}
+{"type":"turn.completed","usage":{"input_tokens":50,"cached_input_tokens":0,"output_tokens":7}}

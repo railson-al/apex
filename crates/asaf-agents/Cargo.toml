@@ -1,0 +1,13 @@
+[package]
+name = "asaf-agents"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+asaf-protocol.workspace = true
+asaf-platform.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
