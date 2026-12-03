@@ -46,6 +46,10 @@ export interface Thread {
   id: string; project_id: string; worktree_path: string; agent: AgentKind; title: string;
   agent_session_id: string | null; state: ThreadState; created_at: number;
 }
+export type PermissionMode = "default" | "accept_edits" | "auto" | "bypass_permissions" | "plan";
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+/** Opções de um turno (`thread.send`). Ausente = padrão da CLI. */
+export interface RunOptions { model?: string; effort?: Effort; permission_mode?: PermissionMode }
 export type Role = "user" | "assistant" | "tool" | "system";
 export interface Message { id: string; thread_id: string; role: Role; content: string; created_at: number }
 export type AgentEvent =

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { useApi } from "../../lib/api";
 import { M, type AgentEvent, type Message, type Thread } from "../../lib/protocol";
+import { RunOptionsBar, loadRunOptions, saveRunOptions } from "./RunOptionsBar";
 import { useAsync } from "../../hooks/useAsync";
 import { setViewing } from "../../lib/activity";
 
@@ -13,6 +14,8 @@ export function ChatPanel({ thread }: { thread: Thread }) {
   const [live, setLive] = useState<LiveItem[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [opts, setOpts] = useState(() => loadRunOptions(thread.id, thread.agent));
+  useEffect(() => setOpts(loadRunOptions(thread.id, thread.agent)), [thread.id, thread.agent]);
   const bottom = useRef<HTMLDivElement>(null);
   const running = thread.state === "running";
 
@@ -51,7 +54,7 @@ export function ChatPanel({ thread }: { thread: Thread }) {
     if (!t || running || sending) return;
     setSending(true);
     try {
-      const m = await api.call<Message>(M.THREAD_SEND, { id: thread.id, text: t });
+      const m = await api.call<Message>(M.THREAD_SEND, { id: thread.id, text: t, options: opts });
       msgs.setData((d) => [...(d ?? []), m]);
       setText("");
     } catch (e) {
@@ -71,6 +74,12 @@ export function ChatPanel({ thread }: { thread: Thread }) {
         {running && <div className="typing">{thread.agent} está trabalhando…</div>}
         <div ref={bottom} />
       </div>
+      <RunOptionsBar
+        agent={thread.agent}
+        value={opts}
+        disabled={running}
+        onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
+      />
       <div className="composer">
         <textarea
           aria-label="Mensagem"

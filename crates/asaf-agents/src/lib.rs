@@ -8,7 +8,7 @@ pub mod updates;
 
 use std::path::PathBuf;
 
-use asaf_protocol::{AgentEvent, AgentKind};
+use asaf_protocol::{AgentEvent, AgentKind, RunOptions};
 
 /// Invocação de processo, independente de SO.
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +29,8 @@ pub trait AgentAdapter: Send + Sync {
     fn parse_line(&self, line: &str) -> Vec<AgentEvent>;
     /// Arquivos cuja existência indica login local (já resolvidos com env/HOME).
     fn credential_paths(&self) -> Vec<PathBuf>;
+    /// Aplica modelo/effort/modo ao comando. Padrão: ignora (CLI sem suporte).
+    fn apply_options(&self, _spec: &mut CommandSpec, _opts: &RunOptions) {}
 }
 
 pub fn adapter_for(kind: AgentKind) -> Box<dyn AgentAdapter> {

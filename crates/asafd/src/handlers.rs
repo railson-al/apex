@@ -154,7 +154,11 @@ impl Daemon {
                 #[serde(default)]
                 force: bool,
             }
-            let a: P = if params.is_null() { P::default() } else { p(params)? };
+            let a: P = if params.is_null() {
+                P::default()
+            } else {
+                p(params)?
+            };
             return self.agent_updates(a.force).await;
         }
         let me = self.clone();
@@ -199,12 +203,23 @@ impl Daemon {
     /// Dispara a atualização em segundo plano e responde na hora; o progresso
     /// chega por `EV_AGENT_UPDATE` (uma atualização pode levar minutos).
     fn start_update(&self, agent: AgentKind) -> RpcResult {
-        if !self.updating.lock().unwrap_or_else(|e| e.into_inner()).insert(agent) {
-            return Err(RpcError::new(RpcError::INVALID_PARAMS, "atualização já em andamento"));
+        if !self
+            .updating
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(agent)
+        {
+            return Err(RpcError::new(
+                RpcError::INVALID_PARAMS,
+                "atualização já em andamento",
+            ));
         }
         let me = self.clone();
         tokio::spawn(async move {
-            me.emit(m::EV_AGENT_UPDATE, json!({"agent": agent, "state": "running"}));
+            me.emit(
+                m::EV_AGENT_UPDATE,
+                json!({"agent": agent, "state": "running"}),
+            );
             let (ok, output) = me.run_update(agent).await;
             // versão nova: invalida o cache e reconsulta só este agente
             *me.updates.lock().await = None;
@@ -215,7 +230,10 @@ impl Daemon {
             })
             .await
             .ok();
-            me.updating.lock().unwrap_or_else(|e| e.into_inner()).remove(&agent);
+            me.updating
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&agent);
             me.emit(
                 m::EV_AGENT_UPDATE,
                 json!({"agent": agent, "state": if ok { "done" } else { "error" }, "output": output, "update": update}),
@@ -235,7 +253,9 @@ impl Daemon {
         })
         .await;
         match plan {
-            Ok(Ok(plan)) => asaf_agents::updates::run_update(&plan, asaf_agents::updates::UPDATE_TIMEOUT).await,
+            Ok(Ok(plan)) => {
+                asaf_agents::updates::run_update(&plan, asaf_agents::updates::UPDATE_TIMEOUT).await
+            }
             Ok(Err(e)) => (false, e),
             Err(e) => (false, e.to_string()),
         }
@@ -397,7 +417,11 @@ impl Daemon {
                 self.known_root(&a.worktree_path)?;
                 let agent = match a.agent {
                     Some(k) => k,
-                    None => match s.get_project(&a.project_id).map_err(internal)?.default_agent {
+                    None => match s
+                        .get_project(&a.project_id)
+                        .map_err(internal)?
+                        .default_agent
+                    {
                         Some(k) => k,
                         None => s.settings().map_err(internal)?.default_agent,
                     },
@@ -422,12 +446,14 @@ impl Daemon {
                 struct P {
                     id: String,
                     text: String,
+                    #[serde(default)]
+                    options: asaf_protocol::RunOptions,
                 }
                 let a: P = p(params)?;
                 if a.text.trim().is_empty() {
                     return Err(RpcError::new(RpcError::INVALID_PARAMS, "mensagem vazia"));
                 }
-                let msg = self.start_turn(&a.id, &a.text)?;
+                let msg = self.start_turn(&a.id, &a.text, &a.options)?;
                 to_value(msg)
             }
             m::THREAD_CANCEL => {
@@ -538,7 +564,12 @@ impl Daemon {
         self.emit(m::EV_THREAD_STATE, json!({"thread_id": id, "state": st}));
     }
 
-    fn start_turn(&self, id: &str, text: &str) -> Result<asaf_protocol::Message, RpcError> {
+    fn start_turn(
+        &self,
+        id: &str,
+        text: &str,
+        opts: &asaf_protocol::RunOptions,
+    ) -> Result<asaf_protocol::Message, RpcError> {
         let s = &self.store;
         let thread = s.get_thread(id).map_err(internal)?;
         // Reserva o slot atomicamente (check + insert sob o mesmo lock).
@@ -579,6 +610,7 @@ impl Daemon {
             thread.agent_session_id.as_deref(),
             PathBuf::from(&thread.worktree_path),
         );
+        adapter.apply_options(&mut spec, opts);
         if let Some(h) = &self.spec_hook {
             spec = h(spec);
         }

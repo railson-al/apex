@@ -192,6 +192,9 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
 :root[data-theme="light"] .msg pre { background: var(--panel-2); }
 .msg :not(pre) > code { background: var(--frosted); padding: 1px 6px; border-radius: var(--r-tag); }
 .typing { color: var(--glow); font-family: var(--font-display); font-style: italic; }
+.run-options { display: flex; gap: var(--s-2); padding: var(--s-2) var(--s-4) 0; }
+.run-options select, .run-options input { width: auto; }
+.run-options input { min-width: 14ch; }
 .composer { display: flex; gap: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-4); align-items: flex-end; }
 .composer textarea { flex: 1; min-height: 64px; max-height: 240px; resize: vertical; border-radius: var(--r-card); background: var(--panel); padding: var(--s-3) var(--s-4); }
 

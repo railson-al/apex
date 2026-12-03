@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use asaf_protocol::{AgentEvent, AgentKind};
+use asaf_protocol::{AgentEvent, AgentKind, Effort, PermissionMode, RunOptions};
 use serde_json::Value;
 
 use crate::{env_or_home, prompt_arg, AgentAdapter, CommandSpec};
@@ -33,6 +33,42 @@ fn spec(program: &str, args: Vec<String>, cwd: PathBuf) -> CommandSpec {
     }
 }
 
+/// Nome de modelo seguro para virar argumento (alias ou id, ex.: `claude-opus-5-5[1m]`).
+fn valid_model(m: &str) -> bool {
+    !m.is_empty()
+        && m.len() <= 100
+        && !m.starts_with('-')
+        && m.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_.:[]/@".contains(c))
+}
+
+/// Insere flags antes do `--` que separa o prompt (ou no fim, se não houver).
+fn insert_flags(spec: &mut CommandSpec, extra: Vec<String>) {
+    let at = spec
+        .args
+        .iter()
+        .position(|a| a == "--")
+        .unwrap_or(spec.args.len());
+    spec.args.splice(at..at, extra);
+}
+
+fn effort_str(e: Effort) -> &'static str {
+    match e {
+        Effort::Low => "low",
+        Effort::Medium => "medium",
+        Effort::High => "high",
+        Effort::Xhigh => "xhigh",
+        Effort::Max => "max",
+    }
+}
+
+fn model_of(opts: &RunOptions) -> Option<&str> {
+    opts.model
+        .as_deref()
+        .map(str::trim)
+        .filter(|m| valid_model(m))
+}
+
 // ---------------- Claude Code ----------------
 pub struct Claude;
 
@@ -60,6 +96,26 @@ impl AgentAdapter for Claude {
         a.push("--".into());
         a.push(prompt_arg(prompt));
         spec("claude", a, cwd)
+    }
+    fn apply_options(&self, spec: &mut CommandSpec, opts: &RunOptions) {
+        let mut extra: Vec<String> = vec![];
+        if let Some(m) = model_of(opts) {
+            extra.extend(["--model".into(), m.into()]);
+        }
+        if let Some(e) = opts.effort {
+            extra.extend(["--effort".into(), effort_str(e).into()]);
+        }
+        if let Some(p) = opts.permission_mode {
+            let p = match p {
+                PermissionMode::Default => "default",
+                PermissionMode::AcceptEdits => "acceptEdits",
+                PermissionMode::Auto => "auto",
+                PermissionMode::BypassPermissions => "bypassPermissions",
+                PermissionMode::Plan => "plan",
+            };
+            extra.extend(["--permission-mode".into(), p.into()]);
+        }
+        insert_flags(spec, extra);
     }
     fn parse_line(&self, line: &str) -> Vec<AgentEvent> {
         let Some(v) = json(line) else { return vec![] };
@@ -135,6 +191,40 @@ impl AgentAdapter for Codex {
             prompt_arg(prompt),
         ]);
         spec("codex", a, cwd)
+    }
+    /// Usa `-c chave=valor` porque `exec resume` não aceita `--sandbox`/`--approve-for-me`.
+    fn apply_options(&self, spec: &mut CommandSpec, opts: &RunOptions) {
+        let mut extra: Vec<String> = vec![];
+        let mut cfg = |k: &str, v: &str| extra.extend(["-c".into(), format!("{k}=\"{v}\"")]);
+        if let Some(e) = opts.effort {
+            cfg("model_reasoning_effort", effort_str(e));
+        }
+        match opts.permission_mode {
+            // Edita dentro da worktree; pedidos de escalonamento passam pela revisão automática.
+            Some(PermissionMode::Auto) => {
+                cfg("sandbox_mode", "workspace-write");
+                cfg("approval_policy", "on-request");
+                cfg("approvals_reviewer", "auto_review");
+            }
+            // Edita dentro da worktree; nada além disso é aprovado.
+            Some(PermissionMode::AcceptEdits) => {
+                cfg("sandbox_mode", "workspace-write");
+                cfg("approval_policy", "never");
+            }
+            // Só leitura: o agente analisa e propõe, sem alterar arquivos.
+            Some(PermissionMode::Plan) => {
+                cfg("sandbox_mode", "read-only");
+                cfg("approval_policy", "never");
+            }
+            Some(PermissionMode::BypassPermissions) | Some(PermissionMode::Default) | None => {}
+        }
+        if opts.permission_mode == Some(PermissionMode::BypassPermissions) {
+            extra.push("--dangerously-bypass-approvals-and-sandbox".into());
+        }
+        if let Some(m) = model_of(opts) {
+            extra.extend(["-m".into(), m.into()]);
+        }
+        insert_flags(spec, extra);
     }
     fn parse_line(&self, line: &str) -> Vec<AgentEvent> {
         let Some(v) = json(line) else { return vec![] };
@@ -215,6 +305,30 @@ impl AgentAdapter for Gemini {
         a.extend(["-p".into(), prompt_arg(prompt)]);
         spec("gemini", a, cwd)
     }
+    /// Gemini não expõe effort por flag; ele é ignorado.
+    fn apply_options(&self, spec: &mut CommandSpec, opts: &RunOptions) {
+        let mut extra: Vec<String> = vec![];
+        if let Some(m) = model_of(opts) {
+            extra.extend(["--model".into(), m.into()]);
+        }
+        let mode = match opts.permission_mode {
+            Some(PermissionMode::BypassPermissions) => Some("yolo"),
+            Some(PermissionMode::AcceptEdits) | Some(PermissionMode::Auto) => Some("auto_edit"),
+            Some(PermissionMode::Plan) => Some("plan"),
+            Some(PermissionMode::Default) => Some("default"),
+            None => None,
+        };
+        if let Some(mode) = mode {
+            extra.extend(["--approval-mode".into(), mode.into()]);
+        }
+        // O prompt do Gemini vem em `-p <prompt>`: as flags entram antes do `-p`.
+        let at = spec
+            .args
+            .iter()
+            .position(|a| a == "-p")
+            .unwrap_or(spec.args.len());
+        spec.args.splice(at..at, extra);
+    }
     fn parse_line(&self, line: &str) -> Vec<AgentEvent> {
         let Some(v) = json(line) else { return vec![] };
         match v["type"].as_str() {
@@ -276,6 +390,19 @@ impl AgentAdapter for Opencode {
         }
         a.extend(["--".into(), prompt_arg(prompt)]);
         spec("opencode", a, cwd)
+    }
+    /// Modelo no formato `provedor/modelo`. Effort ignorado: as variantes dependem do modelo.
+    fn apply_options(&self, spec: &mut CommandSpec, opts: &RunOptions) {
+        let mut extra: Vec<String> = vec![];
+        if let Some(m) = model_of(opts) {
+            extra.extend(["--model".into(), m.into()]);
+        }
+        match opts.permission_mode {
+            Some(PermissionMode::BypassPermissions) => extra.push("--auto".into()),
+            Some(PermissionMode::Plan) => extra.extend(["--agent".into(), "plan".into()]),
+            _ => {}
+        }
+        insert_flags(spec, extra);
     }
     fn parse_line(&self, line: &str) -> Vec<AgentEvent> {
         let Some(v) = json(line) else { return vec![] };

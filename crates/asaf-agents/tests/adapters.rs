@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use asaf_agents::{adapter_for, runner, status::logged_in, CommandSpec};
-use asaf_protocol::{AgentEvent, AgentKind};
+use asaf_protocol::{AgentEvent, AgentKind, Effort, PermissionMode, RunOptions};
 
 fn parse_fixture(kind: AgentKind) -> Vec<AgentEvent> {
     let raw = std::fs::read_to_string(format!(
@@ -89,6 +89,141 @@ fn commands_include_resume_and_protect_prompt() {
             .args
             .contains(&"S1".to_string()));
     }
+}
+
+#[test]
+fn claude_options_become_flags_before_prompt() {
+    let a = adapter_for(AgentKind::Claude);
+    let mut c = a.command("oi", None, PathBuf::from("/tmp"));
+    a.apply_options(
+        &mut c,
+        &RunOptions {
+            model: Some("opus".into()),
+            effort: Some(Effort::Max),
+            permission_mode: Some(PermissionMode::BypassPermissions),
+        },
+    );
+    let sep = c.args.iter().position(|x| x == "--").unwrap();
+    let flags = &c.args[..sep];
+    for pair in [
+        ["--model", "opus"],
+        ["--effort", "max"],
+        ["--permission-mode", "bypassPermissions"],
+    ] {
+        assert!(flags.windows(2).any(|w| w == pair), "faltou {pair:?}");
+    }
+    assert_eq!(c.args.last().unwrap(), "oi");
+
+    // modelo inválido (parece flag) é ignorado; opções vazias não mudam nada
+    let mut c2 = a.command("oi", None, PathBuf::from("/tmp"));
+    let before = c2.args.clone();
+    a.apply_options(
+        &mut c2,
+        &RunOptions {
+            model: Some("--evil".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(c2.args, before);
+}
+
+fn with_opts(kind: AgentKind, session: Option<&str>, o: RunOptions) -> Vec<String> {
+    let a = adapter_for(kind);
+    let mut c = a.command("oi", session, PathBuf::from("/tmp"));
+    a.apply_options(&mut c, &o);
+    assert_eq!(
+        c.args.last().unwrap(),
+        "oi",
+        "{kind:?}: prompt deixou de ser o último"
+    );
+    c.args
+}
+
+fn has(args: &[String], pair: [&str; 2]) -> bool {
+    args.windows(2).any(|w| w == pair)
+}
+
+#[test]
+fn codex_options_use_config_overrides_also_on_resume() {
+    for session in [None, Some("S1")] {
+        let a = with_opts(
+            AgentKind::Codex,
+            session,
+            RunOptions {
+                model: Some("gpt-6.2-sol".into()),
+                effort: Some(Effort::High),
+                permission_mode: Some(PermissionMode::Auto),
+            },
+        );
+        let sep = a.iter().position(|x| x == "--").unwrap();
+        let flags = &a[..sep];
+        assert!(has(flags, ["-m", "gpt-6.2-sol"]));
+        assert!(has(flags, ["-c", "model_reasoning_effort=\"high\""]));
+        assert!(has(flags, ["-c", "approvals_reviewer=\"auto_review\""]));
+        assert!(has(flags, ["-c", "sandbox_mode=\"workspace-write\""]));
+    }
+    let plan = with_opts(
+        AgentKind::Codex,
+        None,
+        RunOptions {
+            permission_mode: Some(PermissionMode::Plan),
+            ..Default::default()
+        },
+    );
+    assert!(has(&plan, ["-c", "sandbox_mode=\"read-only\""]));
+    let all = with_opts(
+        AgentKind::Codex,
+        Some("S1"),
+        RunOptions {
+            permission_mode: Some(PermissionMode::BypassPermissions),
+            ..Default::default()
+        },
+    );
+    assert!(all.contains(&"--dangerously-bypass-approvals-and-sandbox".to_string()));
+}
+
+#[test]
+fn gemini_options_come_before_prompt_flag() {
+    let a = with_opts(
+        AgentKind::Gemini,
+        None,
+        RunOptions {
+            model: Some("gemini-2.5-pro".into()),
+            effort: Some(Effort::Max),
+            permission_mode: Some(PermissionMode::BypassPermissions),
+        },
+    );
+    let p = a.iter().position(|x| x == "-p").unwrap();
+    assert!(has(&a[..p], ["--model", "gemini-2.5-pro"]));
+    assert!(has(&a[..p], ["--approval-mode", "yolo"]));
+    assert!(
+        !a.iter().any(|x| x.contains("max")),
+        "effort não existe no Gemini"
+    );
+}
+
+#[test]
+fn opencode_options_map_to_model_agent_and_auto() {
+    let plan = with_opts(
+        AgentKind::Opencode,
+        None,
+        RunOptions {
+            model: Some("opencode/big-pickle".into()),
+            effort: Some(Effort::Low),
+            permission_mode: Some(PermissionMode::Plan),
+        },
+    );
+    assert!(has(&plan, ["--model", "opencode/big-pickle"]));
+    assert!(has(&plan, ["--agent", "plan"]));
+    let all = with_opts(
+        AgentKind::Opencode,
+        None,
+        RunOptions {
+            permission_mode: Some(PermissionMode::BypassPermissions),
+            ..Default::default()
+        },
+    );
+    assert!(all.contains(&"--auto".to_string()));
 }
 
 #[test]
