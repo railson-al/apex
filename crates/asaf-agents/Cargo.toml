@@ -8,6 +8,7 @@ asaf-protocol.workspace = true
 asaf-platform.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+ureq = "2"
 
 [dev-dependencies]
 tempfile.workspace = true

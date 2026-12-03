@@ -2,6 +2,7 @@
 //! Toda lógica vive no daemon — a UI do macOS (SwiftUI) fala o mesmo protocolo.
 
 mod client;
+mod memory;
 
 use std::sync::{Arc, Mutex};
 
@@ -29,6 +30,12 @@ async fn rpc(
     state.call(&method, params).await
 }
 
+/// RAM usada pelo app (shell, webview e daemon), em bytes.
+#[tauri::command]
+fn app_memory(probe: tauri::State<'_, memory::MemoryProbe>) -> Value {
+    probe.sample()
+}
+
 #[tauri::command]
 fn connection_state(conn: tauri::State<'_, Connection>) -> Value {
     conn.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
@@ -37,6 +44,7 @@ fn connection_state(conn: tauri::State<'_, Connection>) -> Value {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(memory::MemoryProbe::default())
         .setup(|app| {
             let conn = Connection(Arc::new(Mutex::new(
                 json!({"connected": false, "error": null}),
@@ -66,7 +74,7 @@ pub fn run() {
             app.manage(client);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rpc, connection_state])
+        .invoke_handler(tauri::generate_handler![rpc, connection_state, app_memory])
         .run(tauri::generate_context!())
         .expect("erro ao executar o app");
 }

@@ -25,7 +25,12 @@ pub struct Daemon {
     running: Arc<Mutex<RunningTurns>>,
     generation: Arc<AtomicU64>,
     spec_hook: Option<SpecHook>,
+    /// Cache da verificação de atualizações (consulta rede).
+    updates: Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>,
 }
+
+/// Validade do cache de atualizações das CLIs.
+const UPDATES_TTL: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 
 pub type RpcResult = Result<Value, RpcError>;
 
@@ -73,6 +78,7 @@ impl Daemon {
             running: Default::default(),
             generation: Default::default(),
             spec_hook: None,
+            updates: Default::default(),
         }
     }
 
@@ -131,11 +137,44 @@ impl Daemon {
         if method == m::AGENT_STATUS {
             return self.agent_status().await;
         }
+        if method == m::AGENT_UPDATES {
+            #[derive(Deserialize, Default)]
+            struct P {
+                #[serde(default)]
+                force: bool,
+            }
+            let a: P = if params.is_null() { P::default() } else { p(params)? };
+            return self.agent_updates(a.force).await;
+        }
         let me = self.clone();
         let method = method.to_string();
         tokio::task::spawn_blocking(move || me.handle_sync(&method, params))
             .await
             .map_err(internal)?
+    }
+
+    /// Versão instalada × última no npm, para cada CLI. Resultado em cache por
+    /// `UPDATES_TTL`; o lock serializa chamadas concorrentes (uma consulta só).
+    async fn agent_updates(&self, force: bool) -> RpcResult {
+        let mut cache = self.updates.lock().await;
+        if let Some((at, v)) = cache.as_ref() {
+            if !force && at.elapsed() < UPDATES_TTL {
+                return Ok(v.clone());
+            }
+        }
+        let mut out = vec![];
+        for k in AgentKind::ALL {
+            let st = asaf_agents::status::detect(k, Default::default()).await;
+            let u = tokio::task::spawn_blocking(move || {
+                asaf_agents::updates::check(k, st.version.as_deref())
+            })
+            .await
+            .map_err(internal)?;
+            out.push(u);
+        }
+        let v = to_value(out)?;
+        *cache = Some((std::time::Instant::now(), v.clone()));
+        Ok(v)
     }
 
     async fn agent_status(&self) -> RpcResult {

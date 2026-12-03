@@ -3,6 +3,7 @@ import { Sidebar } from "./components/sidebar/Sidebar";
 import { ThreadsPanel } from "./components/threads/ThreadsPanel";
 import { RightPanel } from "./components/right-panel/RightPanel";
 import { ConnectionBanner } from "./components/common/ConnectionBanner";
+import { Footer } from "./components/footer/Footer";
 import type { Selection } from "./lib/selection";
 import { confirmDiscard } from "./lib/unsaved";
 import { installTauriCloseGuard } from "./lib/closeGuard";
@@ -19,6 +20,7 @@ export default function App() {
   return (
     <>
     <ConnectionBanner />
+    <div className="app-shell">
     <div className="layout">
       <Sidebar
         selection={sel}
@@ -32,6 +34,8 @@ export default function App() {
         {sel ? <ThreadsPanel key={sel.worktree} selection={sel} focus={focus} /> : <Empty />}
       </main>
       <RightPanel root={sel?.worktree ?? null} />
+    </div>
+    <Footer />
     </div>
     </>
   );

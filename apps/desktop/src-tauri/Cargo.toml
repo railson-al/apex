@@ -17,6 +17,7 @@ asaf-platform.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tauri-plugin-dialog = "2"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 
 [dev-dependencies]
 tempfile.workspace = true

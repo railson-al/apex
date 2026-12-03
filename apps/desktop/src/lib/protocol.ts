@@ -14,6 +14,7 @@ export const M = {
   THREAD_SEND: "thread.send",
   THREAD_CANCEL: "thread.cancel",
   AGENT_STATUS: "agent.status",
+  AGENT_UPDATES: "agent.updates",
   GIT_STATUS: "git.status",
   GIT_DIFF: "git.diff",
   GIT_LOG: "git.log",
@@ -55,6 +56,10 @@ export interface UsageTotals { input_tokens: number; output_tokens: number; cost
 export interface AgentStatus {
   agent: AgentKind; installed: boolean; binary_path: string | null; version: string | null;
   logged_in: boolean | null; usage: UsageTotals;
+}
+export interface AgentUpdate {
+  agent: AgentKind; installed_version: string | null; latest_version: string | null;
+  update_available: boolean; update_command: string; error: string | null;
 }
 export interface FileChange { path: string; code: string }
 export interface RepoStatus { branch: string | null; upstream: string | null; ahead: number; behind: number; changes: FileChange[] }

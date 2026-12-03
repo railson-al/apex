@@ -155,6 +155,7 @@ pub mod methods {
     pub const THREAD_SEND: &str = "thread.send";
     pub const THREAD_CANCEL: &str = "thread.cancel";
     pub const AGENT_STATUS: &str = "agent.status";
+    pub const AGENT_UPDATES: &str = "agent.updates";
     pub const GIT_STATUS: &str = "git.status";
     pub const GIT_DIFF: &str = "git.diff";
     pub const GIT_LOG: &str = "git.log";
@@ -319,6 +320,20 @@ pub struct UsageTotals {
     pub output_tokens: u64,
     pub cost_usd: f64,
     pub turns: u64,
+}
+
+/// Situação de atualização de uma CLI de agente.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentUpdate {
+    pub agent: AgentKind,
+    /// `None` = CLI não instalada (ou versão ilegível).
+    pub installed_version: Option<String>,
+    pub latest_version: Option<String>,
+    pub update_available: bool,
+    /// Comando sugerido para atualizar.
+    pub update_command: String,
+    /// Falha ao consultar a versão mais recente (ex.: offline).
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

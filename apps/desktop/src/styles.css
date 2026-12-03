@@ -111,7 +111,8 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
 [role="button"]:focus-visible, button:focus-visible { outline: none; box-shadow: var(--ring); }
 
 /* ---- Layout ---- */
-.layout { display: grid; grid-template-columns: 264px 1fr 420px; height: 100%; gap: 1px; background: var(--border); }
+.app-shell { display: flex; flex-direction: column; height: 100%; }
+.layout { display: grid; grid-template-columns: 264px 1fr 420px; flex: 1; min-height: 0; gap: 1px; background: var(--border); }
 .sidebar, .right, .center { background: var(--bg); }
 .sidebar, .right { display: flex; flex-direction: column; min-height: 0; }
 .sidebar { padding: var(--s-4) var(--s-3); gap: var(--s-6); background: linear-gradient(180deg, var(--panel) 0%, var(--bg) 100%); }
@@ -290,3 +291,29 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
 .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); }
 .swatch:hover { filter: brightness(1.1); }
 .swatch.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+
+/* ---- Rodapé ---- */
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.faint { color: var(--faint); }
+.app-footer {
+  height: 24px; flex: none; display: flex; align-items: center; justify-content: flex-end;
+  padding: 0 var(--s-3); border-top: 1px solid var(--border); background: var(--bg);
+  font-size: var(--fs-xs); color: var(--faint);
+}
+.footer-right { position: relative; display: flex; align-items: center; gap: var(--s-4); }
+.footer-item {
+  display: inline-flex; align-items: center; gap: 6px; background: none; color: var(--faint);
+  padding: 2px 6px; border-radius: var(--r-tag); font-weight: 400; font-size: var(--fs-xs);
+}
+button.footer-item:hover { background: var(--frosted); color: var(--muted); }
+.footer-item.has-update { color: var(--glow); }
+.footer-popover {
+  position: absolute; right: 0; bottom: calc(100% + 8px); width: 340px; z-index: 40;
+  background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--r-card);
+  padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); box-shadow: var(--shadow-pop);
+  color: var(--text); font-size: var(--fs-sm);
+}
+.update-list li { display: flex; align-items: center; gap: var(--s-2); padding: 4px 0; }
+.update-list .agent-name { width: 72px; flex: none; }
+.update-list li > :last-child:is(button) { margin-left: auto; }
+button.small { font-size: var(--fs-xs); }
