@@ -6,9 +6,8 @@ use tokio::sync::{mpsc, Semaphore};
 
 use crate::Daemon;
 
-/// Tamanho máximo de uma mensagem (linha). Cobre `fs.write` de arquivos até
-/// `asaf_git::MAX_READ_BYTES` com folga para o escape JSON.
-pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
+/// Tamanho máximo de uma mensagem (linha) — ver [`asaf_protocol::MAX_MESSAGE_BYTES`].
+pub const MAX_LINE_BYTES: usize = asaf_protocol::MAX_MESSAGE_BYTES;
 /// Requisições simultâneas por conexão; acima disso a leitura pausa (backpressure).
 pub const MAX_INFLIGHT_PER_CONN: usize = 32;
 /// Conexões simultâneas no daemon.
@@ -57,10 +56,12 @@ where
             Ok(n) => n,
         };
         if n > MAX_LINE_BYTES && buf.last() != Some(&b'\n') {
+            // Responde com o id da requisição (se recuperável) para o cliente
+            // conseguir falhar a chamada certa.
             let resp = Response::err(
-                0,
+                asaf_protocol::sniff_request_id(&buf).unwrap_or(0),
                 RpcError::new(
-                    RpcError::INVALID_PARAMS,
+                    RpcError::INVALID_REQUEST,
                     format!("mensagem excede {MAX_LINE_BYTES} bytes"),
                 ),
             );
@@ -85,7 +86,10 @@ where
                     Ok(v) => Response::ok(req.id, v),
                     Err(e) => Response::err(req.id, e),
                 },
-                Err(e) => Response::err(0, RpcError::new(RpcError::PARSE, e.to_string())),
+                Err(e) => Response::err(
+                    asaf_protocol::sniff_request_id(line.as_bytes()).unwrap_or(0),
+                    RpcError::new(RpcError::PARSE, e.to_string()),
+                ),
             };
             if let Ok(s) = serde_json::to_string(&resp) {
                 let _ = tx.send(s).await;

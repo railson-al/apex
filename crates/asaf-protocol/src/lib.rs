@@ -8,6 +8,39 @@ use serde_json::Value;
 
 pub const PROTOCOL_VERSION: u32 = 1;
 
+/// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
+/// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
+/// Clientes devem recusar localmente mensagens maiores em vez de enviá-las.
+pub const MAX_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
+
+/// Quantos bytes do início da mensagem são inspecionados por [`sniff_request_id`].
+pub const ID_SNIFF_BYTES: usize = 1024;
+
+/// Extrai o `id` de uma requisição que não pôde ser lida inteira (grande demais
+/// ou JSON inválido), olhando só o começo dela. Funciona porque os clientes
+/// serializam `id` antes de `params` (ordem dos campos de [`Request`]).
+/// Retorna `None` se não encontrar um `"id": <inteiro>` no prefixo.
+pub fn sniff_request_id(msg: &[u8]) -> Option<u64> {
+    let head = &msg[..msg.len().min(ID_SNIFF_BYTES)];
+    let text = String::from_utf8_lossy(head);
+    let mut rest = text.as_ref();
+    while let Some(pos) = rest.find("\"id\"") {
+        let after = rest[pos + 4..].trim_start();
+        if let Some(v) = after.strip_prefix(':') {
+            let digits: String = v
+                .trim_start()
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            if !digits.is_empty() {
+                return digits.parse().ok();
+            }
+        }
+        rest = &rest[pos + 4..];
+    }
+    None
+}
+
 // ---------- Envelope JSON-RPC ----------
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -38,6 +71,7 @@ pub struct RpcError {
 
 impl RpcError {
     pub const PARSE: i64 = -32700;
+    pub const INVALID_REQUEST: i64 = -32600;
     pub const METHOD_NOT_FOUND: i64 = -32601;
     pub const INVALID_PARAMS: i64 = -32602;
     pub const INTERNAL: i64 = -32603;
@@ -390,6 +424,26 @@ mod tests {
         assert_eq!(
             serde_json::to_value(AgentEvent::Done).unwrap(),
             json!({"type":"done"})
+        );
+    }
+
+    #[test]
+    fn sniffs_id_from_request_prefix() {
+        let req =
+            serde_json::to_string(&Request::new(42, "fs.write", json!({"content": "x"}))).unwrap();
+        assert_eq!(sniff_request_id(req.as_bytes()), Some(42));
+        assert_eq!(
+            sniff_request_id(br#"{"jsonrpc":"2.0", "id" : 7 , "method":"#),
+            Some(7)
+        );
+        assert_eq!(sniff_request_id(br#"{"id":"abc","method":"x"}"#), None);
+        assert_eq!(sniff_request_id(b"lixo"), None);
+        let mut long = vec![b' '; ID_SNIFF_BYTES];
+        long.extend_from_slice(br#"{"id":1}"#);
+        assert_eq!(
+            sniff_request_id(&long),
+            None,
+            "id fora do prefixo é ignorado"
         );
     }
 

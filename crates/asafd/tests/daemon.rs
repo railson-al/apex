@@ -191,12 +191,12 @@ async fn socket_roundtrip() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let (rd, mut wr) = stream.expect("conectar").into_split();
-    wr.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"app.ping\"}\nlixo\n")
+    wr.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"app.ping\"}\nlixo\n{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":}\n")
         .await
         .unwrap();
     let mut lines = BufReader::new(rd).lines();
     let mut got = vec![];
-    for _ in 0..2 {
+    for _ in 0..3 {
         got.push(
             serde_json::from_str::<Value>(&lines.next_line().await.unwrap().unwrap()).unwrap(),
         );
@@ -205,6 +205,11 @@ async fn socket_roundtrip() {
         .iter()
         .any(|v| v["id"] == 9 && v["result"]["pong"] == true));
     assert!(got.iter().any(|v| v["error"]["code"] == -32700));
+    assert!(
+        got.iter()
+            .any(|v| v["id"] == 5 && v["error"]["code"] == -32700),
+        "JSON inválido com id recuperável"
+    );
     use std::os::unix::fs::PermissionsExt;
     assert_eq!(
         std::fs::metadata(&sock).unwrap().permissions().mode() & 0o777,
@@ -244,6 +249,9 @@ async fn oversized_line_is_rejected_and_connection_closed() {
     tokio::spawn(asafd::handle_conn(fixture_daemon(), server));
     let (mut rd, mut wr) = tokio::io::split(client);
     let writer = tokio::spawn(async move {
+        wr.write_all(br#"{"jsonrpc":"2.0","id":77,"method":"fs.write","params":{"content":""#)
+            .await
+            .unwrap();
         let chunk = vec![b'a'; 1024 * 1024];
         for _ in 0..(asafd::MAX_LINE_BYTES / chunk.len() + 2) {
             if wr.write_all(&chunk).await.is_err() {
@@ -261,6 +269,11 @@ async fn oversized_line_is_rejected_and_connection_closed() {
         .as_str()
         .unwrap()
         .contains("excede"));
+    assert_eq!(first["id"], 77, "erro deve carregar o id da requisição");
+    assert_eq!(
+        first["error"]["code"],
+        asaf_protocol::RpcError::INVALID_REQUEST
+    );
     writer.abort();
 }
 

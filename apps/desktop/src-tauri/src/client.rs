@@ -127,8 +127,18 @@ impl DaemonClient {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.pending.lock().await.insert(id, tx);
-        let line =
-            serde_json::to_string(&Request::new(id, method, params)).map_err(|e| e.to_string())?;
+        let line = match serde_json::to_string(&Request::new(id, method, params)) {
+            Ok(l) => l,
+            Err(e) => {
+                self.pending.lock().await.remove(&id);
+                return Err(e.to_string());
+            }
+        };
+        // Recusa localmente: enviar faria o daemon rejeitar e fechar a conexão.
+        if let Err(e) = check_size(&line) {
+            self.pending.lock().await.remove(&id);
+            return Err(e);
+        }
         self.out
             .send(line)
             .await
@@ -141,5 +151,30 @@ impl DaemonClient {
                 Err(format!("timeout em {method}"))
             }
         }
+    }
+}
+
+fn check_size(line: &str) -> Result<(), String> {
+    if line.len() > asaf_protocol::MAX_MESSAGE_BYTES {
+        return Err(format!(
+            "mensagem de {} bytes excede o limite de {} bytes",
+            line.len(),
+            asaf_protocol::MAX_MESSAGE_BYTES
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_size;
+
+    #[test]
+    fn rejects_only_messages_above_limit() {
+        let max = asaf_protocol::MAX_MESSAGE_BYTES;
+        assert!(check_size(&"a".repeat(max)).is_ok());
+        assert!(check_size(&"a".repeat(max + 1))
+            .unwrap_err()
+            .contains("excede"));
     }
 }
