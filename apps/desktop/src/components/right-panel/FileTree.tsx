@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { FileNode } from "../lib/protocol";
-import { pressable } from "./useAsync";
+import type { FileNode } from "../../lib/protocol";
+import { pressable } from "../../lib/a11y";
 
 export function FileTree({ nodes, onOpen, selected }: { nodes: FileNode[]; onOpen: (path: string) => void; selected?: string | null }) {
   return (

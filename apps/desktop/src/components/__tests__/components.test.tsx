@@ -1,11 +1,11 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiProvider } from "../lib/api";
-import { mockApi } from "../lib/mockApi";
-import { M, type Message, type Thread } from "../lib/protocol";
-import { FileTree } from "./FileTree";
-import { ChatPanel } from "./ThreadsPanel";
-import { AgentsStatus } from "./Sidebar";
+import { ApiProvider } from "../../lib/api";
+import { mockApi } from "../../test/mockApi";
+import { M, type Message, type Thread } from "../../lib/protocol";
+import { FileTree } from "../right-panel/FileTree";
+import { ChatPanel } from "../threads/ChatPanel";
+import { AgentsStatus } from "../sidebar/AgentsStatus";
 
 const thread: Thread = {
   id: "t1", project_id: "p", worktree_path: "/r", agent: "claude", title: "x",
@@ -74,7 +74,7 @@ describe("AgentsStatus", () => {
 describe("useAsync", () => {
   it("descarta respostas antigas fora de ordem", async () => {
     const { renderHook } = await import("@testing-library/react");
-    const { useAsync } = await import("./useAsync");
+    const { useAsync } = await import("../../hooks/useAsync");
     const resolvers: Record<string, (v: string) => void> = {};
     const { result, rerender } = renderHook(({ k }) =>
       useAsync(() => new Promise<string>((r) => { resolvers[k] = r; }), [k]), { initialProps: { k: "a" } });

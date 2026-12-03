@@ -1,10 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiProvider } from "../lib/api";
-import { mockApi } from "../lib/mockApi";
-import { M } from "../lib/protocol";
-import { hasUnsaved, setDirty, confirmDiscard } from "../lib/unsaved";
-import { RightPanel } from "./RightPanel";
+import { ApiProvider } from "../../lib/api";
+import { mockApi } from "../../test/mockApi";
+import { M } from "../../lib/protocol";
+import { hasUnsaved, setDirty, confirmDiscard } from "../../lib/unsaved";
+import { RightPanel } from "../right-panel/RightPanel";
 
 vi.mock("@uiw/react-codemirror", () => ({
   default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
@@ -64,7 +64,7 @@ describe("edições não salvas", () => {
 
 describe("aviso ao fechar a janela", () => {
   async function setup(confirmResult: boolean) {
-    const { installCloseGuard } = await import("../lib/closeGuard");
+    const { installCloseGuard } = await import("../../lib/closeGuard");
     let handler: ((e: { preventDefault(): void }) => void | Promise<void>) | undefined;
     const win = { onCloseRequested: async (h: typeof handler) => { handler = h; return () => {}; } };
     const confirmFn = vi.fn().mockReturnValue(confirmResult);
@@ -86,7 +86,7 @@ describe("aviso ao fechar a janela", () => {
   });
 
   it("fecha sem perguntar quando não há alterações", async () => {
-    const { installCloseGuard } = await import("../lib/closeGuard");
+    const { installCloseGuard } = await import("../../lib/closeGuard");
     let handler: ((e: { preventDefault(): void }) => void) | undefined;
     await installCloseGuard({ onCloseRequested: async (h) => { handler = h as never; return () => {}; } });
     const confirmSpy = vi.spyOn(window, "confirm");

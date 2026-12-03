@@ -1,4 +1,6 @@
 // Espelho de crates/asaf-protocol/src/lib.rs — manter em sincronia.
+/** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
+export const PROTOCOL_VERSION = 2;
 export const M = {
   PING: "app.ping",
   PROJECT_LIST: "project.list",
@@ -14,6 +16,8 @@ export const M = {
   THREAD_SEND: "thread.send",
   THREAD_CANCEL: "thread.cancel",
   AGENT_STATUS: "agent.status",
+  AGENT_UPDATES: "agent.updates",
+  AGENT_UPDATE_RUN: "agent.update_run",
   GIT_STATUS: "git.status",
   GIT_DIFF: "git.diff",
   GIT_LOG: "git.log",
@@ -25,12 +29,17 @@ export const M = {
   SETTINGS_SET: "settings.set",
   EV_THREAD_EVENT: "thread.event",
   EV_THREAD_STATE: "thread.state",
+  EV_AGENT_UPDATE: "agent.update",
 } as const;
 
 export type AgentKind = "claude" | "codex" | "gemini" | "opencode";
 export const AGENTS: AgentKind[] = ["claude", "codex", "gemini", "opencode"];
 
-export interface Project { id: string; name: string; path: string; created_at: number }
+export interface Project {
+  id: string; name: string; path: string; created_at: number;
+  icon?: string | null; color?: string | null; default_agent?: AgentKind | null;
+}
+export interface ProjectMeta { icon?: string | null; color?: string | null; default_agent?: AgentKind | null }
 export interface Worktree { path: string; branch: string | null; head: string | null; is_main: boolean; locked: boolean }
 export type ThreadState = "idle" | "running" | "error";
 export interface Thread {
@@ -52,6 +61,20 @@ export interface AgentStatus {
   agent: AgentKind; installed: boolean; binary_path: string | null; version: string | null;
   logged_in: boolean | null; usage: UsageTotals;
 }
+export type InstallMethod =
+  | "native" | "standalone" | "script" | "npm" | "bun" | "pnpm" | "yarn"
+  | "homebrew" | "winget" | "scoop" | "chocolatey" | "nix" | "mise" | "unknown";
+export const INSTALL_METHOD_LABEL: Record<InstallMethod, string> = {
+  native: "instalador nativo", standalone: "standalone", script: "script oficial", npm: "npm", bun: "bun",
+  pnpm: "pnpm", yarn: "yarn", homebrew: "Homebrew", winget: "WinGet", scoop: "Scoop",
+  chocolatey: "Chocolatey", nix: "Nix", mise: "mise", unknown: "origem desconhecida",
+};
+export interface AgentUpdate {
+  agent: AgentKind; installed_version: string | null; install_method: InstallMethod | null;
+  latest_version: string | null; update_available: boolean;
+  update_command: string | null; self_update: boolean; can_run: boolean; error: string | null;
+}
+export interface AgentUpdateProgress { agent: AgentKind; state: "running" | "done" | "error"; output?: string; update?: AgentUpdate | null }
 export interface FileChange { path: string; code: string }
 export interface RepoStatus { branch: string | null; upstream: string | null; ahead: number; behind: number; changes: FileChange[] }
 export interface Commit { hash: string; author: string; date: string; subject: string }

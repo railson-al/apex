@@ -25,7 +25,14 @@ pub struct Daemon {
     running: Arc<Mutex<RunningTurns>>,
     generation: Arc<AtomicU64>,
     spec_hook: Option<SpecHook>,
+    /// Cache da verificação de atualizações (consulta rede).
+    updates: Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>,
+    /// Agentes com atualização em andamento (uma por vez por agente).
+    updating: Arc<Mutex<std::collections::HashSet<AgentKind>>>,
 }
+
+/// Validade do cache de atualizações das CLIs.
+const UPDATES_TTL: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 
 pub type RpcResult = Result<Value, RpcError>;
 
@@ -73,6 +80,8 @@ impl Daemon {
             running: Default::default(),
             generation: Default::default(),
             spec_hook: None,
+            updates: Default::default(),
+            updating: Default::default(),
         }
     }
 
@@ -131,11 +140,105 @@ impl Daemon {
         if method == m::AGENT_STATUS {
             return self.agent_status().await;
         }
+        if method == m::AGENT_UPDATE_RUN {
+            #[derive(Deserialize)]
+            struct P {
+                agent: AgentKind,
+            }
+            let a: P = p(params)?;
+            return self.start_update(a.agent);
+        }
+        if method == m::AGENT_UPDATES {
+            #[derive(Deserialize, Default)]
+            struct P {
+                #[serde(default)]
+                force: bool,
+            }
+            let a: P = if params.is_null() { P::default() } else { p(params)? };
+            return self.agent_updates(a.force).await;
+        }
         let me = self.clone();
         let method = method.to_string();
         tokio::task::spawn_blocking(move || me.handle_sync(&method, params))
             .await
             .map_err(internal)?
+    }
+
+    /// Versão instalada × última no npm, para cada CLI. Resultado em cache por
+    /// `UPDATES_TTL`; o lock serializa chamadas concorrentes (uma consulta só).
+    async fn agent_updates(&self, force: bool) -> RpcResult {
+        let mut cache = self.updates.lock().await;
+        if let Some((at, v)) = cache.as_ref() {
+            if !force && at.elapsed() < UPDATES_TTL {
+                return Ok(v.clone());
+            }
+        }
+        // uma tarefa por CLI, em paralelo: `--version` + consulta à fonte do canal
+        let tasks: Vec<_> = AgentKind::ALL
+            .into_iter()
+            .map(|k| {
+                tokio::spawn(async move {
+                    let st = asaf_agents::status::detect(k, Default::default()).await;
+                    tokio::task::spawn_blocking(move || {
+                        let bin = st.binary_path.map(std::path::PathBuf::from);
+                        asaf_agents::updates::check(k, bin.as_deref(), st.version.as_deref())
+                    })
+                    .await
+                })
+            })
+            .collect();
+        let mut out = vec![];
+        for t in tasks {
+            out.push(t.await.map_err(internal)?.map_err(internal)?);
+        }
+        let v = to_value(out)?;
+        *cache = Some((std::time::Instant::now(), v.clone()));
+        Ok(v)
+    }
+
+    /// Dispara a atualização em segundo plano e responde na hora; o progresso
+    /// chega por `EV_AGENT_UPDATE` (uma atualização pode levar minutos).
+    fn start_update(&self, agent: AgentKind) -> RpcResult {
+        if !self.updating.lock().unwrap_or_else(|e| e.into_inner()).insert(agent) {
+            return Err(RpcError::new(RpcError::INVALID_PARAMS, "atualização já em andamento"));
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            me.emit(m::EV_AGENT_UPDATE, json!({"agent": agent, "state": "running"}));
+            let (ok, output) = me.run_update(agent).await;
+            // versão nova: invalida o cache e reconsulta só este agente
+            *me.updates.lock().await = None;
+            let st = asaf_agents::status::detect(agent, Default::default()).await;
+            let update = tokio::task::spawn_blocking(move || {
+                let bin = st.binary_path.map(PathBuf::from);
+                asaf_agents::updates::check(agent, bin.as_deref(), st.version.as_deref())
+            })
+            .await
+            .ok();
+            me.updating.lock().unwrap_or_else(|e| e.into_inner()).remove(&agent);
+            me.emit(
+                m::EV_AGENT_UPDATE,
+                json!({"agent": agent, "state": if ok { "done" } else { "error" }, "output": output, "update": update}),
+            );
+        });
+        Ok(json!({"started": true}))
+    }
+
+    async fn run_update(&self, agent: AgentKind) -> (bool, String) {
+        let st = asaf_agents::status::detect(agent, Default::default()).await;
+        let Some(bin) = st.binary_path.map(PathBuf::from) else {
+            return (false, "CLI não instalada".into());
+        };
+        let version = st.version.clone();
+        let plan = tokio::task::spawn_blocking(move || {
+            asaf_agents::updates::plan_update(agent, &bin, version.as_deref())
+        })
+        .await;
+        match plan {
+            Ok(Ok(plan)) => asaf_agents::updates::run_update(&plan, asaf_agents::updates::UPDATE_TIMEOUT).await,
+            Ok(Err(e)) => (false, e),
+            Err(e) => (false, e.to_string()),
+        }
     }
 
     async fn agent_status(&self) -> RpcResult {
@@ -168,6 +271,8 @@ impl Daemon {
                 struct P {
                     path: String,
                     name: Option<String>,
+                    #[serde(flatten)]
+                    meta: asaf_protocol::ProjectMeta,
                 }
                 let a: P = p(params)?;
                 let path = Path::new(&a.path)
@@ -177,7 +282,7 @@ impl Daemon {
                     RpcError::new(RpcError::INVALID_PARAMS, "não é um repositório git")
                 })?;
                 to_value(
-                    s.add_project(&path.to_string_lossy(), a.name.as_deref())
+                    s.add_project_with(&path.to_string_lossy(), a.name.as_deref(), a.meta)
                         .map_err(internal)?,
                 )
             }
@@ -292,7 +397,10 @@ impl Daemon {
                 self.known_root(&a.worktree_path)?;
                 let agent = match a.agent {
                     Some(k) => k,
-                    None => s.settings().map_err(internal)?.default_agent,
+                    None => match s.get_project(&a.project_id).map_err(internal)?.default_agent {
+                        Some(k) => k,
+                        None => s.settings().map_err(internal)?.default_agent,
+                    },
                 };
                 to_value(
                     s.create_thread(&a.project_id, &a.worktree_path, agent, a.title.as_deref())

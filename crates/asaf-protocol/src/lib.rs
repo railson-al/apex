@@ -6,7 +6,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const PROTOCOL_VERSION: u32 = 1;
+/// Incrementar ao adicionar/alterar métodos: o app recusa daemons de outra versão.
+/// 2: metadados de projeto, `agent.updates`, `agent.update_run`.
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
 /// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
@@ -155,6 +157,8 @@ pub mod methods {
     pub const THREAD_SEND: &str = "thread.send";
     pub const THREAD_CANCEL: &str = "thread.cancel";
     pub const AGENT_STATUS: &str = "agent.status";
+    pub const AGENT_UPDATES: &str = "agent.updates";
+    pub const AGENT_UPDATE_RUN: &str = "agent.update_run";
     pub const GIT_STATUS: &str = "git.status";
     pub const GIT_DIFF: &str = "git.diff";
     pub const GIT_LOG: &str = "git.log";
@@ -168,6 +172,8 @@ pub mod methods {
     /// Notificações
     pub const EV_THREAD_EVENT: &str = "thread.event";
     pub const EV_THREAD_STATE: &str = "thread.state";
+    /// Progresso de `agent.update_run`: `{agent, state: running|done|error, output?, update?}`.
+    pub const EV_AGENT_UPDATE: &str = "agent.update";
 }
 
 // ---------- Domínio ----------
@@ -209,6 +215,26 @@ pub struct Project {
     pub name: String,
     pub path: String,
     pub created_at: i64,
+    /// Nome do ícone na interface (`None` = pasta).
+    #[serde(default)]
+    pub icon: Option<String>,
+    /// Cor do ícone em hex (`#rrggbb`).
+    #[serde(default)]
+    pub color: Option<String>,
+    /// Agente usado por padrão em novas threads deste projeto.
+    #[serde(default)]
+    pub default_agent: Option<AgentKind>,
+}
+
+/// Aparência e preferências opcionais de um projeto.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ProjectMeta {
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub default_agent: Option<AgentKind>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -299,6 +325,49 @@ pub struct UsageTotals {
     pub output_tokens: u64,
     pub cost_usd: f64,
     pub turns: u64,
+}
+
+/// Como uma CLI de agente foi instalada (deduzido do caminho do executável).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallMethod {
+    /// Instalador nativo do Claude Code (`~/.local/share/claude/versions`).
+    Native,
+    /// Instalador standalone do Codex (`~/.codex/packages/standalone`).
+    Standalone,
+    /// Script `curl | bash` do OpenCode (`~/.opencode/bin`).
+    Script,
+    Npm,
+    Bun,
+    Pnpm,
+    Yarn,
+    Homebrew,
+    Winget,
+    Scoop,
+    Chocolatey,
+    Nix,
+    Mise,
+    Unknown,
+}
+
+/// Situação de atualização de uma CLI de agente.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentUpdate {
+    pub agent: AgentKind,
+    /// `None` = CLI não instalada (ou versão ilegível).
+    pub installed_version: Option<String>,
+    /// `None` quando não instalada.
+    pub install_method: Option<InstallMethod>,
+    pub latest_version: Option<String>,
+    pub update_available: bool,
+    /// Comando que atualiza a instalação existente; `None` = sem comando seguro.
+    pub update_command: Option<String>,
+    /// O comando é o da própria CLI (`claude update`, `codex update`...).
+    pub self_update: bool,
+    /// O app pode executar a atualização (`agent.update_run`).
+    pub can_run: bool,
+    /// Falha ao consultar a versão mais recente (ex.: offline).
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

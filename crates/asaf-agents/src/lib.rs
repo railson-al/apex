@@ -4,6 +4,7 @@
 pub mod adapters;
 pub mod runner;
 pub mod status;
+pub mod updates;
 
 use std::path::PathBuf;
 

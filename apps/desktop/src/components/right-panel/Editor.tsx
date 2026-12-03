@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
-import { oneDark } from "@codemirror/theme-one-dark";
+import { asafEditorTheme } from "../../lib/editorTheme";
 import { languages } from "@codemirror/language-data";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
-import { useApi } from "../lib/api";
-import { M } from "../lib/protocol";
-import { setDirty } from "../lib/unsaved";
+import { useApi } from "../../lib/api";
+import { M } from "../../lib/protocol";
+import { setDirty } from "../../lib/unsaved";
 
 /** Editor de um arquivo. Monte com `key={root + path}` para isolar estado por arquivo. */
 export function Editor({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
@@ -62,7 +62,7 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
       </div>
       {err && <div className="error">{err}</div>}
       {original !== null && (
-        <CodeMirror value={value} onChange={setValue} theme={oneDark} extensions={extensions} height="100%" className="cm" />
+        <CodeMirror value={value} onChange={setValue} theme={asafEditorTheme} extensions={extensions} height="100%" className="cm" />
       )}
     </div>
   );
