@@ -303,3 +303,15 @@ async fn responses_survive_client_half_close() {
         "mais pedidos que o limite em voo ainda são todos respondidos"
     );
 }
+
+#[tokio::test]
+async fn agent_models_falls_back_with_error_instead_of_failing() {
+    let d = fixture_daemon();
+    // Claude não tem comando de listagem: resposta vazia com motivo, nunca erro RPC.
+    let r: asaf_protocol::AgentModels =
+        call(&d, m::AGENT_MODELS, json!({"agent": "claude"})).await;
+    assert_eq!(r.agent, asaf_protocol::AgentKind::Claude);
+    assert!(r.models.is_empty());
+    assert!(r.error.is_some());
+    assert!(d.handle(m::AGENT_MODELS, json!({})).await.is_err());
+}

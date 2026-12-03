@@ -27,9 +27,17 @@ pub struct Daemon {
     spec_hook: Option<SpecHook>,
     /// Cache da verificação de atualizações (consulta rede).
     updates: Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>,
+    /// Cache de `agent.models` por agente (só respostas sem erro).
+    models:
+        Arc<tokio::sync::Mutex<std::collections::HashMap<AgentKind, (std::time::Instant, Value)>>>,
     /// Agentes com atualização em andamento (uma por vez por agente).
     updating: Arc<Mutex<std::collections::HashSet<AgentKind>>>,
 }
+
+/// Validade do cache da lista de modelos das CLIs.
+const MODELS_TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+/// Tempo máximo para uma CLI listar seus modelos.
+const MODELS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// Validade do cache de atualizações das CLIs.
 const UPDATES_TTL: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
@@ -81,6 +89,7 @@ impl Daemon {
             generation: Default::default(),
             spec_hook: None,
             updates: Default::default(),
+            models: Default::default(),
             updating: Default::default(),
         }
     }
@@ -148,6 +157,16 @@ impl Daemon {
             let a: P = p(params)?;
             return self.start_update(a.agent);
         }
+        if method == m::AGENT_MODELS {
+            #[derive(Deserialize)]
+            struct P {
+                agent: AgentKind,
+                #[serde(default)]
+                force: bool,
+            }
+            let a: P = p(params)?;
+            return self.agent_models(a.agent, a.force).await;
+        }
         if method == m::AGENT_UPDATES {
             #[derive(Deserialize, Default)]
             struct P {
@@ -170,6 +189,28 @@ impl Daemon {
 
     /// Versão instalada × última no npm, para cada CLI. Resultado em cache por
     /// `UPDATES_TTL`; o lock serializa chamadas concorrentes (uma consulta só).
+    async fn agent_models(&self, agent: AgentKind, force: bool) -> RpcResult {
+        if !force {
+            if let Some((at, v)) = self.models.lock().await.get(&agent) {
+                if at.elapsed() < MODELS_TTL {
+                    return Ok(v.clone());
+                }
+            }
+        }
+        let binary = asaf_agents::adapter_for(agent).binary();
+        let r = asaf_agents::models::list(agent, binary, MODELS_TIMEOUT).await;
+        let ok = r.error.is_none();
+        let v = to_value(r)?;
+        // Erros não entram no cache: a CLI pode ser instalada/logada a qualquer momento.
+        if ok {
+            self.models
+                .lock()
+                .await
+                .insert(agent, (std::time::Instant::now(), v.clone()));
+        }
+        Ok(v)
+    }
+
     async fn agent_updates(&self, force: bool) -> RpcResult {
         let mut cache = self.updates.lock().await;
         if let Some((at, v)) = cache.as_ref() {

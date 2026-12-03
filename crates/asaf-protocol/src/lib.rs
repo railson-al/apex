@@ -8,7 +8,8 @@ use serde_json::Value;
 
 /// Incrementar ao adicionar/alterar métodos: o app recusa daemons de outra versão.
 /// 2: metadados de projeto, `agent.updates`, `agent.update_run`.
-pub const PROTOCOL_VERSION: u32 = 2;
+/// 3: `agent.models`.
+pub const PROTOCOL_VERSION: u32 = 3;
 
 /// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
 /// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
@@ -159,6 +160,8 @@ pub mod methods {
     pub const AGENT_STATUS: &str = "agent.status";
     pub const AGENT_UPDATES: &str = "agent.updates";
     pub const AGENT_UPDATE_RUN: &str = "agent.update_run";
+    /// Modelos que a CLI instalada oferece: `{agent, force?}` → [`AgentModels`].
+    pub const AGENT_MODELS: &str = "agent.models";
     pub const GIT_STATUS: &str = "git.status";
     pub const GIT_DIFF: &str = "git.diff";
     pub const GIT_LOG: &str = "git.log";
@@ -310,6 +313,27 @@ pub enum Effort {
     High,
     Xhigh,
     Max,
+}
+
+/// Modelo oferecido por uma CLI.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModelInfo {
+    /// Valor passado à CLI (`-m`/`--model`).
+    pub id: String,
+    pub label: String,
+    /// Efforts aceitos pelo modelo (vazio = desconhecido ou não se aplica).
+    #[serde(default)]
+    pub efforts: Vec<Effort>,
+}
+
+/// Resposta de `agent.models`. `models` vazio = usar a lista fixa do app.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentModels {
+    pub agent: AgentKind,
+    pub models: Vec<ModelInfo>,
+    /// Por que a lista não pôde ser lida (CLI ausente, saída inválida…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// Opções de execução de um turno (`thread.send`). Campos ausentes = padrão da CLI.
