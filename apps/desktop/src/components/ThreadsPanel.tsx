@@ -78,7 +78,7 @@ export function ThreadsPanel({ selection }: { selection: Selection }) {
             <option value="">padrão</option>
             {AGENTS.map((a) => <option key={a}>{a}</option>)}
           </select>
-          <button onClick={create}>+ Thread</button>
+          <button className="frosted" onClick={create}>+ Thread</button>
         </div>
       </div>
       {(err || threads.error) && <div className="error">{err ?? threads.error}</div>}

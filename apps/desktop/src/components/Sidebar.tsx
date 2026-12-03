@@ -47,7 +47,7 @@ export function Sidebar({ selection, onSelect }: { selection: Selection | null; 
             onChange={(e) => setNewPath(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addProject()}
           />
-          <button onClick={addProject} title="Adicionar projeto">+</button>
+          <button className="frosted" onClick={addProject} title="Adicionar projeto">+</button>
         </div>
         {(err || projects.error) && <div className="error">{err ?? projects.error}</div>}
         <ul className="tree">
@@ -119,7 +119,7 @@ function ProjectItem({ project, selection, onSelect, onRemove }: {
           <li className="row indent">
             <input aria-label={`Novo branch em ${project.name}`} placeholder="novo branch / worktree" value={branch}
               onChange={(e) => setBranch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addWorktree()} />
-            <button onClick={addWorktree} title="Criar worktree">+</button>
+            <button className="frosted" onClick={addWorktree} title="Criar worktree">+</button>
           </li>
           {(err || wts.error) && <li className="error">{err ?? wts.error}</li>}
         </ul>
