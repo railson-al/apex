@@ -3,6 +3,7 @@ import { useApi } from "../../lib/api";
 import { M, type Project } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
 import { useAsync } from "../../hooks/useAsync";
+import { pickFolder } from "../../lib/pickFolder";
 import { SettingsDialog } from "../common/SettingsDialog";
 import { ProjectItem } from "./ProjectItem";
 import { AgentsStatus } from "./AgentsStatus";
@@ -14,13 +15,22 @@ export function Sidebar({ selection, onSelect }: { selection: Selection | null; 
   const [err, setErr] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
-  async function addProject() {
-    if (!newPath.trim()) return;
+  async function addProject(path = newPath) {
+    if (!path.trim()) return;
     try {
-      await api.call(M.PROJECT_ADD, { path: newPath.trim() });
+      await api.call(M.PROJECT_ADD, { path: path.trim() });
       setNewPath("");
       setErr(null);
       await projects.reload();
+    } catch (e) {
+      setErr(String(e));
+    }
+  }
+
+  async function importFolder() {
+    try {
+      const dir = await pickFolder();
+      if (dir) await addProject(dir);
     } catch (e) {
       setErr(String(e));
     }
@@ -49,8 +59,9 @@ export function Sidebar({ selection, onSelect }: { selection: Selection | null; 
             onChange={(e) => setNewPath(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addProject()}
           />
-          <button className="frosted" onClick={addProject} title="Adicionar projeto">+</button>
+          <button className="frosted" onClick={() => void addProject()} title="Adicionar projeto pelo caminho">+</button>
         </div>
+        <button className="frosted import-btn" onClick={() => void importFolder()}>Importar pasta…</button>
         {(err || projects.error) && <div className="error">{err ?? projects.error}</div>}
         <ul className="tree">
           {projects.data?.map((p) => (

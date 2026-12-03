@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Janela principal",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-destroy"]
+  "permissions": ["core:default", "core:window:allow-destroy", "dialog:allow-open"]
 }

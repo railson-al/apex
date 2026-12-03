@@ -240,3 +240,4 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
   padding: 6px 16px; border-radius: var(--r-pill); max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .conn-banner strong { color: var(--warn); font-weight: 500; }
+.import-btn { width: 100%; border-radius: var(--r-pill); }

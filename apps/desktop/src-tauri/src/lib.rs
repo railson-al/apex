@@ -36,6 +36,7 @@ fn connection_state(conn: tauri::State<'_, Connection>) -> Value {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let conn = Connection(Arc::new(Mutex::new(
                 json!({"connected": false, "error": null}),
