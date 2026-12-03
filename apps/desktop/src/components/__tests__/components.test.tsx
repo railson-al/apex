@@ -27,7 +27,56 @@ describe("FileTree", () => {
 });
 
 describe("ChatPanel", () => {
+  it("Claude: envia modo, modelo e effort escolhidos", async () => {
+    localStorage.clear();
+    const { api, calls } = mockApi({
+      [M.THREAD_MESSAGES]: () => [],
+      [M.THREAD_SEND]: (p) => ({ id: "m1", thread_id: "t1", role: "user", content: p.text, created_at: 1 }),
+    });
+    render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, agent: "claude" }} /></ApiProvider>);
+    await userEvent.selectOptions(screen.getByLabelText("Modo de operação"), "plan");
+    await userEvent.selectOptions(screen.getByLabelText("Modelo"), "opus");
+    await userEvent.selectOptions(screen.getByLabelText("Effort"), "max");
+    await userEvent.type(screen.getByLabelText("Mensagem"), "oi");
+    await userEvent.click(screen.getByText("Enviar"));
+    await screen.findByText("oi");
+    expect(calls.find((c) => c.method === M.THREAD_SEND)?.params).toEqual({
+      id: "t1", text: "oi", options: { permission_mode: "plan", model: "opus", effort: "max" },
+    });
+  });
+
+  it("Codex: modelo e effort próprios; OpenCode: sem effort e modelo livre", async () => {
+    localStorage.clear();
+    const { api, calls } = mockApi({
+      [M.THREAD_MESSAGES]: () => [],
+      [M.THREAD_SEND]: (p) => ({ id: "m1", thread_id: p.id, role: "user", content: p.text, created_at: 1 }),
+    });
+    const { unmount } = render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, agent: "codex" }} /></ApiProvider>);
+    await userEvent.selectOptions(screen.getByLabelText("Modelo"), "gpt-6.2-sol");
+    await userEvent.selectOptions(screen.getByLabelText("Effort"), "xhigh");
+    await userEvent.type(screen.getByLabelText("Mensagem"), "a");
+    await userEvent.click(screen.getByText("Enviar"));
+    await screen.findByText("a");
+    expect((calls.find((c) => c.method === M.THREAD_SEND)?.params as { options: unknown } | undefined)?.options).toEqual({
+      permission_mode: "auto", effort: "xhigh", model: "gpt-6.2-sol",
+    });
+    unmount();
+
+    render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, id: "t2", agent: "opencode" }} /></ApiProvider>);
+    expect(screen.queryByLabelText("Effort")).toBeNull();
+    expect(screen.queryByRole("option", { name: "Aprovar por mim" })).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Modo de operação"), "plan");
+    await userEvent.type(screen.getByLabelText("Modelo"), "opencode/big-pickle");
+    await userEvent.type(screen.getByLabelText("Mensagem"), "b");
+    await userEvent.click(screen.getByText("Enviar"));
+    await screen.findByText("b");
+    expect((calls.filter((c) => c.method === M.THREAD_SEND)[1]?.params as { options: unknown } | undefined)?.options).toEqual({
+      permission_mode: "plan", model: "opencode/big-pickle",
+    });
+  });
+
   it("envia mensagem e mostra eventos ao vivo", async () => {
+    localStorage.clear();
     const history: Message[] = [];
     const { api, calls, emit } = mockApi({
       [M.THREAD_MESSAGES]: () => history,
@@ -37,7 +86,7 @@ describe("ChatPanel", () => {
     await userEvent.type(screen.getByLabelText("Mensagem"), "olá");
     await userEvent.click(screen.getByText("Enviar"));
     expect(await screen.findByText("olá")).toBeInTheDocument();
-    expect(calls.find((c) => c.method === M.THREAD_SEND)?.params).toEqual({ id: "t1", text: "olá" });
+    expect(calls.find((c) => c.method === M.THREAD_SEND)?.params).toEqual({ id: "t1", text: "olá", options: { permission_mode: "auto", effort: "medium" } });
 
     act(() => emit({ method: M.EV_THREAD_EVENT, params: { thread_id: "t1", event: { type: "text", text: "resposta **ok**" } } }));
     expect(await screen.findByText("ok")).toBeInTheDocument();

@@ -285,6 +285,45 @@ pub struct Message {
     pub created_at: i64,
 }
 
+/// Modo de permissão do agente durante um turno.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionMode {
+    /// Pede aprovação para ações sensíveis (sem quem responda no modo headless, são negadas).
+    Default,
+    /// Aceita edições de arquivo automaticamente.
+    AcceptEdits,
+    /// O próprio agente decide o que aprovar (classificador de segurança).
+    Auto,
+    /// Aprova tudo, sem perguntar.
+    BypassPermissions,
+    /// Só planeja: lê e propõe, sem alterar nada.
+    Plan,
+}
+
+/// Nível de raciocínio do modelo.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Effort {
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Max,
+}
+
+/// Opções de execução de um turno (`thread.send`). Campos ausentes = padrão da CLI.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct RunOptions {
+    /// Alias (`opus`, `sonnet`, `haiku`, `fable`) ou id completo do modelo.
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<Effort>,
+    #[serde(default)]
+    pub permission_mode: Option<PermissionMode>,
+}
+
 /// Evento normalizado emitido por qualquer adapter de agente.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
