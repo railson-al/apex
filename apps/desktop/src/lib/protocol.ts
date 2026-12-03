@@ -1,6 +1,6 @@
 // Espelho de crates/asaf-protocol/src/lib.rs — manter em sincronia.
 /** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const M = {
   PING: "app.ping",
   PROJECT_LIST: "project.list",
@@ -18,6 +18,7 @@ export const M = {
   AGENT_STATUS: "agent.status",
   AGENT_UPDATES: "agent.updates",
   AGENT_UPDATE_RUN: "agent.update_run",
+  AGENT_MODELS: "agent.models",
   GIT_STATUS: "git.status",
   GIT_DIFF: "git.diff",
   GIT_LOG: "git.log",
@@ -48,6 +49,10 @@ export interface Thread {
 }
 export type PermissionMode = "default" | "accept_edits" | "auto" | "bypass_permissions" | "plan";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+/** Modelo oferecido pela CLI instalada. `efforts` vazio = desconhecido. */
+export interface ModelInfo { id: string; label: string; efforts: Effort[] }
+/** Resposta de `agent.models`; `models` vazio = usar a lista fixa do app. */
+export interface AgentModels { agent: AgentKind; models: ModelInfo[]; error?: string }
 /** Opções de um turno (`thread.send`). Ausente = padrão da CLI. */
 export interface RunOptions { model?: string; effort?: Effort; permission_mode?: PermissionMode }
 export type Role = "user" | "assistant" | "tool" | "system";

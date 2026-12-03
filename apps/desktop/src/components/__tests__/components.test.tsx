@@ -5,6 +5,7 @@ import { mockApi } from "../../test/mockApi";
 import { M, type Message, type Thread } from "../../lib/protocol";
 import { FileTree } from "../right-panel/FileTree";
 import { ChatPanel } from "../threads/ChatPanel";
+import { resetModelCache } from "../threads/RunOptionsBar";
 import { AgentsStatus } from "../sidebar/AgentsStatus";
 
 const thread: Thread = {
@@ -47,6 +48,7 @@ describe("ChatPanel", () => {
 
   it("Codex: modelo e effort próprios; OpenCode: sem effort e modelo livre", async () => {
     localStorage.clear();
+    resetModelCache();
     const { api, calls } = mockApi({
       [M.THREAD_MESSAGES]: () => [],
       [M.THREAD_SEND]: (p) => ({ id: "m1", thread_id: p.id, role: "user", content: p.text, created_at: 1 }),
@@ -73,6 +75,48 @@ describe("ChatPanel", () => {
     expect((calls.filter((c) => c.method === M.THREAD_SEND)[1]?.params as { options: unknown } | undefined)?.options).toEqual({
       permission_mode: "plan", model: "opencode/big-pickle",
     });
+  });
+
+  it("Codex: usa a lista de modelos da CLI e limita o effort ao modelo", async () => {
+    localStorage.clear();
+    resetModelCache();
+    const { api, calls } = mockApi({
+      [M.THREAD_MESSAGES]: () => [],
+      [M.AGENT_MODELS]: () => ({
+        agent: "codex",
+        models: [
+          { id: "gpt-novo", label: "GPT Novo", efforts: ["low", "medium", "high", "xhigh", "max"] },
+          { id: "gpt-leve", label: "GPT Leve", efforts: ["low", "medium"] },
+        ],
+      }),
+      [M.THREAD_SEND]: (p) => ({ id: "m1", thread_id: p.id, role: "user", content: p.text, created_at: 1 }),
+    });
+    render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, agent: "codex" }} /></ApiProvider>);
+    expect(await screen.findByRole("option", { name: "GPT Novo" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "GPT-6.2-Sol" })).toBeNull(); // fallback substituído
+    await userEvent.selectOptions(screen.getByLabelText("Effort"), "max");
+    await userEvent.selectOptions(screen.getByLabelText("Modelo"), "gpt-leve");
+    // max não existe no gpt-leve: volta para medium e some da lista
+    expect(screen.getByLabelText("Effort")).toHaveValue("medium");
+    expect(screen.queryByRole("option", { name: "Max" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Mensagem"), "c");
+    await userEvent.click(screen.getByText("Enviar"));
+    await screen.findByText("c");
+    expect((calls.find((c) => c.method === M.THREAD_SEND)?.params as { options: unknown } | undefined)?.options).toEqual({
+      permission_mode: "auto", effort: "medium", model: "gpt-leve",
+    });
+    expect(calls.filter((c) => c.method === M.AGENT_MODELS)).toHaveLength(1);
+  });
+
+  it("Codex: CLI sem lista de modelos cai na lista fixa", async () => {
+    localStorage.clear();
+    resetModelCache();
+    const { api } = mockApi({
+      [M.THREAD_MESSAGES]: () => [],
+      [M.AGENT_MODELS]: () => ({ agent: "codex", models: [], error: "codex ausente" }),
+    });
+    render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, agent: "codex" }} /></ApiProvider>);
+    expect(await screen.findByRole("option", { name: "GPT-6.2-Sol" })).toBeInTheDocument();
   });
 
   it("envia mensagem e mostra eventos ao vivo", async () => {
