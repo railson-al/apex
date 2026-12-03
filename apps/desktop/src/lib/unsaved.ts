@@ -14,9 +14,9 @@ export function hasUnsaved(): boolean {
 }
 
 /** `true` se pode prosseguir (não há alterações ou o usuário aceitou descartar). */
-export function confirmDiscard(what = "Há alterações não salvas no editor."): boolean {
+export function confirmDiscard(what = "Há alterações não salvas no editor. Descartar?"): boolean {
   if (!hasUnsaved()) return true;
-  if (!confirm(`${what} Descartar?`)) return false;
+  if (!confirm(what)) return false;
   dirty.clear();
   return true;
 }

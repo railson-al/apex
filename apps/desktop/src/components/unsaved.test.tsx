@@ -61,3 +61,38 @@ describe("edições não salvas", () => {
     expect(hasUnsaved()).toBe(true);
   });
 });
+
+describe("aviso ao fechar a janela", () => {
+  async function setup(confirmResult: boolean) {
+    const { installCloseGuard } = await import("../lib/closeGuard");
+    let handler: ((e: { preventDefault(): void }) => void | Promise<void>) | undefined;
+    const win = { onCloseRequested: async (h: typeof handler) => { handler = h; return () => {}; } };
+    const confirmFn = vi.fn().mockReturnValue(confirmResult);
+    await installCloseGuard(win as never, confirmFn);
+    const preventDefault = vi.fn();
+    await handler!({ preventDefault });
+    return { confirmFn, preventDefault };
+  }
+
+  it("mantém a janela aberta se o usuário recusar", async () => {
+    const { confirmFn, preventDefault } = await setup(false);
+    expect(confirmFn).toHaveBeenCalledWith(expect.stringContaining("Fechar o Asaf"));
+    expect(preventDefault).toHaveBeenCalled();
+  });
+
+  it("fecha se o usuário confirmar", async () => {
+    const { preventDefault } = await setup(true);
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("fecha sem perguntar quando não há alterações", async () => {
+    const { installCloseGuard } = await import("../lib/closeGuard");
+    let handler: ((e: { preventDefault(): void }) => void) | undefined;
+    await installCloseGuard({ onCloseRequested: async (h) => { handler = h as never; return () => {}; } });
+    const confirmSpy = vi.spyOn(window, "confirm");
+    const preventDefault = vi.fn();
+    handler!({ preventDefault });
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+});
