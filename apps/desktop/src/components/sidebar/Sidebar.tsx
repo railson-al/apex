@@ -3,37 +3,29 @@ import { useApi } from "../../lib/api";
 import { M, type Project } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
 import { useAsync } from "../../hooks/useAsync";
-import { pickFolder } from "../../lib/pickFolder";
 import { SettingsDialog } from "../common/SettingsDialog";
+import { Icon } from "../common/Icon";
 import { ProjectItem } from "./ProjectItem";
 import { AgentsStatus } from "./AgentsStatus";
+import { NewProjectDialog } from "./NewProjectDialog";
+import { NewThreadDialog } from "./NewThreadDialog";
 
-export function Sidebar({ selection, onSelect }: { selection: Selection | null; onSelect: (s: Selection | null) => void }) {
+export function Sidebar({ selection, onSelect }: {
+  selection: Selection | null; onSelect: (s: Selection | null, threadId?: string) => void;
+}) {
   const api = useApi();
   const projects = useAsync(() => api.call<Project[]>(M.PROJECT_LIST), [api]);
-  const [newPath, setNewPath] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const [dialog, setDialog] = useState<"project" | "thread" | "settings" | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const allCollapsed = !!projects.data?.length && projects.data.every((p) => collapsed.has(p.id));
 
-  async function addProject(path = newPath) {
-    if (!path.trim()) return;
-    try {
-      await api.call(M.PROJECT_ADD, { path: path.trim() });
-      setNewPath("");
-      setErr(null);
-      await projects.reload();
-    } catch (e) {
-      setErr(String(e));
-    }
-  }
-
-  async function importFolder() {
-    try {
-      const dir = await pickFolder();
-      if (dir) await addProject(dir);
-    } catch (e) {
-      setErr(String(e));
-    }
+  function toggle(id: string) {
+    setCollapsed((c) => {
+      const n = new Set(c);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
   }
 
   async function removeProject(p: Project) {
@@ -49,29 +41,59 @@ export function Sidebar({ selection, onSelect }: { selection: Selection | null; 
 
   return (
     <aside className="sidebar">
+      <nav className="quick-actions">
+        <button className="action" onClick={() => setDialog("thread")}>
+          <Icon name="chat" size={16} /> Nova thread
+        </button>
+        <button className="action" onClick={() => setDialog("project")}>
+          <Icon name="folder-plus" size={16} /> Novo projeto
+        </button>
+      </nav>
+
       <section className="section grow">
-        <header className="section-title">Projetos</header>
-        <div className="row">
-          <input
-            aria-label="Caminho do repositório"
-            placeholder="/caminho/do/repositorio"
-            value={newPath}
-            onChange={(e) => setNewPath(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && addProject()}
-          />
-          <button className="frosted" onClick={() => void addProject()} title="Adicionar projeto pelo caminho">+</button>
-        </div>
-        <button className="frosted import-btn" onClick={() => void importFolder()}>Importar pasta…</button>
+        <header className="section-title">
+          Projetos
+          {!!projects.data?.length && (
+            <button
+              className="ghost icon-btn"
+              onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(projects.data!.map((p) => p.id)))}
+              aria-label={allCollapsed ? "Expandir todos os projetos" : "Recolher todos os projetos"}
+              title={allCollapsed ? "Expandir todos" : "Recolher todos"}
+            >
+              <Icon name={allCollapsed ? "expand-all" : "collapse-all"} size={14} />
+            </button>
+          )}
+        </header>
         {(err || projects.error) && <div className="error">{err ?? projects.error}</div>}
+        {projects.data?.length === 0 && <p className="muted small hint">Nenhum projeto ainda. Use “Novo projeto” para importar uma pasta.</p>}
         <ul className="tree">
           {projects.data?.map((p) => (
-            <ProjectItem key={p.id} project={p} selection={selection} onSelect={onSelect} onRemove={() => removeProject(p)} />
+            <ProjectItem
+              key={p.id} project={p} selection={selection} open={!collapsed.has(p.id)} onToggle={() => toggle(p.id)}
+              onSelect={onSelect} onRemove={() => void removeProject(p)}
+            />
           ))}
         </ul>
       </section>
+
       <AgentsStatus />
-      <button className="settings-btn" onClick={() => setShowSettings(true)}>⚙ Configurações</button>
-      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
+      <button className="settings-btn" onClick={() => setDialog("settings")}>
+        <Icon name="settings" size={15} /> Configurações
+      </button>
+
+      {dialog === "settings" && <SettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === "project" && (
+        <NewProjectDialog
+          onClose={() => setDialog(null)}
+          onCreated={(p) => { setDialog(null); setErr(null); void projects.reload(); onSelect({ project: p, worktree: p.path }); }}
+        />
+      )}
+      {dialog === "thread" && (
+        <NewThreadDialog
+          projects={projects.data ?? []} initial={selection} onClose={() => setDialog(null)}
+          onCreated={(sel, id) => { setDialog(null); onSelect(sel, id); }}
+        />
+      )}
     </aside>
   );
 }

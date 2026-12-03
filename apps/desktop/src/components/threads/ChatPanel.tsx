@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import { useApi } from "../../lib/api";
 import { M, type AgentEvent, type Message, type Thread } from "../../lib/protocol";
 import { useAsync } from "../../hooks/useAsync";
+import { setViewing } from "../../lib/activity";
 
 interface LiveItem { kind: "text" | "tool" | "error"; content: string }
 
@@ -14,6 +15,12 @@ export function ChatPanel({ thread }: { thread: Thread }) {
   const [sending, setSending] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const running = thread.state === "running";
+
+  // thread visível: status "concluído"/"precisa de resposta" conta como visto
+  useEffect(() => {
+    setViewing(thread.id);
+    return () => setViewing(null);
+  }, [thread.id, thread.state]);
 
   useEffect(
     () =>

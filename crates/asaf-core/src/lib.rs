@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use asaf_protocol::{
-    AgentKind, Message, Project, Role, Settings, Thread, ThreadState, UsageTotals,
+    AgentKind, Message, Project, ProjectMeta, Role, Settings, Thread, ThreadState, UsageTotals,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -109,6 +109,15 @@ impl Store {
 
     fn init(conn: Connection) -> Result<Self> {
         conn.execute_batch(SCHEMA)?;
+        // Migração: colunas de aparência/preferência do projeto (bancos antigos).
+        for col in ["icon TEXT", "color TEXT", "default_agent TEXT"] {
+            match conn.execute(&format!("ALTER TABLE projects ADD COLUMN {col}"), []) {
+                Err(rusqlite::Error::SqliteFailure(_, Some(m))) if m.contains("duplicate column") => {}
+                r => {
+                    r?;
+                }
+            }
+        }
         // Threads que estavam rodando quando o daemon caiu voltam a idle.
         conn.execute("UPDATE threads SET state='idle' WHERE state='running'", [])?;
         Ok(Self {
@@ -123,13 +132,30 @@ impl Store {
     // ----- projetos -----
 
     pub fn add_project(&self, path: &str, name: Option<&str>) -> Result<Project> {
+        self.add_project_with(path, name, ProjectMeta::default())
+    }
+
+    pub fn add_project_with(
+        &self,
+        path: &str,
+        name: Option<&str>,
+        meta: ProjectMeta,
+    ) -> Result<Project> {
         let p = Path::new(path);
         if !p.is_absolute() {
             return Err(CoreError::Invalid(
                 "caminho do projeto deve ser absoluto".into(),
             ));
         }
+        if let Some(c) = &meta.color {
+            let ok = c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit());
+            if !ok {
+                return Err(CoreError::Invalid(format!("cor inválida: {c}")));
+            }
+        }
         let name = name
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
             .map(str::to_string)
             .or_else(|| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .unwrap_or_else(|| path.to_string());
@@ -138,40 +164,54 @@ impl Store {
             name,
             path: path.to_string(),
             created_at: now_ms(),
+            icon: meta.icon,
+            color: meta.color,
+            default_agent: meta.default_agent,
         };
         self.db().execute(
-            "INSERT INTO projects(id,name,path,created_at) VALUES (?1,?2,?3,?4)",
-            params![proj.id, proj.name, proj.path, proj.created_at],
+            "INSERT INTO projects(id,name,path,created_at,icon,color,default_agent) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            params![
+                proj.id,
+                proj.name,
+                proj.path,
+                proj.created_at,
+                proj.icon,
+                proj.color,
+                proj.default_agent.map(|a| a.as_str())
+            ],
         )?;
         Ok(proj)
     }
 
     pub fn list_projects(&self) -> Result<Vec<Project>> {
         let db = self.db();
-        let mut st = db.prepare("SELECT id,name,path,created_at FROM projects ORDER BY name")?;
+        let mut st = db.prepare("SELECT id,name,path,created_at,icon,color,default_agent FROM projects ORDER BY name")?;
         let rows = st.query_map([], |r| {
-            Ok(Project {
-                id: r.get(0)?,
-                name: r.get(1)?,
-                path: r.get(2)?,
-                created_at: r.get(3)?,
-            })
+Self::row_to_project(r)
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    fn row_to_project(r: &rusqlite::Row<'_>) -> rusqlite::Result<Project> {
+        let agent: Option<String> = r.get(6)?;
+        Ok(Project {
+            id: r.get(0)?,
+            name: r.get(1)?,
+            path: r.get(2)?,
+            created_at: r.get(3)?,
+            icon: r.get(4)?,
+            color: r.get(5)?,
+            default_agent: agent.as_deref().and_then(AgentKind::parse),
+        })
     }
 
     pub fn get_project(&self, id: &str) -> Result<Project> {
         self.db()
             .query_row(
-                "SELECT id,name,path,created_at FROM projects WHERE id=?1",
+                "SELECT id,name,path,created_at,icon,color,default_agent FROM projects WHERE id=?1",
                 [id],
                 |r| {
-                    Ok(Project {
-                        id: r.get(0)?,
-                        name: r.get(1)?,
-                        path: r.get(2)?,
-                        created_at: r.get(3)?,
-                    })
+Self::row_to_project(r)
                 },
             )
             .optional()?
@@ -384,6 +424,37 @@ mod tests {
         let s = Store::in_memory().unwrap();
         let p = s.add_project("/tmp/demo", None).unwrap();
         (s, p)
+    }
+
+    #[test]
+    fn project_meta_roundtrip_and_validation() {
+        let s = Store::in_memory().unwrap();
+        let meta = ProjectMeta {
+            icon: Some("rocket".into()),
+            color: Some("#5266eb".into()),
+            default_agent: Some(AgentKind::Codex),
+        };
+        let p = s.add_project_with("/tmp/meta", Some("  Meu App "), meta).unwrap();
+        assert_eq!(p.name, "Meu App");
+        assert_eq!(s.get_project(&p.id).unwrap(), p);
+        assert_eq!(s.get_project(&p.id).unwrap().default_agent, Some(AgentKind::Codex));
+        let bad = ProjectMeta { color: Some("blue".into()), ..Default::default() };
+        assert!(matches!(s.add_project_with("/tmp/x", None, bad), Err(CoreError::Invalid(_))));
+        // nome em branco cai no nome da pasta
+        assert_eq!(s.add_project_with("/tmp/pasta", Some(" "), ProjectMeta::default()).unwrap().name, "pasta");
+    }
+
+    #[test]
+    fn migrates_legacy_projects_table() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+             INSERT INTO projects VALUES ('a','velho','/tmp/velho',1);",
+        )
+        .unwrap();
+        let s = Store::init(conn).unwrap();
+        let p = s.get_project("a").unwrap();
+        assert_eq!((p.icon, p.color, p.default_agent), (None, None, None));
     }
 
     #[test]

@@ -1,0 +1,54 @@
+/** Ícones de traço (24×24, stroke 1.75) no estilo do design system. */
+const PATHS = {
+  folder: "M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z",
+  "folder-plus": "M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM12 11v5M9.5 13.5h5",
+  chat: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 8v5M9.5 10.5h5",
+  chevron: "M9 6l6 6-6 6",
+  "collapse-all": "M7 9l5-5 5 5M7 15l5 5 5-5",
+  "expand-all": "M7 4l5 5 5-5M7 20l5-5 5 5",
+  branch: "M7 4v10M7 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM17 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM17 10c0 4-10 2-10 4",
+  close: "M6 6l12 12M18 6L6 18",
+  settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.9a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.3.9 2-3.4z",
+  code: "M9 8l-4 4 4 4M15 8l4 4-4 4M13 6l-2 12",
+  terminal: "M4 5h16v14H4zM7.5 9.5l3 2.5-3 2.5M12.5 15h4",
+  rocket: "M12 3c3 2 5 5.5 5 9.5L15 16H9l-2-3.5C7 8.5 9 5 12 3zM12 9.5a1.5 1.5 0 1 0 0 .01M9 16l-2.5 3M15 16l2.5 3",
+  box: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
+  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z",
+  book: "M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19",
+  flask: "M9.5 3h5M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 15h9",
+  star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
+  heart: "M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z",
+  zap: "M13 3L5 13.5h6L10 21l8-10.5h-6z",
+  database: "M12 4c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  layers: "M12 4l9 4.5-9 4.5-9-4.5zM3 13l9 4.5 9-4.5",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  alert: "M12 7.5v5.5M12 16.5v.01",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+/** Ícones que o usuário pode escolher para um projeto. */
+export const PROJECT_ICONS: IconName[] = [
+  "folder", "code", "terminal", "rocket", "box", "globe", "book", "flask", "database", "star", "heart", "zap",
+];
+
+/** Cores de ícone de projeto (derivadas da paleta). */
+export const PROJECT_COLORS = ["#9cb4e8", "#5266eb", "#a78bfa", "#7fd1a8", "#5ec8c8", "#e8c27c", "#ef8a95", "#ededf3"];
+
+export function Icon({ name, size = 16, color, className, label }: {
+  name: IconName; size?: number; color?: string; className?: string; label?: string;
+}) {
+  return (
+    <svg
+      className={`icon ${className ?? ""}`} width={size} height={size} viewBox="0 0 24 24" fill="none"
+      stroke={color ?? "currentColor"} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round"
+      role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+export function isIconName(s: string | null | undefined): s is IconName {
+  return !!s && s in PATHS;
+}

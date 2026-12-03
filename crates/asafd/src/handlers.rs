@@ -168,6 +168,8 @@ impl Daemon {
                 struct P {
                     path: String,
                     name: Option<String>,
+                    #[serde(flatten)]
+                    meta: asaf_protocol::ProjectMeta,
                 }
                 let a: P = p(params)?;
                 let path = Path::new(&a.path)
@@ -177,7 +179,7 @@ impl Daemon {
                     RpcError::new(RpcError::INVALID_PARAMS, "não é um repositório git")
                 })?;
                 to_value(
-                    s.add_project(&path.to_string_lossy(), a.name.as_deref())
+                    s.add_project_with(&path.to_string_lossy(), a.name.as_deref(), a.meta)
                         .map_err(internal)?,
                 )
             }
@@ -292,7 +294,10 @@ impl Daemon {
                 self.known_root(&a.worktree_path)?;
                 let agent = match a.agent {
                     Some(k) => k,
-                    None => s.settings().map_err(internal)?.default_agent,
+                    None => match s.get_project(&a.project_id).map_err(internal)?.default_agent {
+                        Some(k) => k,
+                        None => s.settings().map_err(internal)?.default_agent,
+                    },
                 };
                 to_value(
                     s.create_thread(&a.project_id, &a.worktree_path, agent, a.title.as_deref())

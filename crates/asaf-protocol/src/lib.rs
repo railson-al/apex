@@ -209,6 +209,26 @@ pub struct Project {
     pub name: String,
     pub path: String,
     pub created_at: i64,
+    /// Nome do ícone na interface (`None` = pasta).
+    #[serde(default)]
+    pub icon: Option<String>,
+    /// Cor do ícone em hex (`#rrggbb`).
+    #[serde(default)]
+    pub color: Option<String>,
+    /// Agente usado por padrão em novas threads deste projeto.
+    #[serde(default)]
+    pub default_agent: Option<AgentKind>,
+}
+
+/// Aparência e preferências opcionais de um projeto.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct ProjectMeta {
+    #[serde(default)]
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub default_agent: Option<AgentKind>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

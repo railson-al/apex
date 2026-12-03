@@ -30,7 +30,11 @@ export const M = {
 export type AgentKind = "claude" | "codex" | "gemini" | "opencode";
 export const AGENTS: AgentKind[] = ["claude", "codex", "gemini", "opencode"];
 
-export interface Project { id: string; name: string; path: string; created_at: number }
+export interface Project {
+  id: string; name: string; path: string; created_at: number;
+  icon?: string | null; color?: string | null; default_agent?: AgentKind | null;
+}
+export interface ProjectMeta { icon?: string | null; color?: string | null; default_agent?: AgentKind | null }
 export interface Worktree { path: string; branch: string | null; head: string | null; is_main: boolean; locked: boolean }
 export type ThreadState = "idle" | "running" | "error";
 export interface Thread {

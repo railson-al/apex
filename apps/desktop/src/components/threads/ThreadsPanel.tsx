@@ -5,7 +5,7 @@ import type { Selection } from "../../lib/selection";
 import { useAsync } from "../../hooks/useAsync";
 import { ChatPanel } from "./ChatPanel";
 
-export function ThreadsPanel({ selection }: { selection: Selection }) {
+export function ThreadsPanel({ selection, focus }: { selection: Selection; focus?: { id: string } | null }) {
   const api = useApi();
   const threads = useAsync(
     () => api.call<Thread[]>(M.THREAD_LIST, { project_id: selection.project.id, worktree_path: selection.worktree }),
@@ -17,6 +17,14 @@ export function ThreadsPanel({ selection }: { selection: Selection }) {
   useEffect(() => {
     if (!activeId && threads.data?.length) setActiveId(threads.data[0].id);
   }, [threads.data, activeId]);
+
+  // abre a thread pedida de fora (diálogo "Nova thread")
+  useEffect(() => {
+    if (!focus) return;
+    setActiveId(focus.id);
+    if (!threads.data?.some((t) => t.id === focus.id)) void threads.reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
 
   // estado das threads em tempo real
   useEffect(
