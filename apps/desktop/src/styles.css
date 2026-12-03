@@ -313,8 +313,16 @@ button.footer-item:hover { background: var(--frosted); color: var(--muted); }
   padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); box-shadow: var(--shadow-pop);
   color: var(--text); font-size: var(--fs-sm);
 }
-.update-list li { display: flex; align-items: center; gap: var(--s-2); padding: 4px 0; }
+.update-list li { padding: 4px 0; display: flex; flex-direction: column; gap: 4px; }
+.update-row { display: flex; align-items: center; gap: var(--s-2); }
 .update-list .agent-name { width: 96px; flex: none; display: flex; flex-direction: column; line-height: 1.25; }
 .update-list .method { font-size: 10px; }
-.update-list li > :last-child:is(button) { margin-left: auto; }
+.update-row > :last-child:is(button, .updating) { margin-left: auto; }
+.update-btn { padding: 2px 12px; }
+.updating { display: inline-flex; align-items: center; gap: 6px; }
+.updating .spinner { width: 10px; height: 10px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--indigo) 30%, transparent); border-top-color: var(--indigo); animation: spin .8s linear infinite; }
+.update-result.ok { color: var(--ok); padding-left: 104px; }
+.update-result.err { color: var(--err); }
+.update-result summary { cursor: pointer; }
+.update-result pre { max-height: 160px; overflow: auto; white-space: pre-wrap; background: var(--bg); padding: var(--s-2); border-radius: var(--r-tag); margin: 4px 0 0; color: var(--muted); }
 button.small { font-size: var(--fs-xs); }

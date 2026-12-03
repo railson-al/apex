@@ -6,7 +6,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const PROTOCOL_VERSION: u32 = 1;
+/// Incrementar ao adicionar/alterar métodos: o app recusa daemons de outra versão.
+/// 2: metadados de projeto, `agent.updates`, `agent.update_run`.
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
 /// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
@@ -156,6 +158,7 @@ pub mod methods {
     pub const THREAD_CANCEL: &str = "thread.cancel";
     pub const AGENT_STATUS: &str = "agent.status";
     pub const AGENT_UPDATES: &str = "agent.updates";
+    pub const AGENT_UPDATE_RUN: &str = "agent.update_run";
     pub const GIT_STATUS: &str = "git.status";
     pub const GIT_DIFF: &str = "git.diff";
     pub const GIT_LOG: &str = "git.log";
@@ -169,6 +172,8 @@ pub mod methods {
     /// Notificações
     pub const EV_THREAD_EVENT: &str = "thread.event";
     pub const EV_THREAD_STATE: &str = "thread.state";
+    /// Progresso de `agent.update_run`: `{agent, state: running|done|error, output?, update?}`.
+    pub const EV_AGENT_UPDATE: &str = "agent.update";
 }
 
 // ---------- Domínio ----------
@@ -359,6 +364,8 @@ pub struct AgentUpdate {
     pub update_command: Option<String>,
     /// O comando é o da própria CLI (`claude update`, `codex update`...).
     pub self_update: bool,
+    /// O app pode executar a atualização (`agent.update_run`).
+    pub can_run: bool,
     /// Falha ao consultar a versão mais recente (ex.: offline).
     pub error: Option<String>,
 }

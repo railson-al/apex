@@ -27,6 +27,8 @@ pub struct Daemon {
     spec_hook: Option<SpecHook>,
     /// Cache da verificação de atualizações (consulta rede).
     updates: Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>,
+    /// Agentes com atualização em andamento (uma por vez por agente).
+    updating: Arc<Mutex<std::collections::HashSet<AgentKind>>>,
 }
 
 /// Validade do cache de atualizações das CLIs.
@@ -79,6 +81,7 @@ impl Daemon {
             generation: Default::default(),
             spec_hook: None,
             updates: Default::default(),
+            updating: Default::default(),
         }
     }
 
@@ -137,6 +140,14 @@ impl Daemon {
         if method == m::AGENT_STATUS {
             return self.agent_status().await;
         }
+        if method == m::AGENT_UPDATE_RUN {
+            #[derive(Deserialize)]
+            struct P {
+                agent: AgentKind,
+            }
+            let a: P = p(params)?;
+            return self.start_update(a.agent);
+        }
         if method == m::AGENT_UPDATES {
             #[derive(Deserialize, Default)]
             struct P {
@@ -183,6 +194,51 @@ impl Daemon {
         let v = to_value(out)?;
         *cache = Some((std::time::Instant::now(), v.clone()));
         Ok(v)
+    }
+
+    /// Dispara a atualização em segundo plano e responde na hora; o progresso
+    /// chega por `EV_AGENT_UPDATE` (uma atualização pode levar minutos).
+    fn start_update(&self, agent: AgentKind) -> RpcResult {
+        if !self.updating.lock().unwrap_or_else(|e| e.into_inner()).insert(agent) {
+            return Err(RpcError::new(RpcError::INVALID_PARAMS, "atualização já em andamento"));
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            me.emit(m::EV_AGENT_UPDATE, json!({"agent": agent, "state": "running"}));
+            let (ok, output) = me.run_update(agent).await;
+            // versão nova: invalida o cache e reconsulta só este agente
+            *me.updates.lock().await = None;
+            let st = asaf_agents::status::detect(agent, Default::default()).await;
+            let update = tokio::task::spawn_blocking(move || {
+                let bin = st.binary_path.map(PathBuf::from);
+                asaf_agents::updates::check(agent, bin.as_deref(), st.version.as_deref())
+            })
+            .await
+            .ok();
+            me.updating.lock().unwrap_or_else(|e| e.into_inner()).remove(&agent);
+            me.emit(
+                m::EV_AGENT_UPDATE,
+                json!({"agent": agent, "state": if ok { "done" } else { "error" }, "output": output, "update": update}),
+            );
+        });
+        Ok(json!({"started": true}))
+    }
+
+    async fn run_update(&self, agent: AgentKind) -> (bool, String) {
+        let st = asaf_agents::status::detect(agent, Default::default()).await;
+        let Some(bin) = st.binary_path.map(PathBuf::from) else {
+            return (false, "CLI não instalada".into());
+        };
+        let version = st.version.clone();
+        let plan = tokio::task::spawn_blocking(move || {
+            asaf_agents::updates::plan_update(agent, &bin, version.as_deref())
+        })
+        .await;
+        match plan {
+            Ok(Ok(plan)) => asaf_agents::updates::run_update(&plan, asaf_agents::updates::UPDATE_TIMEOUT).await,
+            Ok(Err(e)) => (false, e),
+            Err(e) => (false, e.to_string()),
+        }
     }
 
     async fn agent_status(&self) -> RpcResult {

@@ -80,9 +80,21 @@ pub fn update_command(kind: AgentKind, method: InstallMethod, installed: Option<
         (AgentKind::Claude, I::Nix | I::Mise) => None,
         (AgentKind::Claude, _) => own("claude update"),
 
-        // `opencode upgrade` detecta curl/npm/pnpm/bun/yarn/brew/winget
-        (AgentKind::Opencode, I::Nix | I::Mise | I::Scoop | I::Chocolatey) => None,
-        (AgentKind::Opencode, _) => own("opencode upgrade"),
+        // `opencode upgrade` nem sempre detecta a instalação sozinho
+        // ("Could not detect the installation method"): passa a que detectamos.
+        (AgentKind::Opencode, m) => {
+            let method = match m {
+                I::Script => "curl",
+                I::Npm => "npm",
+                I::Pnpm => "pnpm",
+                I::Bun => "bun",
+                I::Yarn => "yarn",
+                I::Homebrew => "brew",
+                I::Winget => "winget",
+                _ => return None,
+            };
+            Some((format!("opencode upgrade --method {method}"), true))
+        }
 
         (AgentKind::Codex, I::Standalone) => own("codex update"),
         (AgentKind::Codex, I::Homebrew) => ext("brew upgrade --cask codex".into()),
@@ -95,6 +107,148 @@ pub fn update_command(kind: AgentKind, method: InstallMethod, installed: Option<
         (_, I::Pnpm) => ext(format!("pnpm add -g {pkg}@latest")),
         (_, I::Yarn) => ext(format!("yarn global add {pkg}@latest")),
         _ => None,
+    }
+}
+
+/// O app pode rodar o comando sozinho? Só o da própria CLI e os gerenciadores
+/// que não pedem confirmação/senha (WinGet, Scoop, Chocolatey ficam de fora).
+pub fn can_run(method: InstallMethod, self_update: bool) -> bool {
+    use InstallMethod as I;
+    self_update || matches!(method, I::Npm | I::Bun | I::Pnpm | I::Yarn | I::Homebrew)
+}
+
+/// Comando de atualização pronto para executar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UpdatePlan {
+    pub argv: Vec<String>,
+    /// HOME a usar: instaladores por script gravam em `$HOME/...`; forçamos o
+    /// HOME dono da instalação detectada para não criar uma cópia em outro lugar.
+    pub home: Option<std::path::PathBuf>,
+}
+
+/// Diretório "home" dono de uma instalação por script/nativa/standalone
+/// (pai de `.opencode`, `.codex` ou `.local`).
+pub fn install_home(method: InstallMethod, resolved: &Path) -> Option<std::path::PathBuf> {
+    let marker = match method {
+        InstallMethod::Script => ".opencode",
+        InstallMethod::Standalone => ".codex",
+        InstallMethod::Native => ".local",
+        _ => return None,
+    };
+    resolved
+        .ancestors()
+        .find(|a| a.file_name().is_some_and(|n| n == marker))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+}
+
+/// Monta o comando no servidor (nunca a partir de texto do cliente).
+/// O comando próprio roda pelo mesmo executável detectado, para atualizar
+/// exatamente essa instalação.
+pub fn plan_update(kind: AgentKind, binary: &Path, version_output: Option<&str>) -> Result<UpdatePlan, String> {
+    let installed = version_output.and_then(parse_version);
+    let resolved = std::fs::canonicalize(binary).unwrap_or_else(|_| binary.to_path_buf());
+    let method = detect_method(kind, &resolved.to_string_lossy());
+    let (cmd, own) = update_command(kind, method, installed.as_deref())
+        .ok_or("sem comando de atualização seguro para esta instalação")?;
+    if !can_run(method, own) {
+        return Err(format!("execute manualmente: {cmd}"));
+    }
+    let mut argv: Vec<String> = cmd.split_whitespace().map(str::to_string).collect();
+    argv[0] = if own {
+        binary.to_string_lossy().into_owned()
+    } else {
+        asaf_platform::find_executable(&argv[0])
+            .ok_or_else(|| format!("{} não encontrado no PATH", argv[0]))?
+            .to_string_lossy()
+            .into_owned()
+    };
+    Ok(UpdatePlan { argv, home: install_home(method, &resolved) })
+}
+
+/// Remove sequências de controle de terminal (cores, cursor) e mantém só o
+/// último estado de cada linha redesenhada com `\r` (spinners).
+pub fn clean_output(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        match c {
+            '\u{1b}' => match it.next() {
+                // CSI: ESC [ ... byte final
+                Some('[') => {
+                    let fin = it.by_ref().find(|d| ('@'..='~').contains(d));
+                    // cursor para a esquerda/coluna: a linha vai ser redesenhada
+                    if matches!(fin, Some('D' | 'G')) {
+                        let start = out.rfind('\n').map_or(0, |i| i + 1);
+                        out.replace_range(start.., "");
+                    }
+                }
+                // OSC: ESC ] ... BEL ou ESC \
+                Some(']') => {
+                    while let Some(d) = it.next() {
+                        if d == '\u{7}' || (d == '\u{1b}' && it.next_if_eq(&'\\').is_some()) {
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            },
+            '\r' if it.peek() != Some(&'\n') => {
+                // volta ao início da linha: descarta o que já foi desenhado nela
+                let start = out.rfind('\n').map_or(0, |i| i + 1);
+                out.replace_range(start.., "");
+            }
+            c if c.is_control() && c != '\n' && c != '\t' => {}
+            c => out.push(c),
+        }
+    }
+    out.lines()
+        .map(str::trim_end)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Tempo máximo de uma atualização.
+pub const UPDATE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const OUTPUT_TAIL: usize = 4000;
+
+/// Mantém só o final da saída (o que importa num erro), em fronteira de caractere.
+pub fn tail(s: &str, max: usize) -> String {
+    if s.len() <= max {
+        return s.to_string();
+    }
+    let mut start = s.len() - max;
+    while !s.is_char_boundary(start) {
+        start += 1;
+    }
+    format!("…{}", &s[start..])
+}
+
+/// Executa a atualização sem terminal (stdin fechado: prompts falham em vez
+/// de travar). Retorna sucesso e o final da saída combinada.
+pub async fn run_update(plan: &UpdatePlan, timeout: Duration) -> (bool, String) {
+    let argv = &plan.argv;
+    let mut cmd = tokio::process::Command::new(&argv[0]);
+    cmd.args(&argv[1..])
+        .stdin(std::process::Stdio::null())
+        .env("NO_COLOR", "1")
+        .kill_on_drop(true);
+    if let Some(h) = &plan.home {
+        cmd.env("HOME", h);
+    }
+    let fut = cmd.output();
+    match tokio::time::timeout(timeout, fut).await {
+        Err(_) => (false, format!("tempo esgotado após {} min", timeout.as_secs() / 60)),
+        Ok(Err(e)) => (false, format!("falha ao executar {}: {e}", argv[0])),
+        Ok(Ok(out)) => {
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            (out.status.success(), tail(&clean_output(&text), OUTPUT_TAIL))
+        }
     }
 }
 
@@ -195,6 +349,7 @@ pub fn check(kind: AgentKind, binary: Option<&Path>, version_output: Option<&str
             update_available: false,
             update_command: None,
             self_update: false,
+            can_run: false,
             error: None,
         };
     };
@@ -213,6 +368,7 @@ pub fn check(kind: AgentKind, binary: Option<&Path>, version_output: Option<&str
         install_method: Some(method),
         latest_version: latest,
         self_update: cmd.as_ref().is_some_and(|c| c.1),
+        can_run: cmd.as_ref().is_some_and(|c| can_run(method, c.1)),
         update_command: cmd.map(|c| c.0),
         error,
     }
@@ -254,13 +410,79 @@ mod tests {
         assert_eq!(update_command(Claude, I::Native, None), Some(("claude update".into(), true)));
         assert_eq!(update_command(Claude, I::Npm, None), Some(("claude update".into(), true)));
         assert_eq!(update_command(Codex, I::Standalone, None), Some(("codex update".into(), true)));
-        assert_eq!(update_command(Opencode, I::Script, Some("2.2.5")), Some(("opencode upgrade".into(), true)));
+        assert_eq!(update_command(Opencode, I::Script, Some("2.2.5")), Some(("opencode upgrade --method curl".into(), true)));
+        assert_eq!(update_command(Opencode, I::Homebrew, None), Some(("opencode upgrade --method brew".into(), true)));
+        assert_eq!(update_command(Opencode, I::Unknown, None), None);
         assert_eq!(update_command(Claude, I::Homebrew, None), Some(("brew upgrade --cask claude-code".into(), false)));
         assert_eq!(update_command(Codex, I::Winget, None), Some(("winget upgrade OpenAI.Codex".into(), false)));
         assert_eq!(update_command(Gemini, I::Npm, None), Some(("npm install -g @google/gemini-cli@latest".into(), false)));
         assert_eq!(update_command(Gemini, I::Bun, None), Some(("bun add -g @google/gemini-cli@latest".into(), false)));
         assert_eq!(update_command(Gemini, I::Unknown, None), None);
         assert_eq!(update_command(Opencode, I::Nix, None), None);
+    }
+
+    #[test]
+    fn only_runs_safe_commands() {
+        assert!(can_run(I::Native, true));
+        assert!(can_run(I::Npm, false) && can_run(I::Homebrew, false));
+        assert!(!can_run(I::Winget, false) && !can_run(I::Scoop, false));
+    }
+
+    #[test]
+    fn install_home_is_owner_of_install_dir() {
+        let h = |m, p: &str| install_home(m, Path::new(p)).map(|p| p.to_string_lossy().into_owned());
+        assert_eq!(h(I::Script, "/home/u/.opencode/bin/opencode").as_deref(), Some("/home/u"));
+        assert_eq!(h(I::Standalone, "/home/u/.codex/packages/standalone/releases/x/bin/codex").as_deref(), Some("/home/u"));
+        assert_eq!(h(I::Native, "/home/u/.local/share/claude/versions/2.1.0").as_deref(), Some("/home/u"));
+        assert_eq!(h(I::Npm, "/home/u/.nvm/x/node_modules/a"), None);
+    }
+
+    #[test]
+    fn cleans_terminal_output() {
+        let raw = "\u{1b}[?25l│\n◒  Upgrading\u{1b}[999D\u{1b}[J◐  Upgrading.\r◇  Upgrade complete\n\u{1b}[32mDone\u{1b}[0m\r\n";
+        assert_eq!(clean_output(raw), "│\n◇  Upgrade complete\nDone");
+        // spinner redesenhado com "cursor à esquerda" (ESC[999D) em vez de \r
+        let spin = "│\n◒  Upgrading\u{1b}[999D\u{1b}[J◐  Upgrading.\u{1b}[999D\u{1b}[J◇  Upgrade complete\n└  Done";
+        assert_eq!(clean_output(spin), "│\n◇  Upgrade complete\n└  Done");
+    }
+
+    #[test]
+    fn tail_keeps_end_on_char_boundary() {
+        assert_eq!(tail("abc", 10), "abc");
+        assert_eq!(tail("ááááá", 3), "…á");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn run_update_reports_status_output_and_timeout() {
+        let sh = |c: &str| UpdatePlan { argv: vec!["/bin/sh".to_string(), "-c".into(), c.into()], home: None };
+        assert_eq!(run_update(&sh("echo ok; echo aviso >&2"), UPDATE_TIMEOUT).await, (true, "ok\naviso".into()));
+        let (ok, out) = run_update(&sh("echo falhou; exit 3"), UPDATE_TIMEOUT).await;
+        assert!(!ok && out == "falhou");
+        // sem terminal: leitura do stdin recebe EOF em vez de travar
+        assert!(!run_update(&sh("read x"), Duration::from_secs(5)).await.0);
+        let (ok, out) = run_update(&sh("sleep 5"), Duration::from_millis(100)).await;
+        assert!(!ok && out.contains("tempo esgotado"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn plans_own_command_with_detected_binary() {
+        let dir = tempfile::tempdir().unwrap();
+        let versions = dir.path().join(".local/share/claude/versions");
+        std::fs::create_dir_all(&versions).unwrap();
+        let real = versions.join("2.1.0");
+        std::fs::write(&real, "").unwrap();
+        let link = dir.path().join("claude");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let plan = plan_update(Claude, &link, Some("2.1.0 (Claude Code)")).unwrap();
+        assert_eq!(plan.argv, vec![link.to_string_lossy().into_owned(), "update".into()]);
+        // HOME = dono da instalação resolvida (não o HOME do daemon)
+        assert_eq!(plan.home.as_deref(), Some(dir.path().canonicalize().unwrap().as_path()));
+        // origem desconhecida: recusa
+        let other = dir.path().join("gemini");
+        std::fs::write(&other, "").unwrap();
+        assert!(plan_update(Gemini, &other, Some("0.1.0")).is_err());
     }
 
     #[test]
@@ -320,5 +542,26 @@ mod live {
             let u = super::check(k, bin.as_deref(), st.version.as_deref());
             println!("{u:?}");
         }
+    }
+}
+
+/// Atualização real de uma CLI pelo mesmo caminho do daemon:
+/// `ASAF_LIVE_AGENT=opencode cargo test -p asaf-agents live_update -- --ignored --nocapture`
+#[cfg(test)]
+mod live_update {
+    #[tokio::test]
+    #[ignore = "atualiza de verdade a CLI escolhida"]
+    async fn live_update() {
+        let name = std::env::var("ASAF_LIVE_AGENT").expect("defina ASAF_LIVE_AGENT");
+        let k = asaf_protocol::AgentKind::parse(&name).expect("agente inválido");
+        let st = crate::status::detect(k, Default::default()).await;
+        let bin = std::path::PathBuf::from(st.binary_path.expect("não instalada"));
+        let plan = super::plan_update(k, &bin, st.version.as_deref()).expect("plano");
+        println!("antes: {:?}\nplano: {plan:?}", st.version);
+        let (ok, out) = super::run_update(&plan, super::UPDATE_TIMEOUT).await;
+        println!("ok: {ok}\nsaída:\n{out}");
+        let after = crate::status::detect(k, Default::default()).await;
+        let u = super::check(k, Some(&bin), after.version.as_deref());
+        println!("depois: {:?}\n{u:?}", after.version);
     }
 }
