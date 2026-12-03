@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "../../lib/api";
-import { M, type AgentUpdate } from "../../lib/protocol";
+import { INSTALL_METHOD_LABEL, M, type AgentUpdate } from "../../lib/protocol";
 import { formatBytes, readAppMemory } from "../../lib/appMemory";
 import { useAsync } from "../../hooks/useAsync";
 import { Icon } from "../common/Icon";
@@ -83,15 +83,22 @@ export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Prom
             <ul className="update-list">
               {updates.data?.map((u) => (
                 <li key={u.agent}>
-                  <span className="agent-name">{u.agent}</span>
+                  <span className="agent-name">
+                    {u.agent}
+                    {u.install_method && <span className="faint method">{INSTALL_METHOD_LABEL[u.install_method]}</span>}
+                  </span>
                   {!u.installed_version ? (
                     <span className="faint">não instalada</span>
                   ) : u.update_available ? (
                     <>
                       <span className="mono">{u.installed_version} → <strong>{u.latest_version}</strong></span>
-                      <button className="ghost small" onClick={() => void copy(u.update_command)} title={u.update_command}>
-                        {copied === u.update_command ? "copiado" : "copiar comando"}
-                      </button>
+                      {u.update_command ? (
+                        <button className="ghost small" onClick={() => void copy(u.update_command!)} title={u.update_command}>
+                          {copied === u.update_command ? "copiado" : u.self_update ? `copiar “${u.update_command}”` : "copiar comando"}
+                        </button>
+                      ) : (
+                        <span className="faint small" title="Atualize pelo gerenciador que instalou esta CLI">atualize manualmente</span>
+                      )}
                     </>
                   ) : u.error ? (
                     <span className="faint" title={u.error}>{u.installed_version} · sem verificação</span>

@@ -322,16 +322,43 @@ pub struct UsageTotals {
     pub turns: u64,
 }
 
+/// Como uma CLI de agente foi instalada (deduzido do caminho do executável).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallMethod {
+    /// Instalador nativo do Claude Code (`~/.local/share/claude/versions`).
+    Native,
+    /// Instalador standalone do Codex (`~/.codex/packages/standalone`).
+    Standalone,
+    /// Script `curl | bash` do OpenCode (`~/.opencode/bin`).
+    Script,
+    Npm,
+    Bun,
+    Pnpm,
+    Yarn,
+    Homebrew,
+    Winget,
+    Scoop,
+    Chocolatey,
+    Nix,
+    Mise,
+    Unknown,
+}
+
 /// Situação de atualização de uma CLI de agente.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AgentUpdate {
     pub agent: AgentKind,
     /// `None` = CLI não instalada (ou versão ilegível).
     pub installed_version: Option<String>,
+    /// `None` quando não instalada.
+    pub install_method: Option<InstallMethod>,
     pub latest_version: Option<String>,
     pub update_available: bool,
-    /// Comando sugerido para atualizar.
-    pub update_command: String,
+    /// Comando que atualiza a instalação existente; `None` = sem comando seguro.
+    pub update_command: Option<String>,
+    /// O comando é o da própria CLI (`claude update`, `codex update`...).
+    pub self_update: bool,
     /// Falha ao consultar a versão mais recente (ex.: offline).
     pub error: Option<String>,
 }

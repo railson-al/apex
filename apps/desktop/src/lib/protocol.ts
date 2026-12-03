@@ -57,9 +57,18 @@ export interface AgentStatus {
   agent: AgentKind; installed: boolean; binary_path: string | null; version: string | null;
   logged_in: boolean | null; usage: UsageTotals;
 }
+export type InstallMethod =
+  | "native" | "standalone" | "script" | "npm" | "bun" | "pnpm" | "yarn"
+  | "homebrew" | "winget" | "scoop" | "chocolatey" | "nix" | "mise" | "unknown";
+export const INSTALL_METHOD_LABEL: Record<InstallMethod, string> = {
+  native: "instalador nativo", standalone: "standalone", script: "script oficial", npm: "npm", bun: "bun",
+  pnpm: "pnpm", yarn: "yarn", homebrew: "Homebrew", winget: "WinGet", scoop: "Scoop",
+  chocolatey: "Chocolatey", nix: "Nix", mise: "mise", unknown: "origem desconhecida",
+};
 export interface AgentUpdate {
-  agent: AgentKind; installed_version: string | null; latest_version: string | null;
-  update_available: boolean; update_command: string; error: string | null;
+  agent: AgentKind; installed_version: string | null; install_method: InstallMethod | null;
+  latest_version: string | null; update_available: boolean;
+  update_command: string | null; self_update: boolean; error: string | null;
 }
 export interface FileChange { path: string; code: string }
 export interface RepoStatus { branch: string | null; upstream: string | null; ahead: number; behind: number; changes: FileChange[] }

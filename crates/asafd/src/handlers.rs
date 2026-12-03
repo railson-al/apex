@@ -162,15 +162,23 @@ impl Daemon {
                 return Ok(v.clone());
             }
         }
-        let mut out = vec![];
-        for k in AgentKind::ALL {
-            let st = asaf_agents::status::detect(k, Default::default()).await;
-            let u = tokio::task::spawn_blocking(move || {
-                asaf_agents::updates::check(k, st.version.as_deref())
+        // uma tarefa por CLI, em paralelo: `--version` + consulta à fonte do canal
+        let tasks: Vec<_> = AgentKind::ALL
+            .into_iter()
+            .map(|k| {
+                tokio::spawn(async move {
+                    let st = asaf_agents::status::detect(k, Default::default()).await;
+                    tokio::task::spawn_blocking(move || {
+                        let bin = st.binary_path.map(std::path::PathBuf::from);
+                        asaf_agents::updates::check(k, bin.as_deref(), st.version.as_deref())
+                    })
+                    .await
+                })
             })
-            .await
-            .map_err(internal)?;
-            out.push(u);
+            .collect();
+        let mut out = vec![];
+        for t in tasks {
+            out.push(t.await.map_err(internal)?.map_err(internal)?);
         }
         let v = to_value(out)?;
         *cache = Some((std::time::Instant::now(), v.clone()));

@@ -314,6 +314,7 @@ button.footer-item:hover { background: var(--frosted); color: var(--muted); }
   color: var(--text); font-size: var(--fs-sm);
 }
 .update-list li { display: flex; align-items: center; gap: var(--s-2); padding: 4px 0; }
-.update-list .agent-name { width: 72px; flex: none; }
+.update-list .agent-name { width: 96px; flex: none; display: flex; flex-direction: column; line-height: 1.25; }
+.update-list .method { font-size: 10px; }
 .update-list li > :last-child:is(button) { margin-left: auto; }
 button.small { font-size: var(--fs-xs); }
