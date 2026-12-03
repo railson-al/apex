@@ -463,8 +463,10 @@ mod tests {
     fn settings_default_and_persist() {
         let s = Store::in_memory().unwrap();
         assert_eq!(s.settings().unwrap(), Settings::default());
-        let mut st = Settings::default();
-        st.default_agent = AgentKind::Gemini;
+        let st = Settings {
+            default_agent: AgentKind::Gemini,
+            ..Settings::default()
+        };
         s.save_settings(&st).unwrap();
         assert_eq!(s.settings().unwrap(), st);
     }

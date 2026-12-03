@@ -35,12 +35,15 @@ projetos e worktrees à esquerda, threads de chat com agentes no centro, git/PRs
 Requisitos: Rust stable, Node 20+, `git`, `gh` (opcional, para PRs), `webkit2gtk-4.1` + deps do Tauri.
 
 ```bash
-cargo test                      # testes do core/daemon
-cd apps/desktop && npm install
-npm test                        # testes da UI (Vitest)
-cargo build -p asafd            # o app inicia o daemon automaticamente
-ASAFD_BIN=$PWD/../../target/debug/asafd npx tauri dev
+make setup         # confere as dependências (Rust, Node, webkit2gtk, agentes)
+make install       # dependências da UI
+make dev           # abre o app com hot reload (inicia o asafd sozinho)
+make dev-sandbox   # idem, com banco/socket isolados em /tmp/asaf-dev
+make check         # formatação + clippy + typecheck + todos os testes
+make bundle        # pacotes .deb/.AppImage
 ```
+
+`make help` lista todos os alvos. Use `PROFILE=release` para compilar otimizado.
 
 Variáveis: `ASAF_SOCKET` (endpoint IPC), `ASAF_DATA_DIR` (banco), `ASAFD_BIN` (binário do daemon), `RUST_LOG`.
 
