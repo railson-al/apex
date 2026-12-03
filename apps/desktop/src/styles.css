@@ -104,3 +104,4 @@ code, pre { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 1
 [role="button"]:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .tab-pane[hidden] { display: none; }
+.conn-banner { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--warn); color: #1a1200; padding: 6px 14px; border-radius: 0 0 8px 8px; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

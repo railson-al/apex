@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOptionalApi } from "../lib/api";
 
 /**
  * Carrega dados com reload manual. Respostas fora de ordem são descartadas
@@ -34,6 +35,19 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
       seq.current++; // invalida requisições em voo
     };
   }, [reload]);
+  // Ao reconectar com o daemon, recarrega: notificações da queda foram perdidas.
+  const api = useOptionalApi();
+  const wasDown = useRef(false);
+  useEffect(() => {
+    if (!api) return;
+    return api.onConnection((s) => {
+      if (!s.connected) wasDown.current = true;
+      else if (wasDown.current) {
+        wasDown.current = false;
+        void reload();
+      }
+    });
+  }, [api, reload]);
   return { data, error, loading, reload, setData };
 }
 

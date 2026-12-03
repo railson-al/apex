@@ -114,6 +114,10 @@ export function ChatPanel({ thread }: { thread: Thread }) {
     [api, thread.id, msgs.reload],
   );
 
+  // Se o daemon cair no meio de um turno, o texto ao vivo não terá "done":
+  // descarta-o; o histórico persistido é recarregado na reconexão.
+  useEffect(() => api.onConnection((c) => { if (!c.connected) setLive([]); }), [api]);
+
   useEffect(() => {
     bottom.current?.scrollIntoView?.({ block: "end" });
   }, [msgs.data, live]);

@@ -3,9 +3,22 @@
 
 mod client;
 
-use client::DaemonClient;
-use serde_json::Value;
+use std::sync::{Arc, Mutex};
+
+use client::{ConnState, DaemonClient, LocalDaemon};
+use serde_json::{json, Value};
 use tauri::{Emitter, Manager};
+
+/// Último estado da conexão (a UI consulta ao iniciar, pois pode perder o 1º evento).
+#[derive(Default, Clone)]
+struct Connection(Arc<Mutex<Value>>);
+
+fn state_json(s: &ConnState) -> Value {
+    match s {
+        ConnState::Connected => json!({"connected": true, "error": null}),
+        ConnState::Disconnected { error } => json!({"connected": false, "error": error}),
+    }
+}
 
 #[tauri::command]
 async fn rpc(
@@ -16,19 +29,43 @@ async fn rpc(
     state.call(&method, params).await
 }
 
+#[tauri::command]
+fn connection_state(conn: tauri::State<'_, Connection>) -> Value {
+    conn.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            let handle = app.handle().clone();
-            let client =
-                tauri::async_runtime::block_on(DaemonClient::connect_or_spawn(move |note| {
-                    let _ = handle.emit("asaf://notification", note);
-                }))
-                .map_err(|e| format!("não foi possível conectar ao asafd: {e}"))?;
+            let conn = Connection(Arc::new(Mutex::new(
+                json!({"connected": false, "error": null}),
+            )));
+            app.manage(conn.clone());
+            let notes = app.handle().clone();
+            let states = app.handle().clone();
+            // block_on só para entrar no contexto do runtime: `start` não espera conectar.
+            let client = tauri::async_runtime::block_on(async move {
+                DaemonClient::start(
+                    LocalDaemon::new(),
+                    move |note| {
+                        let _ = notes.emit("asaf://notification", note);
+                    },
+                    move |s| {
+                        let v = state_json(&s);
+                        let mut cur = conn.0.lock().unwrap_or_else(|e| e.into_inner());
+                        // evita inundar a UI com o mesmo erro a cada tentativa
+                        if *cur != v {
+                            *cur = v.clone();
+                            drop(cur);
+                            let _ = states.emit("asaf://connection", v);
+                        }
+                    },
+                )
+            });
             app.manage(client);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rpc])
+        .invoke_handler(tauri::generate_handler![rpc, connection_state])
         .run(tauri::generate_context!())
         .expect("erro ao executar o app");
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Sidebar } from "./components/Sidebar";
 import { ThreadsPanel } from "./components/ThreadsPanel";
 import { RightPanel } from "./components/RightPanel";
+import { ConnectionBanner } from "./components/ConnectionBanner";
 import type { Project } from "./lib/protocol";
 import { confirmDiscard } from "./lib/unsaved";
 import { installTauriCloseGuard } from "./lib/closeGuard";
@@ -12,6 +13,8 @@ export default function App() {
   const [sel, setSel] = useState<Selection | null>(null);
   useEffect(() => ("__TAURI_INTERNALS__" in window ? installTauriCloseGuard() : undefined), []);
   return (
+    <>
+    <ConnectionBanner />
     <div className="layout">
       <Sidebar
         selection={sel}
@@ -25,6 +28,7 @@ export default function App() {
       </main>
       <RightPanel root={sel?.worktree ?? null} />
     </div>
+    </>
   );
 }
 
