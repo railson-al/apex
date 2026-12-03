@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
-import { asafEditorTheme } from "../lib/editorTheme";
+import { asafEditorTheme } from "../../lib/editorTheme";
 import { languages } from "@codemirror/language-data";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
-import { useApi } from "../lib/api";
-import { M } from "../lib/protocol";
-import { setDirty } from "../lib/unsaved";
+import { useApi } from "../../lib/api";
+import { M } from "../../lib/protocol";
+import { setDirty } from "../../lib/unsaved";
 
 /** Editor de um arquivo. Monte com `key={root + path}` para isolar estado por arquivo. */
 export function Editor({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {

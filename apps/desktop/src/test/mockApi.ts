@@ -1,5 +1,5 @@
-import type { Api, ConnectionState } from "./api";
-import type { DaemonNotification } from "./protocol";
+import type { Api, ConnectionState } from "../lib/api";
+import type { DaemonNotification } from "../lib/protocol";
 
 /** Api falsa para testes: responde por método e permite emitir notificações. */
 export function mockApi(handlers: Record<string, (params: any) => unknown>) {

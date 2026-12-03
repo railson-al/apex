@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
-import { Sidebar } from "./components/Sidebar";
-import { ThreadsPanel } from "./components/ThreadsPanel";
-import { RightPanel } from "./components/RightPanel";
-import { ConnectionBanner } from "./components/ConnectionBanner";
-import type { Project } from "./lib/protocol";
+import { Sidebar } from "./components/sidebar/Sidebar";
+import { ThreadsPanel } from "./components/threads/ThreadsPanel";
+import { RightPanel } from "./components/right-panel/RightPanel";
+import { ConnectionBanner } from "./components/common/ConnectionBanner";
+import type { Selection } from "./lib/selection";
 import { confirmDiscard } from "./lib/unsaved";
 import { installTauriCloseGuard } from "./lib/closeGuard";
-
-export interface Selection { project: Project; worktree: string }
 
 export default function App() {
   const [sel, setSel] = useState<Selection | null>(null);

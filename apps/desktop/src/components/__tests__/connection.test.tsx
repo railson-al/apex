@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { ApiProvider } from "../lib/api";
-import { mockApi } from "../lib/mockApi";
-import { M } from "../lib/protocol";
-import { ConnectionBanner } from "./ConnectionBanner";
-import { AgentsStatus } from "./Sidebar";
+import { ApiProvider } from "../../lib/api";
+import { mockApi } from "../../test/mockApi";
+import { M } from "../../lib/protocol";
+import { ConnectionBanner } from "../common/ConnectionBanner";
+import { AgentsStatus } from "../sidebar/AgentsStatus";
 
 describe("reconexão com o daemon", () => {
   it("mostra a faixa só enquanto desconectado com erro", () => {

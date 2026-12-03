@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useApi, type ConnectionState } from "../lib/api";
+import { useApi, type ConnectionState } from "../../lib/api";
 
 /** Faixa visível enquanto o app está sem conexão com o asafd. */
 export function ConnectionBanner() {

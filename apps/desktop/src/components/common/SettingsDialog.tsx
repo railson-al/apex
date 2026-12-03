@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useApi } from "../lib/api";
-import { AGENTS, M, type AgentKind, type Settings } from "../lib/protocol";
+import { useApi } from "../../lib/api";
+import { AGENTS, M, type AgentKind, type Settings } from "../../lib/protocol";
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const api = useApi();
