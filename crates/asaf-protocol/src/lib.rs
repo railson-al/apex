@@ -9,7 +9,7 @@ use serde_json::Value;
 /// Incrementar ao adicionar/alterar métodos: o app recusa daemons de outra versão.
 /// 2: metadados de projeto, `agent.updates`, `agent.update_run`.
 /// 3: `agent.models`.
-pub const PROTOCOL_VERSION: u32 = 3;
+pub const PROTOCOL_VERSION: u32 = 4;
 
 /// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
 /// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
@@ -169,6 +169,14 @@ pub mod methods {
     pub const FS_TREE: &str = "fs.tree";
     pub const FS_READ: &str = "fs.read";
     pub const FS_WRITE: &str = "fs.write";
+    /// Abre um shell num PTY: `{root, cols, rows}` → `{id}`.
+    pub const TERM_OPEN: &str = "term.open";
+    /// Envia entrada ao shell: `{id, data}`.
+    pub const TERM_WRITE: &str = "term.write";
+    /// `{id, cols, rows}`.
+    pub const TERM_RESIZE: &str = "term.resize";
+    /// Encerra o shell: `{id}`.
+    pub const TERM_CLOSE: &str = "term.close";
     pub const SETTINGS_GET: &str = "settings.get";
     pub const SETTINGS_SET: &str = "settings.set";
 
@@ -177,6 +185,10 @@ pub mod methods {
     pub const EV_THREAD_STATE: &str = "thread.state";
     /// Progresso de `agent.update_run`: `{agent, state: running|done|error, output?, update?}`.
     pub const EV_AGENT_UPDATE: &str = "agent.update";
+    /// Saída do terminal: `{id, data}` (UTF-8).
+    pub const EV_TERM_OUTPUT: &str = "term.output";
+    /// O shell terminou: `{id}`.
+    pub const EV_TERM_EXIT: &str = "term.exit";
 }
 
 // ---------- Domínio ----------
@@ -324,6 +336,9 @@ pub struct ModelInfo {
     /// Efforts aceitos pelo modelo (vazio = desconhecido ou não se aplica).
     #[serde(default)]
     pub efforts: Vec<Effort>,
+    /// Descrição curta informada pela CLI, quando houver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// Resposta de `agent.models`. `models` vazio = usar a lista fixa do app.

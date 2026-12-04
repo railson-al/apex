@@ -41,6 +41,11 @@ pub fn parse_codex(out: &str) -> Result<Vec<ModelInfo>, String> {
             id: id.into(),
             label: label.into(),
             efforts,
+            description: m["description"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(Into::into),
         });
     }
     Ok(list)
@@ -60,6 +65,7 @@ pub fn parse_opencode(out: &str) -> Vec<ModelInfo> {
             id: l.into(),
             label: l.into(),
             efforts: vec![],
+            description: None,
         })
         .collect()
 }

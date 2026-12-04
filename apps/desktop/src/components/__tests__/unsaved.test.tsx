@@ -5,6 +5,20 @@ import { mockApi } from "../../test/mockApi";
 import { M } from "../../lib/protocol";
 import { hasUnsaved, setDirty, confirmDiscard } from "../../lib/unsaved";
 import { RightPanel } from "../right-panel/RightPanel";
+import { EditorSplit } from "../right-panel/EditorSplit";
+import { OpenFileProvider } from "../../lib/openFile";
+
+/** Painel direito + área central com o editor em split, como no App. */
+function Workspace() {
+  return (
+    <ApiProvider api={api()}>
+      <OpenFileProvider>
+        <EditorSplit root="/r"><div>chat</div></EditorSplit>
+        <RightPanel root="/r" />
+      </OpenFileProvider>
+    </ApiProvider>
+  );
+}
 
 vi.mock("@uiw/react-codemirror", () => ({
   default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
@@ -24,22 +38,22 @@ function api() {
 afterEach(() => { setDirty("x", false); confirmDiscard(); vi.restoreAllMocks(); });
 
 describe("edições não salvas", () => {
-  it("sobrevivem à troca de aba", async () => {
-    render(<ApiProvider api={api()}><RightPanel root="/r" /></ApiProvider>);
-    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
+  it("abrem ao lado do chat e sobrevivem à troca de aba", async () => {
+    render(<Workspace />);
+    await userEvent.click(screen.getByRole("tab", { name: "Explorer" }));
     await userEvent.click(await screen.findByText("a.txt"));
     const ed = await screen.findByLabelText("editor");
+    expect(screen.getByText("chat")).toBeInTheDocument(); // split: chat continua visível
     await userEvent.type(ed, " editado");
-    await userEvent.click(screen.getByRole("tab", { name: "Histórico" }));
-    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Git" }));
     expect(screen.getByLabelText("editor")).toHaveValue("conteúdo a.txt editado");
     expect(hasUnsaved()).toBe(true);
   });
 
   it("pede confirmação ao trocar de arquivo e mantém o atual se recusado", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
-    render(<ApiProvider api={api()}><RightPanel root="/r" /></ApiProvider>);
-    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
+    render(<Workspace />);
+    await userEvent.click(screen.getByRole("tab", { name: "Explorer" }));
     await userEvent.click(await screen.findByText("a.txt"));
     await userEvent.type(await screen.findByLabelText("editor"), "!");
     await userEvent.click(screen.getByText("b.txt"));

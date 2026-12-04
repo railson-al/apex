@@ -184,6 +184,21 @@ pub fn status(wt: &Path) -> Result<RepoStatus> {
 }
 
 /// Diff da worktree contra HEAD (ou de um arquivo específico).
+/// Diff só do índice (`staged = true`) ou só da working tree (`false`).
+pub fn diff_scoped(wt: &Path, file: Option<&str>, staged: bool) -> Result<String> {
+    let mut args = vec!["diff", "--no-color"];
+    if staged {
+        args.push("--cached");
+    }
+    let safe;
+    if let Some(f) = file {
+        safe = safe_relative(f)?;
+        args.push("--");
+        args.push(&safe);
+    }
+    git(wt, &args)
+}
+
 pub fn diff(wt: &Path, file: Option<&str>) -> Result<String> {
     let mut args = vec!["diff", "HEAD", "--no-color"];
     let safe;

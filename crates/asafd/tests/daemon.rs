@@ -308,10 +308,72 @@ async fn responses_survive_client_half_close() {
 async fn agent_models_falls_back_with_error_instead_of_failing() {
     let d = fixture_daemon();
     // Claude não tem comando de listagem: resposta vazia com motivo, nunca erro RPC.
-    let r: asaf_protocol::AgentModels =
-        call(&d, m::AGENT_MODELS, json!({"agent": "claude"})).await;
+    let r: asaf_protocol::AgentModels = call(&d, m::AGENT_MODELS, json!({"agent": "claude"})).await;
     assert_eq!(r.agent, asaf_protocol::AgentKind::Claude);
     assert!(r.models.is_empty());
     assert!(r.error.is_some());
     assert!(d.handle(m::AGENT_MODELS, json!({})).await.is_err());
+}
+
+#[tokio::test]
+async fn terminal_roda_shell_na_worktree_e_encerra() {
+    let r = repo();
+    let d = fixture_daemon();
+    let _: Project = call(&d, m::PROJECT_ADD, json!({"path": r.path()})).await;
+    let mut notes = d.subscribe();
+    let open: Value = call(
+        &d,
+        m::TERM_OPEN,
+        json!({"root": r.path(), "cols": 80, "rows": 24}),
+    )
+    .await;
+    let id = open["id"].as_str().unwrap().to_string();
+    let _: Value = call(
+        &d,
+        m::TERM_WRITE,
+        json!({"id": id, "data": "echo asaf-$((40+2)); pwd\n"}),
+    )
+    .await;
+
+    let mut out = String::new();
+    let got = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let n: Value = serde_json::from_str(&notes.recv().await.unwrap()).unwrap();
+            if n["method"] == m::EV_TERM_OUTPUT && n["params"]["id"] == id.as_str() {
+                out.push_str(n["params"]["data"].as_str().unwrap());
+                if out.contains("asaf-42") {
+                    break;
+                }
+            }
+        }
+    })
+    .await;
+    assert!(got.is_ok(), "sem saída esperada: {out:?}");
+
+    let _: Value = call(&d, m::TERM_CLOSE, json!({"id": id})).await;
+    let exited = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let n: Value = serde_json::from_str(&notes.recv().await.unwrap()).unwrap();
+            if n["method"] == m::EV_TERM_EXIT && n["params"]["id"] == id.as_str() {
+                break;
+            }
+        }
+    })
+    .await;
+    assert!(exited.is_ok(), "terminal não encerrou");
+    // depois de encerrado, escrever falha
+    assert!(d
+        .handle(m::TERM_WRITE, json!({"id": id, "data": "x"}))
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn terminal_recusa_diretorio_fora_de_projeto() {
+    let d = fixture_daemon();
+    let tmp = tempfile::tempdir().unwrap();
+    assert!(d
+        .handle(m::TERM_OPEN, json!({"root": tmp.path()}))
+        .await
+        .is_err());
 }

@@ -6,6 +6,7 @@ import { LanguageDescription, type LanguageSupport } from "@codemirror/language"
 import { useApi } from "../../lib/api";
 import { M } from "../../lib/protocol";
 import { setDirty } from "../../lib/unsaved";
+import { Icon } from "../common/Icon";
 
 /** Editor de um arquivo. Monte com `key={root + path}` para isolar estado por arquivo. */
 export function Editor({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
@@ -56,9 +57,14 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
   return (
     <div className="editor" onKeyDown={(e) => { if (e.key === "s" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void save(); } }}>
       <div className="editor-bar">
-        <span className="label">{path}{dirty ? " •" : ""}</span>
-        <button onClick={save} disabled={!dirty}>Salvar</button>
-        <button className="ghost" onClick={close} aria-label="Fechar arquivo">×</button>
+        <Icon name="file" size={14} />
+        <span className="label">
+          <span className="editor-name">{path.split("/").pop()}</span>
+          <span className="editor-dir">{path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : ""}</span>
+        </span>
+        {dirty && <span className="dirty-dot" title="Alterações não salvas" />}
+        <button className="save-btn" onClick={save} disabled={!dirty} title="Salvar (Ctrl+S)">Salvar</button>
+        <button className="pane-btn" onClick={close} aria-label="Fechar arquivo" data-tip="Fechar"><Icon name="close" size={14} /></button>
       </div>
       {err && <div className="error">{err}</div>}
       {original !== null && (

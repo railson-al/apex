@@ -9,6 +9,8 @@ import { confirmDiscard } from "./lib/unsaved";
 import { installTauriCloseGuard } from "./lib/closeGuard";
 import { installActivity } from "./lib/activity";
 import { useApi } from "./lib/api";
+import { OpenFileProvider } from "./lib/openFile";
+import { EditorSplit } from "./components/right-panel/EditorSplit";
 
 export default function App() {
   const api = useApi();
@@ -20,6 +22,7 @@ export default function App() {
   return (
     <>
     <ConnectionBanner />
+    <OpenFileProvider>
     <div className="app-shell">
     <div className="layout">
       <Sidebar
@@ -31,12 +34,15 @@ export default function App() {
         }}
       />
       <main className="center">
-        {sel ? <ThreadsPanel key={sel.worktree} selection={sel} focus={focus} /> : <Empty />}
+        <EditorSplit root={sel?.worktree ?? null}>
+          {sel ? <ThreadsPanel key={sel.worktree} selection={sel} focus={focus} /> : <Empty />}
+        </EditorSplit>
       </main>
       <RightPanel root={sel?.worktree ?? null} />
     </div>
     <Footer />
     </div>
+    </OpenFileProvider>
     </>
   );
 }

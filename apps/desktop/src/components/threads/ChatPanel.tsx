@@ -5,6 +5,7 @@ import { M, type AgentEvent, type Message, type Thread } from "../../lib/protoco
 import { RunOptionsBar, loadRunOptions, saveRunOptions } from "./RunOptionsBar";
 import { useAsync } from "../../hooks/useAsync";
 import { setViewing } from "../../lib/activity";
+import { AgentIcon, AGENT_META } from "../common/AgentIcon";
 
 interface LiveItem { kind: "text" | "tool" | "error"; content: string }
 
@@ -64,44 +65,90 @@ export function ChatPanel({ thread }: { thread: Thread }) {
     }
   }
 
+  const items = [
+    ...(msgs.data ?? []).map((m) => ({ role: m.role, content: m.content })),
+    ...live.map((l) => ({ role: l.kind === "text" ? "assistant" : l.kind === "tool" ? "tool" : "system", content: l.content })),
+  ];
+
   return (
     <div className="chat">
       <div className="messages" aria-live="polite">
-        {msgs.data?.map((m) => <MessageView key={m.id} role={m.role} content={m.content} />)}
-        {live.map((l, i) => (
-          <MessageView key={`live-${i}`} role={l.kind === "text" ? "assistant" : l.kind === "tool" ? "tool" : "system"} content={l.content} />
-        ))}
-        {running && <div className="typing">{thread.agent} está trabalhando…</div>}
-        <div ref={bottom} />
+        <div className="chat-column">
+          {msgs.data && !items.length && !running && (
+            <div className="chat-empty">
+              <span className="chat-empty-mark"><AgentIcon agent={thread.agent} size={28} /></span>
+              <h2>{thread.title}</h2>
+              <p>Converse com o {AGENT_META[thread.agent].name}. Enter envia, Shift+Enter quebra a linha.</p>
+            </div>
+          )}
+          {groupTools(items).map((g, i) =>
+            Array.isArray(g)
+              ? <ToolGroup key={i} items={g} />
+              : <MessageView key={i} role={g.role} content={g.content} />,
+          )}
+          {running && <div className="typing"><span className="typing-mark"><AgentIcon agent={thread.agent} size={14} /></span>{AGENT_META[thread.agent].name} está trabalhando<span className="dots" aria-hidden><i /><i /><i /></span></div>}
+          <div ref={bottom} />
+        </div>
       </div>
-      <RunOptionsBar
-        agent={thread.agent}
-        value={opts}
-        disabled={running}
-        onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
-      />
-      <div className="composer">
-        <textarea
-          aria-label="Mensagem"
-          placeholder={`Mensagem para ${thread.agent} (Ctrl+Enter para enviar)`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
-          }}
-        />
-        {running ? (
-          <button className="danger" onClick={() => api.call(M.THREAD_CANCEL, { id: thread.id })}>Parar</button>
-        ) : (
-          <button onClick={send} disabled={!text.trim() || sending}>Enviar</button>
-        )}
+      <div className="composer-wrap">
+        <div className="composer">
+          <textarea
+            aria-label="Mensagem"
+            rows={1}
+            placeholder={`Pergunte ao ${AGENT_META[thread.agent].name} ou peça uma mudança…`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
+            }}
+          />
+          {running ? (
+            <button className="send-btn stop" title="Parar" onClick={() => api.call(M.THREAD_CANCEL, { id: thread.id })}>
+              <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" /></svg><span className="sr-only">Parar</span>
+            </button>
+          ) : (
+            <button className="send-btn" title="Enviar (Enter)" onClick={send} disabled={!text.trim() || sending}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg><span className="sr-only">Enviar</span>
+            </button>
+          )}
+          <RunOptionsBar
+            agent={thread.agent}
+            value={opts}
+            disabled={running}
+            onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
+          />
+        </div>
       </div>
     </div>
   );
 }
 
+interface Item { role: string; content: string }
+
+/** Agrupa chamadas de ferramenta consecutivas num bloco recolhível. */
+function groupTools(items: Item[]): (Item | Item[])[] {
+  const out: (Item | Item[])[] = [];
+  for (const it of items) {
+    const last = out[out.length - 1];
+    if (it.role === "tool") Array.isArray(last) ? last.push(it) : out.push([it]);
+    else out.push(it);
+  }
+  return out;
+}
+
+function ToolGroup({ items }: { items: Item[] }) {
+  return (
+    <details className="tool-group">
+      <summary>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" /></svg>
+        {items.length === 1 ? "1 ação" : `${items.length} ações`}
+      </summary>
+      {items.map((t, i) => <div key={i} className="msg tool"><code>{t.content}</code></div>)}
+    </details>
+  );
+}
+
 function MessageView({ role, content }: { role: string; content: string }) {
-  if (role === "tool") return <div className="msg tool"><code>⚙ {content}</code></div>;
   return (
     <div className={`msg ${role}`}>
       {role === "assistant" ? <ReactMarkdown>{content}</ReactMarkdown> : <p>{content}</p>}
