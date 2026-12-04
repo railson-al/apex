@@ -50,7 +50,7 @@ export interface Thread {
 export type PermissionMode = "default" | "accept_edits" | "auto" | "bypass_permissions" | "plan";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 /** Modelo oferecido pela CLI instalada. `efforts` vazio = desconhecido. */
-export interface ModelInfo { id: string; label: string; efforts: Effort[] }
+export interface ModelInfo { id: string; label: string; efforts: Effort[]; description?: string }
 /** Resposta de `agent.models`; `models` vazio = usar a lista fixa do app. */
 export interface AgentModels { agent: AgentKind; models: ModelInfo[]; error?: string }
 /** Opções de um turno (`thread.send`). Ausente = padrão da CLI. */

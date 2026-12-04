@@ -324,6 +324,9 @@ pub struct ModelInfo {
     /// Efforts aceitos pelo modelo (vazio = desconhecido ou não se aplica).
     #[serde(default)]
     pub efforts: Vec<Effort>,
+    /// Descrição curta informada pela CLI, quando houver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// Resposta de `agent.models`. `models` vazio = usar a lista fixa do app.
