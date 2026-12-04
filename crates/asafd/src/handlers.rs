@@ -511,11 +511,17 @@ impl Daemon {
                 struct P {
                     root: String,
                     file: Option<String>,
+                    /// `true`: só o staged; `false`: só o não staged; ausente: tudo vs HEAD.
+                    staged: Option<bool>,
                 }
                 let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
                 to_value(
-                    asaf_git::diff(&self.known_root(&a.root)?, a.file.as_deref())
-                        .map_err(internal)?,
+                    match a.staged {
+                        Some(st) => asaf_git::diff_scoped(&root, a.file.as_deref(), st),
+                        None => asaf_git::diff(&root, a.file.as_deref()),
+                    }
+                    .map_err(internal)?,
                 )
             }
             m::GIT_LOG => {
