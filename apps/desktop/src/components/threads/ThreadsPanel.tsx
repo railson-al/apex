@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../../lib/api";
+import { Icon } from "../common/Icon";
 import { AGENTS, M, type AgentKind, type Thread, type ThreadState } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
 import { useAsync } from "../../hooks/useAsync";
 import { ChatPanel } from "./ChatPanel";
+import { AgentIcon, AGENT_META } from "../common/AgentIcon";
+import { Menu } from "../common/Menu";
 
 export function ThreadsPanel({ selection, focus }: { selection: Selection; focus?: { id: string } | null }) {
   const api = useApi();
@@ -70,22 +73,32 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
 
   return (
     <div className="threads">
-      <div className="thread-tabs" role="tablist">
+      <div className="thread-tabs">
+        <div className="thread-tabs-scroll" role="tablist">
         {threads.data?.map((t) => (
           <div key={t.id} className={`thread-tab ${t.id === activeId ? "active" : ""}`}>
             <button role="tab" aria-selected={t.id === activeId} className="tab-select" onClick={() => setActiveId(t.id)}>
             <span className={`dot ${t.state === "running" ? "busy" : t.state === "error" ? "warn" : "on"}`} />
-            <span className="agent-badge">{t.agent}</span>
+            <span className="agent-badge" title={AGENT_META[t.agent].name}><AgentIcon agent={t.agent} size={13} /><span className="sr-only">{t.agent}</span></span>
             <span className="label">{t.title}</span>
             </button>
             <button className="ghost" onClick={() => void remove(t)} aria-label={`Apagar thread ${t.title}`}>×</button>
           </div>
         ))}
+        </div>
         <div className="new-thread">
-          <select aria-label="Agente da nova thread" value={agent} onChange={(e) => setAgent(e.target.value as AgentKind)}>
-            <option value="">padrão</option>
-            {AGENTS.map((a) => <option key={a}>{a}</option>)}
-          </select>
+          <Menu
+            label="Agente da nova thread"
+            side="down"
+            align="end"
+            value={agent}
+            onChange={(v) => setAgent(v as AgentKind | "")}
+            options={[
+              { value: "", label: "Padrão do projeto", hint: "Usa o agente padrão da worktree", icon: <Icon name="folder" size={14} /> },
+              ...AGENTS.map((a) => ({ value: a, label: AGENT_META[a].name, icon: <AgentIcon agent={a} size={14} /> })),
+            ]}
+            trigger={agent ? <><AgentIcon agent={agent} size={14} /><span>{AGENT_META[agent].name}</span></> : <span>Padrão</span>}
+          />
           <button className="frosted" onClick={create}>+ Thread</button>
         </div>
       </div>
