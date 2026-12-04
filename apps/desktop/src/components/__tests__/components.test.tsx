@@ -210,7 +210,7 @@ describe("FileTree teclado", () => {
   it("abre arquivo com Enter", async () => {
     const onOpen = vi.fn();
     render(<FileTree onOpen={onOpen} nodes={[{ name: "a.txt", path: "a.txt", is_dir: false }]} />);
-    screen.getByText("a.txt").focus();
+    (screen.getByText("a.txt").closest("[role=button]") as HTMLElement).focus();
     await userEvent.keyboard("{Enter}");
     expect(onOpen).toHaveBeenCalledWith("a.txt");
   });

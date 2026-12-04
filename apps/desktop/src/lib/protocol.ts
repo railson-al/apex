@@ -1,6 +1,6 @@
 // Espelho de crates/asaf-protocol/src/lib.rs — manter em sincronia.
 /** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const M = {
   PING: "app.ping",
   PROJECT_LIST: "project.list",
@@ -26,11 +26,17 @@ export const M = {
   FS_TREE: "fs.tree",
   FS_READ: "fs.read",
   FS_WRITE: "fs.write",
+  TERM_OPEN: "term.open",
+  TERM_WRITE: "term.write",
+  TERM_RESIZE: "term.resize",
+  TERM_CLOSE: "term.close",
   SETTINGS_GET: "settings.get",
   SETTINGS_SET: "settings.set",
   EV_THREAD_EVENT: "thread.event",
   EV_THREAD_STATE: "thread.state",
   EV_AGENT_UPDATE: "agent.update",
+  EV_TERM_OUTPUT: "term.output",
+  EV_TERM_EXIT: "term.exit",
 } as const;
 
 export type AgentKind = "claude" | "codex" | "gemini" | "opencode";
