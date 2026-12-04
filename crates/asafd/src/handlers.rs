@@ -32,6 +32,8 @@ pub struct Daemon {
         Arc<tokio::sync::Mutex<std::collections::HashMap<AgentKind, (std::time::Instant, Value)>>>,
     /// Agentes com atualização em andamento (uma por vez por agente).
     updating: Arc<Mutex<std::collections::HashSet<AgentKind>>>,
+    /// Terminais abertos (PTY) por id.
+    terms: crate::term::Terms,
 }
 
 /// Validade do cache da lista de modelos das CLIs.
@@ -46,6 +48,15 @@ pub type RpcResult = Result<Value, RpcError>;
 
 fn internal(e: impl std::fmt::Display) -> RpcError {
     RpcError::new(RpcError::INTERNAL, e.to_string())
+}
+
+fn term_err(e: crate::term::TermError) -> RpcError {
+    match e {
+        crate::term::TermError::NotFound => {
+            RpcError::new(RpcError::INVALID_PARAMS, "terminal não encontrado")
+        }
+        crate::term::TermError::Io(e) => internal(e),
+    }
 }
 
 fn p<T: DeserializeOwned>(params: Value) -> Result<T, RpcError> {
@@ -91,6 +102,7 @@ impl Daemon {
             updates: Default::default(),
             models: Default::default(),
             updating: Default::default(),
+            terms: Default::default(),
         }
     }
 
@@ -541,6 +553,56 @@ impl Daemon {
                 to_value(asaf_git::pull_requests(&self.known_root(&a.root)?).map_err(internal)?)
             }
 
+            m::TERM_OPEN => {
+                #[derive(Deserialize)]
+                struct P {
+                    root: String,
+                    cols: Option<u16>,
+                    rows: Option<u16>,
+                }
+                let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
+                let notify = self.notify.clone();
+                let id = crate::term::open(
+                    &self.terms,
+                    &root,
+                    a.cols.unwrap_or(80),
+                    a.rows.unwrap_or(24),
+                    move |method, params| {
+                        if let Ok(s) = serde_json::to_string(&Notification::new(method, params)) {
+                            let _ = notify.send(s);
+                        }
+                    },
+                )
+                .map_err(internal)?;
+                Ok(json!({ "id": id }))
+            }
+            m::TERM_WRITE => {
+                #[derive(Deserialize)]
+                struct P {
+                    id: String,
+                    data: String,
+                }
+                let a: P = p(params)?;
+                crate::term::write(&self.terms, &a.id, a.data.as_bytes()).map_err(term_err)?;
+                Ok(Value::Null)
+            }
+            m::TERM_RESIZE => {
+                #[derive(Deserialize)]
+                struct P {
+                    id: String,
+                    cols: u16,
+                    rows: u16,
+                }
+                let a: P = p(params)?;
+                crate::term::resize(&self.terms, &a.id, a.cols, a.rows).map_err(term_err)?;
+                Ok(Value::Null)
+            }
+            m::TERM_CLOSE => {
+                let a: IdP = p(params)?;
+                crate::term::close(&self.terms, &a.id);
+                Ok(Value::Null)
+            }
             m::FS_TREE => {
                 let a: RootP = p(params)?;
                 to_value(asaf_git::file_tree(&self.known_root(&a.root)?).map_err(internal)?)

@@ -33,6 +33,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 tempfile = "3"
 dirs = "5"
 tracing = "0.1"
+portable-pty = "0.9"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 asaf-protocol = { path = "crates/asaf-protocol" }
 asaf-platform = { path = "crates/asaf-platform" }
