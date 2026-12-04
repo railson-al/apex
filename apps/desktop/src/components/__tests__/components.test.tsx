@@ -53,13 +53,13 @@ describe("ChatPanel", () => {
     });
     render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, agent: "claude" }} /></ApiProvider>);
     await pick("Modo de operação", "plan");
-    await pick("Modelo", "opus");
+    await pick("Modelo", "claude-opus-5-5");
     await pickEffort("Máximo");
     await userEvent.type(screen.getByLabelText("Mensagem"), "oi");
     await userEvent.click(screen.getByText("Enviar"));
     await screen.findByText("oi");
     expect(calls.find((c) => c.method === M.THREAD_SEND)?.params).toEqual({
-      id: "t1", text: "oi", options: { permission_mode: "plan", model: "opus", effort: "max" },
+      id: "t1", text: "oi", options: { permission_mode: "plan", model: "claude-opus-5-5", effort: "max" },
     });
   });
 

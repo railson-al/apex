@@ -40,10 +40,11 @@ export const AGENT_CAPS: Record<AgentKind, AgentCaps> = {
   claude: {
     modes: [MODE.plan, MODE.accept_edits, MODE.auto, MODE.bypass_permissions],
     models: [
-      { value: "opus", label: "Opus", hint: "Para trabalho complexo e tarefas do dia a dia" },
-      { value: "sonnet", label: "Sonnet", hint: "Mais eficiente para tarefas simples" },
-      { value: "haiku", label: "Haiku", hint: "O mais rápido, para respostas curtas" },
-      { value: "fable", label: "Fable", hint: "Para os desafios mais difíceis" },
+      { value: "claude-opus-5-5", label: "Opus 5.5", hint: "Para trabalho complexo e tarefas do dia a dia" },
+      { value: "claude-sonnet-5-5", label: "Sonnet 5.5", hint: "Mais eficiente para tarefas simples" },
+      { value: "claude-fable-5-2", label: "Fable 5.2", hint: "Para os desafios mais difíceis" },
+      { value: "claude-haiku-5-5", label: "Haiku 5.5", hint: "O mais rápido, para respostas curtas" },
+      { value: "claude-fable-5-1", label: "Fable 5.1", hint: "Para tarefas longas e mais difíceis" },
     ],
     efforts: EFFORT,
     defaults: { permission_mode: "auto", effort: "medium" },
@@ -127,6 +128,10 @@ export function effortsFor(agent: AgentKind, model: ModelInfo | undefined): Choi
   return all.filter((e) => model.efforts.includes(e.value));
 }
 
+const CLAUDE_ALIASES: Record<string, string> = {
+  opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5", fable: "claude-fable-5-2",
+};
+
 const key = (threadId: string) => `asaf.runOptions.${threadId}`;
 
 /** Opções salvas da thread, descartando o que o agente não suporta. */
@@ -142,6 +147,8 @@ export function loadRunOptions(threadId: string, agent: AgentKind): RunOptions {
   if (!caps.efforts.some((e) => e.value === o.effort)) o.effort = caps.defaults.effort;
   if (!o.effort) delete o.effort;
   if (!o.model) delete o.model;
+  // aliases antigos do Claude (salvos antes dos IDs versionados)
+  if (agent === "claude" && o.model && CLAUDE_ALIASES[o.model]) o.model = CLAUDE_ALIASES[o.model];
   return o;
 }
 
