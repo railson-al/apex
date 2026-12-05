@@ -9,8 +9,12 @@ const inTauri = () => "__TAURI_INTERNALS__" in window;
  * janela, maximiza com duplo clique, traz os botões da janela e os que
  * recolhem as barras laterais.
  */
-export function TitleBar({ left, right, onToggleLeft, onToggleRight }: {
+export function TitleBar({ left, right, onToggleLeft, onToggleRight, leftDisabled = false, rightDisabled = false }: {
   left: boolean; right: boolean; onToggleLeft: () => void; onToggleRight: () => void;
+  /** painel esquerdo indisponível na view atual (ex.: Tasks): botão desabilitado */
+  leftDisabled?: boolean;
+  /** painel direito indisponível na view atual (ex.: Tasks): botão desabilitado */
+  rightDisabled?: boolean;
 }) {
   const [win, setWin] = useState<Window | null>(null);
   const [maximized, setMaximized] = useState(false);
@@ -54,7 +58,9 @@ export function TitleBar({ left, right, onToggleLeft, onToggleRight }: {
         <button
           type="button" className={`title-toggle ${left ? "on" : ""}`} aria-pressed={left}
           aria-label={left ? "Recolher barra lateral esquerda" : "Expandir barra lateral esquerda"} aria-keyshortcuts="Control+B"
-          data-tip={left ? "Recolher barra esquerda (Ctrl+B)" : "Expandir barra esquerda (Ctrl+B)"} onClick={onToggleLeft}
+          disabled={leftDisabled} title={leftDisabled ? "Painel de projetos disponível na Home" : undefined}
+          data-tip={leftDisabled ? "Painel de projetos disponível na Home" : left ? "Recolher barra esquerda (Ctrl+B)" : "Expandir barra esquerda (Ctrl+B)"}
+          onClick={onToggleLeft}
         >
           <Icon name="sidebar-left" size={15} />
         </button>
@@ -64,7 +70,9 @@ export function TitleBar({ left, right, onToggleLeft, onToggleRight }: {
         <button
           type="button" className={`title-toggle tip-end ${right ? "on" : ""}`} aria-pressed={right}
           aria-label={right ? "Recolher barra lateral direita" : "Mostrar barra lateral direita"}
-          data-tip={right ? "Recolher barra direita" : "Mostrar barra direita"} onClick={onToggleRight}
+          disabled={rightDisabled} title={rightDisabled ? "Painel lateral disponível na Home" : undefined}
+          data-tip={rightDisabled ? "Painel lateral disponível na Home" : right ? "Recolher barra direita" : "Mostrar barra direita"}
+          onClick={onToggleRight}
         >
           <Icon name="sidebar-right" size={15} />
         </button>

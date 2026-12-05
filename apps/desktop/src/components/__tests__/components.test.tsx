@@ -299,6 +299,27 @@ describe("TitleBar", () => {
     expect(onRight).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
   });
+
+  it("desabilita o alternar do painel esquerdo quando indisponível (view Tasks)", async () => {
+    const onLeft = vi.fn();
+    render(<TitleBar left={false} right onToggleLeft={onLeft} onToggleRight={() => {}} leftDisabled />);
+    const btn = screen.getByRole("button", { name: "Expandir barra lateral esquerda" });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("title", "Painel de projetos disponível na Home");
+    await userEvent.click(btn);
+    expect(onLeft).not.toHaveBeenCalled();
+  });
+
+  it("desabilita o alternar do painel direito quando indisponível (view Tasks)", async () => {
+    const onRight = vi.fn();
+    render(<TitleBar left right={false} onToggleLeft={() => {}} onToggleRight={onRight} rightDisabled />);
+    const btn = screen.getByRole("button", { name: "Mostrar barra lateral direita" });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute("title", "Painel lateral disponível na Home");
+    expect(btn).toHaveAttribute("data-tip", "Painel lateral disponível na Home");
+    await userEvent.click(btn);
+    expect(onRight).not.toHaveBeenCalled();
+  });
 });
 
 describe("useAsync", () => {

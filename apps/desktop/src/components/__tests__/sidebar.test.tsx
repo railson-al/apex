@@ -6,6 +6,7 @@ import { M, type Project } from "../../lib/protocol";
 import { endsWithQuestion, handleNotification, installActivity, isBackgroundTool, resetActivity, threadStatus } from "../../lib/activity";
 import { Sidebar } from "../sidebar/Sidebar";
 import { NewProjectDialog, folderName } from "../sidebar/NewProjectDialog";
+import { NavRail } from "../sidebar/NavRail";
 
 const proj: Project = { id: "p1", name: "app", path: "/r/app", created_at: 0, icon: "rocket", color: "#7fd1a8", default_agent: null };
 const wts = [
@@ -61,6 +62,9 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: /Nova thread/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Novo projeto/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Caminho do repositório")).toBeNull();
+    // assinaturas e configurações vivem no trilho de navegação, não no painel
+    expect(screen.queryByRole("button", { name: "Configurações" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Limites de/ })).toBeNull();
     await screen.findByText("app");
   });
 
@@ -105,30 +109,33 @@ describe("NewProjectDialog", () => {
   });
 });
 
-describe("Sidebar recolhida", () => {
-  it("mostra só ícones e seleciona o projeto pela worktree principal", async () => {
-    const usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0, turns: 0 };
-    const { api } = mockApi({
-      [M.PROJECT_LIST]: () => [proj],
-      [M.THREAD_LIST]: () => [thread("t1", "/r/app", "running")],
-      [M.AGENT_STATUS]: () => [{ agent: "claude", installed: true, binary_path: "/b", version: "1", logged_in: true, usage }],
-      [M.AGENT_LIMITS]: () => [{
-        agent: "claude", plan: "pro", updated_at: 0, error: null, weekly: null,
-        five_hour: { used_percent: 20, window_minutes: 300, resets_at: null },
-      }],
-    });
-    const onSelect = vi.fn();
-    render(<ApiProvider api={api}><Sidebar compact selection={null} onSelect={onSelect} /></ApiProvider>);
-    await userEvent.click(await screen.findByRole("button", { name: "app" }));
-    expect(onSelect).toHaveBeenCalledWith({ project: proj, worktree: "/r/app" });
-    expect(screen.queryByText("Projetos")).toBeNull();
-    expect(screen.getByRole("button", { name: "Nova thread" })).toBeInTheDocument();
+describe("NavRail", () => {
+  const usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0, turns: 0 };
+  const subs = () => mockApi({
+    [M.AGENT_STATUS]: () => [{ agent: "claude", installed: true, binary_path: "/b", version: "1", logged_in: true, usage }],
+    [M.AGENT_LIMITS]: () => [{
+      agent: "claude", plan: "pro", updated_at: 0, error: null, weekly: null,
+      five_hour: { used_percent: 20, window_minutes: 300, resets_at: null },
+    }],
+  });
+
+  it("marca a seção ativa e troca de seção ao clicar", async () => {
+    const onView = vi.fn();
+    const { api } = subs();
+    render(<ApiProvider api={api}><NavRail view="home" onView={onView} /></ApiProvider>);
+    expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Tasks" })).not.toHaveAttribute("aria-current");
+    await userEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    expect(onView).toHaveBeenCalledWith("tasks");
+  });
+
+  it("mostra os limites das assinaturas e abre as configurações", async () => {
+    const { api } = subs();
+    render(<ApiProvider api={api}><NavRail view="tasks" onView={() => {}} /></ApiProvider>);
+    expect(screen.getByRole("button", { name: "Tasks" })).toHaveAttribute("aria-current", "page");
     const rings = await screen.findByRole("button", { name: "Limites de Claude" });
     expect(rings).toHaveAttribute("data-side-tip", "Claude · 5h 80%");
-    // tooltip flutuante (portal), fora da lista com rolagem
-    await userEvent.hover(screen.getByRole("button", { name: "app" }));
-    expect(screen.getByRole("tooltip")).toHaveTextContent("app");
-    await userEvent.unhover(screen.getByRole("button", { name: "app" }));
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Configurações" }));
+    expect(await screen.findByRole("dialog", { name: "Configurações" })).toBeInTheDocument();
   });
 });

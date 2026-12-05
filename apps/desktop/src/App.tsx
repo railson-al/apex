@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Sidebar } from "./components/sidebar/Sidebar";
+import { NavRail, type View } from "./components/sidebar/NavRail";
+import { TasksPage } from "./components/tasks/TasksPage";
 import { ThreadsPanel } from "./components/threads/ThreadsPanel";
 import { RightPanel } from "./components/right-panel/RightPanel";
 import { ConnectionBanner } from "./components/common/ConnectionBanner";
@@ -22,11 +24,27 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem(PANES_KEY, JSON.stringify(panes)); } catch { /* sem storage: só nesta sessão */ }
   }, [panes]);
-  // Ctrl+B (tecla física B, qualquer layout): expande/recolhe a barra esquerda.
+  // seção do centro: Home (threads/editor) ou Tasks (página própria)
+  const [view, setView] = useState<View>(loadView);
+  useEffect(() => {
+    try { localStorage.setItem(VIEW_KEY, view); } catch { /* sem storage: só nesta sessão */ }
+  }, [view]);
+  const changeView = (next: View) => {
+    if (next === view) return;
+    // sair da Home desmonta o editor: pede confirmação se houver alterações não salvas
+    if (view === "home" && !confirmDiscard("Há alterações não salvas no editor. Descartar?")) return;
+    setView(next);
+  };
+  // o painel de projetos pertence só à Home; em Tasks ele some (panes.left é preservado)
+  const showPanel = view === "home" && panes.left;
+  // o painel direito (Git, Explorer, Terminal, PRs) também é da Home; fora dela fica escondido, não desmontado
+  const showRight = view === "home" && panes.right;
+  // Ctrl+B (tecla física B, qualquer layout): expande/recolhe só o painel de projetos (o trilho fica).
   // Captura para valer também no editor; no terminal o Ctrl+B segue para o shell/tmux.
+  // Fora da Home o atalho é ignorado (sem preventDefault), então chega ao alvo normalmente.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isToggleLeftKey(e)) return;
+      if (view !== "home" || !isToggleLeftKey(e)) return;
       if ((e.target as Element | null)?.closest?.(".term-host")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -34,7 +52,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [view]);
   useEffect(() => installActivity(api), [api]);
   useEffect(() => ("__TAURI_INTERNALS__" in window ? installTauriCloseGuard() : undefined), []);
   return (
@@ -43,27 +61,36 @@ export default function App() {
     <OpenFileProvider>
     <div className="app-shell">
     <TitleBar
-      left={panes.left} right={panes.right}
+      left={showPanel} right={showRight}
+      leftDisabled={view !== "home"} rightDisabled={view !== "home"}
       onToggleLeft={() => setPanes((p) => ({ ...p, left: !p.left }))}
       onToggleRight={() => setPanes((p) => ({ ...p, right: !p.right }))}
     />
-    <div className={`layout ${panes.left ? "" : "no-left"} ${panes.right ? "" : "no-right"}`}>
-      <Sidebar
-        compact={!panes.left}
-        selection={sel}
-        onSelect={(next, threadId) => {
-          if (next?.worktree !== sel?.worktree && !confirmDiscard("Há alterações não salvas no editor desta worktree. Descartar?")) return;
-          setSel(next);
-          setFocus(threadId ? { id: threadId } : null);
-        }}
-      />
+    <div className={`layout ${showPanel ? "" : "no-left"} ${showRight ? "" : "no-right"}`}>
+      <NavRail view={view} onView={changeView} />
+      {view === "home" && (
+        <Sidebar
+          selection={sel}
+          onSelect={(next, threadId) => {
+            if (next?.worktree !== sel?.worktree && view === "home" && !confirmDiscard("Há alterações não salvas no editor desta worktree. Descartar?")) return;
+            setSel(next);
+            setFocus(threadId ? { id: threadId } : null);
+            // escolher projeto/thread no painel leva de volta à Home
+            setView("home");
+          }}
+        />
+      )}
       <main className="center">
-        <EditorSplit root={sel?.worktree ?? null}>
-          {sel ? <ThreadsPanel key={sel.worktree} selection={sel} focus={focus} /> : <Empty />}
-        </EditorSplit>
+        {view === "tasks" ? (
+          <div className="tasks-slot"><TasksPage /></div>
+        ) : (
+          <EditorSplit root={sel?.worktree ?? null}>
+            {sel ? <ThreadsPanel key={sel.worktree} selection={sel} focus={focus} /> : <Empty />}
+          </EditorSplit>
+        )}
       </main>
       {/* escondido (não desmontado) para não perder a sessão do terminal */}
-      <div className="pane-slot" hidden={!panes.right}><RightPanel root={sel?.worktree ?? null} /></div>
+      <div className="pane-slot" hidden={!showRight}><RightPanel root={sel?.worktree ?? null} /></div>
     </div>
     <Footer />
     </div>
@@ -73,6 +100,15 @@ export default function App() {
 }
 
 const PANES_KEY = "asaf.panes";
+const VIEW_KEY = "asaf.view";
+
+function loadView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "tasks" ? "tasks" : "home";
+  } catch {
+    return "home";
+  }
+}
 
 /** Ctrl+B pela posição da tecla (`code`), não pelo caractere. */
 export function isToggleLeftKey(e: Pick<KeyboardEvent, "ctrlKey" | "shiftKey" | "altKey" | "metaKey" | "code">) {

@@ -36,6 +36,9 @@ const PATHS = {
   "sidebar-right": "M4 5h16v14H4zM14.5 5v14",
   maximize: "M6 6h12v12H6z",
   restore: "M8.5 8.5h10v10h-10zM5.5 15.5v-10h10",
+  home: "M4 10.5L12 4l8 6.5V19.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z",
+  tasks: "M4 4.5h16v15H4zM8 9l1.5 1.5L12 8M14.5 9.5H17M8 15l1.5 1.5L12 14M14.5 15.5H17",
+  trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5.5M14 11v5.5",
 } as const;
 
 export type IconName = keyof typeof PATHS;
