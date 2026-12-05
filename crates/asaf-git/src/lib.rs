@@ -86,7 +86,9 @@ pub fn list_worktrees(repo: &Path) -> Result<Vec<Worktree>> {
     )?))
 }
 
-/// Cria worktree em `path`. Se `new_branch`, cria o branch a partir de `base` (ou HEAD).
+/// Cria worktree em `path`. Se `new_branch`, cria o branch a partir de `base` (ou HEAD);
+/// se o branch já existir (ex.: sobra de uma worktree removida), ele é reaproveitado
+/// e `base` é ignorado.
 pub fn add_worktree(
     repo: &Path,
     path: &Path,
@@ -98,9 +100,11 @@ pub fn add_worktree(
     if !path.is_absolute() {
         return Err(GitError::PathEscape(path.to_string_lossy().into_owned()));
     }
+    // registros de worktrees cujas pastas foram apagadas bloqueiam o branch
+    let _ = git(repo, &["worktree", "prune"]);
     let p = path.to_string_lossy();
     let mut args = vec!["worktree", "add"];
-    if new_branch {
+    if new_branch && !branch_exists(repo, branch) {
         args.extend(["-b", branch, "--", &p]);
         if let Some(b) = base {
             validate_ref(b)?;
@@ -110,6 +114,12 @@ pub fn add_worktree(
         args.extend(["--", &p, branch]);
     }
     git(repo, &args).map(|_| ())
+}
+
+/// O branch local `name` existe?
+pub fn branch_exists(repo: &Path, name: &str) -> bool {
+    let r = format!("refs/heads/{name}");
+    git(repo, &["show-ref", "--verify", "--quiet", &r]).is_ok()
 }
 
 pub fn remove_worktree(repo: &Path, path: &Path, force: bool) -> Result<()> {
@@ -442,6 +452,27 @@ mod tests {
         assert!(list.iter().any(|w| w.branch.as_deref() == Some("feat/x")));
         remove_worktree(r.path(), &wt, false).unwrap();
         assert_eq!(list_worktrees(r.path()).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn recreating_worktree_reuses_leftover_branch() {
+        let r = repo();
+        let wt = r.path().join("wt-ui");
+        add_worktree(r.path(), &wt, "ui-improve", true, None).unwrap();
+        remove_worktree(r.path(), &wt, false).unwrap();
+        assert!(branch_exists(r.path(), "ui-improve"));
+        // de novo, com "nova branch": reaproveita a que sobrou
+        add_worktree(r.path(), &wt, "ui-improve", true, None).unwrap();
+        assert!(list_worktrees(r.path())
+            .unwrap()
+            .iter()
+            .any(|w| w.branch.as_deref() == Some("ui-improve")));
+        // pasta apagada à mão: o registro órfão é podado antes de recriar
+        remove_worktree(r.path(), &wt, true).ok();
+        add_worktree(r.path(), &wt, "ui-improve", true, None).unwrap();
+        std::fs::remove_dir_all(&wt).unwrap();
+        add_worktree(r.path(), &wt, "ui-improve", true, None).unwrap();
+        assert!(wt.join(".git").exists());
     }
 
     #[test]
