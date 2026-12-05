@@ -185,8 +185,10 @@ function EffortBars({ effort }: { effort: Effort | undefined }) {
 
 const MODE_TONE: Partial<Record<PermissionMode, string>> = { bypass_permissions: "danger", plan: "calm" };
 
-export function RunOptionsBar({ agent, value, onChange, disabled }: {
+export function RunOptionsBar({ agent, value, onChange, disabled, context }: {
   agent: AgentKind; value: RunOptions; onChange: (o: RunOptions) => void; disabled?: boolean;
+  /** Conteúdo extra antes do seletor de modelo (ex.: worktree/branch da thread). */
+  context?: React.ReactNode;
 }) {
   const caps = AGENT_CAPS[agent];
   const models = useAgentModels(agent);
@@ -228,6 +230,7 @@ export function RunOptionsBar({ agent, value, onChange, disabled }: {
         trigger={<><ModeIcon mode={mode.value} /><span>{mode.label}</span></>}
       />
       <span className="run-options-spacer" />
+      {context}
       <Menu
         label="Modelo"
         className="model-menu"

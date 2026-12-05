@@ -1,6 +1,6 @@
 // Espelho de crates/asaf-protocol/src/lib.rs — manter em sincronia.
 /** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 export const M = {
   PING: "app.ping",
   PROJECT_LIST: "project.list",
@@ -19,6 +19,8 @@ export const M = {
   AGENT_UPDATES: "agent.updates",
   AGENT_UPDATE_RUN: "agent.update_run",
   AGENT_MODELS: "agent.models",
+  AGENT_LIMITS: "agent.limits",
+  AGENT_USAGE_HISTORY: "agent.usage_history",
   GIT_STATUS: "git.status",
   GIT_DIFF: "git.diff",
   GIT_LOG: "git.log",
@@ -76,6 +78,14 @@ export interface AgentStatus {
   agent: AgentKind; installed: boolean; binary_path: string | null; version: string | null;
   logged_in: boolean | null; usage: UsageTotals;
 }
+/** Janela de limite da assinatura; `resets_at` em segundos Unix. */
+export interface LimitWindow { used_percent: number; window_minutes: number; resets_at: number | null }
+export interface AgentLimits {
+  agent: AgentKind; plan: string | null; five_hour: LimitWindow | null; weekly: LimitWindow | null;
+  updated_at: number | null; error: string | null;
+}
+export interface UsagePeriod { label: string; hours: number; tokens: number; sessions: number }
+export interface AgentUsageHistory { agent: AgentKind; periods: UsagePeriod[]; error: string | null }
 export type InstallMethod =
   | "native" | "standalone" | "script" | "npm" | "bun" | "pnpm" | "yarn"
   | "homebrew" | "winget" | "scoop" | "chocolatey" | "nix" | "mise" | "unknown";

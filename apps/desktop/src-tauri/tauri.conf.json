@@ -10,7 +10,7 @@
     "beforeBuildCommand": "npm run build"
   },
   "app": {
-    "windows": [{ "title": "Asaf", "width": 1440, "height": 900, "minWidth": 1000, "minHeight": 600 }],
+    "windows": [{ "title": "Asaf", "width": 1440, "height": 900, "minWidth": 1000, "minHeight": 600, "decorations": false }],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
     }

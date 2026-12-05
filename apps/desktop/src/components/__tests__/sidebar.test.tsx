@@ -104,3 +104,31 @@ describe("NewProjectDialog", () => {
     expect(folderName("C:\\x\\y")).toBe("y");
   });
 });
+
+describe("Sidebar recolhida", () => {
+  it("mostra só ícones e seleciona o projeto pela worktree principal", async () => {
+    const usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0, turns: 0 };
+    const { api } = mockApi({
+      [M.PROJECT_LIST]: () => [proj],
+      [M.THREAD_LIST]: () => [thread("t1", "/r/app", "running")],
+      [M.AGENT_STATUS]: () => [{ agent: "claude", installed: true, binary_path: "/b", version: "1", logged_in: true, usage }],
+      [M.AGENT_LIMITS]: () => [{
+        agent: "claude", plan: "pro", updated_at: 0, error: null, weekly: null,
+        five_hour: { used_percent: 20, window_minutes: 300, resets_at: null },
+      }],
+    });
+    const onSelect = vi.fn();
+    render(<ApiProvider api={api}><Sidebar compact selection={null} onSelect={onSelect} /></ApiProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: "app" }));
+    expect(onSelect).toHaveBeenCalledWith({ project: proj, worktree: "/r/app" });
+    expect(screen.queryByText("Projetos")).toBeNull();
+    expect(screen.getByRole("button", { name: "Nova thread" })).toBeInTheDocument();
+    const rings = await screen.findByRole("button", { name: "Limites de Claude" });
+    expect(rings).toHaveAttribute("data-side-tip", "Claude · 5h 80%");
+    // tooltip flutuante (portal), fora da lista com rolagem
+    await userEvent.hover(screen.getByRole("button", { name: "app" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("app");
+    await userEvent.unhover(screen.getByRole("button", { name: "app" }));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});

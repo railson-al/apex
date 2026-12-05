@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { useApi } from "../../lib/api";
-import { M, type AgentEvent, type Message, type Thread } from "../../lib/protocol";
+import { M, type AgentEvent, type Message, type Thread, type Worktree } from "../../lib/protocol";
 import { RunOptionsBar, loadRunOptions, saveRunOptions } from "./RunOptionsBar";
 import { useAsync } from "../../hooks/useAsync";
 import { setViewing } from "../../lib/activity";
 import { AgentIcon, AGENT_META } from "../common/AgentIcon";
+import { Icon } from "../common/Icon";
 
 interface LiveItem { kind: "text" | "tool" | "error"; content: string }
 
@@ -116,12 +117,47 @@ export function ChatPanel({ thread }: { thread: Thread }) {
             value={opts}
             disabled={running}
             onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
+            context={<WorkspaceChip thread={thread} />}
           />
         </div>
       </div>
     </div>
   );
 }
+
+/**
+ * Onde a thread roda: nome da worktree (fora da principal; tooltip com o
+ * caminho completo) + branch. Recarrega quando o turno termina — o agente
+ * pode ter trocado de branch.
+ */
+export function WorkspaceChip({ thread }: { thread: Thread }) {
+  const api = useApi();
+  const wts = useAsync(
+    () => api.call<Worktree[]>(M.WORKTREE_LIST, { project_id: thread.project_id }),
+    [api, thread.project_id, thread.state],
+  );
+  const wt = wts.data?.find((w) => samePath(w.path, thread.worktree_path));
+  if (!wt) return null;
+  const branch = wt.branch ?? (wt.head ? wt.head.slice(0, 7) : "HEAD destacado");
+  const name = thread.worktree_path.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+  return (
+    <span className="ws-chip">
+      {!wt.is_main && (
+        <span className="ws-tag tip-up" tabIndex={0} aria-label={`Worktree ${name}: ${thread.worktree_path}`} data-tip={thread.worktree_path}>
+          <Icon name="branch" size={12} /><span className="ws-tag-name">{name}</span>
+        </span>
+      )}
+      <span
+        className="ws-branch tip-up" tabIndex={0} aria-label={wt.branch ? `Branch ${wt.branch}` : `HEAD destacado em ${branch}`}
+        data-tip={wt.branch ? `Branch ${wt.branch}` : `HEAD destacado em ${branch}`}
+      >
+        <Icon name="git-branch" size={12} /><span className="ws-branch-name">{branch}</span>
+      </span>
+    </span>
+  );
+}
+
+const samePath = (a: string, b: string) => a.replace(/[\\/]+$/, "") === b.replace(/[\\/]+$/, "");
 
 interface Item { role: string; content: string }
 

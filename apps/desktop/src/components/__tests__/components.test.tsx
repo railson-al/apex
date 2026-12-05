@@ -4,9 +4,10 @@ import { ApiProvider } from "../../lib/api";
 import { mockApi } from "../../test/mockApi";
 import { M, type Message, type Thread } from "../../lib/protocol";
 import { FileTree } from "../right-panel/FileTree";
-import { ChatPanel } from "../threads/ChatPanel";
+import { ChatPanel, WorkspaceChip } from "../threads/ChatPanel";
+import { TitleBar } from "../common/TitleBar";
 import { resetModelCache } from "../threads/RunOptionsBar";
-import { AgentsStatus } from "../sidebar/AgentsStatus";
+import { AgentsStatus, dur, pace, tokens } from "../sidebar/AgentsStatus";
 
 const thread: Thread = {
   id: "t1", project_id: "p", worktree_path: "/r", agent: "claude", title: "x",
@@ -175,7 +176,7 @@ describe("ChatPanel", () => {
 });
 
 describe("AgentsStatus", () => {
-  it("exibe estado de instalação, login e uso", async () => {
+  it("lista só agentes instalados e com login", async () => {
     const usage = { input_tokens: 1500, output_tokens: 500, cost_usd: 0.5, turns: 3 };
     const zero = { input_tokens: 0, output_tokens: 0, cost_usd: 0, turns: 0 };
     const { api } = mockApi({
@@ -187,8 +188,116 @@ describe("AgentsStatus", () => {
     });
     render(<ApiProvider api={api}><AgentsStatus /></ApiProvider>);
     await waitFor(() => expect(screen.getByText(/2.0k tokens · 3 turnos · \$0.50/)).toBeInTheDocument());
-    expect(screen.getByText("não instalado")).toBeInTheDocument();
-    expect(screen.getByText("sem login")).toBeInTheDocument();
+    expect(screen.queryByText("gemini")).toBeNull();
+    expect(screen.queryByText("codex")).toBeNull();
+    expect(screen.queryByText(/não instalado|sem login/)).toBeNull();
+  });
+
+  it("avisa quando não há assinatura ativa", async () => {
+    const zero = { input_tokens: 0, output_tokens: 0, cost_usd: 0, turns: 0 };
+    const { api } = mockApi({
+      [M.AGENT_STATUS]: () => [{ agent: "gemini", installed: false, binary_path: null, version: null, logged_in: null, usage: zero }],
+    });
+    render(<ApiProvider api={api}><AgentsStatus /></ApiProvider>);
+    expect(await screen.findByText("Nenhuma assinatura ativa")).toBeInTheDocument();
+  });
+});
+
+describe("WorkspaceChip", () => {
+  const base = { id: "t", project_id: "p", agent: "claude" as const, title: "x", agent_session_id: null, state: "idle" as const, created_at: 0 };
+  const wts = [
+    { path: "/repo", branch: "main", head: "abc1234def", is_main: true, locked: false },
+    { path: "/repo-wt/feat", branch: "feat/limites", head: "def5678", is_main: false, locked: false },
+  ];
+  it("mostra só a branch na worktree principal", async () => {
+    const { api } = mockApi({ [M.WORKTREE_LIST]: () => wts });
+    render(<ApiProvider api={api}><WorkspaceChip thread={{ ...base, worktree_path: "/repo" }} /></ApiProvider>);
+    expect(await screen.findByText("main")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Worktree/)).toBeNull();
+  });
+  it("marca worktree secundária com a branch", async () => {
+    const { api } = mockApi({ [M.WORKTREE_LIST]: () => wts });
+    render(<ApiProvider api={api}><WorkspaceChip thread={{ ...base, worktree_path: "/repo-wt/feat/" }} /></ApiProvider>);
+    expect(await screen.findByText("feat/limites")).toBeInTheDocument();
+    expect(screen.getByText("feat")).toBeInTheDocument();
+    expect(screen.getByLabelText("Worktree feat: /repo-wt/feat/")).toHaveAttribute("data-tip", "/repo-wt/feat/");
+    expect(screen.getByLabelText("Branch feat/limites")).toBeInTheDocument();
+  });
+});
+
+describe("limites das assinaturas", () => {
+  const usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0, turns: 0 };
+  it("mostra 5h e semanal e abre o popover com ritmo e histórico", async () => {
+    const now = Date.now() / 1000;
+    const { api, calls } = mockApi({
+      [M.AGENT_STATUS]: () => [{ agent: "claude", installed: true, binary_path: "/b", version: "1", logged_in: true, usage }],
+      [M.AGENT_LIMITS]: () => [{
+        agent: "claude", plan: "pro", updated_at: now, error: null,
+        five_hour: { used_percent: 57, window_minutes: 300, resets_at: now + 3 * 3600 + 41 * 60 },
+        weekly: { used_percent: 43, window_minutes: 10080, resets_at: now + 4 * 86400 + 3 * 3600 },
+      }],
+      [M.AGENT_USAGE_HISTORY]: () => ({ agent: "claude", error: null, periods: [
+        { label: "24h", hours: 24, tokens: 26_000_000, sessions: 12 },
+        { label: "30d", hours: 720, tokens: 3_100_000_000, sessions: 1 },
+      ] }),
+    });
+    render(<ApiProvider api={api}><AgentsStatus /></ApiProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: "Limites de Claude" }));
+    const pop = screen.getByRole("dialog", { name: "Limites de Claude" });
+    expect(pop).toHaveTextContent("43% livre");
+    expect(pop).toHaveTextContent("Reinicia em 3h 41m");
+    expect(pop).toHaveTextContent("57% livre");
+    expect(pop).toHaveTextContent("Reinicia em 4d 3h");
+    expect(screen.getByRole("meter", { name: "5h: 43% livre" })).toHaveAttribute("aria-valuenow", "43");
+    await userEvent.click(screen.getByRole("button", { name: "Detalhes" }));
+    await waitFor(() => expect(pop).toHaveTextContent("26 mi tokens"));
+    expect(pop).toHaveTextContent("12 sessões recentes");
+    expect(pop).toHaveTextContent("3,1 bi tokens");
+    expect(pop).toHaveTextContent("1 sessão recente");
+    expect(calls.some((c) => c.method === M.AGENT_USAGE_HISTORY)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("mantém os últimos limites quando a consulta falha", async () => {
+    const now = Date.now() / 1000;
+    const { api } = mockApi({
+      [M.AGENT_STATUS]: () => [{ agent: "claude", installed: true, binary_path: "/b", version: "1", logged_in: true, usage }],
+      [M.AGENT_LIMITS]: () => [{
+        agent: "claude", plan: "pro", updated_at: now - 20 * 60, error: "token expirado — use o Claude Code para renová-lo",
+        five_hour: { used_percent: 30, window_minutes: 300, resets_at: now + 3600 }, weekly: null,
+      }],
+    });
+    render(<ApiProvider api={api}><AgentsStatus /></ApiProvider>);
+    const btn = await screen.findByRole("button", { name: "Limites de Claude" });
+    expect(btn).toHaveTextContent("desatualizado");
+    await userEvent.click(btn);
+    expect(screen.getByRole("status")).toHaveTextContent("Última leitura há 20m · token expirado");
+  });
+
+  it("calcula ritmo, déficit e esgotamento", () => {
+    // 5h, metade do tempo passado, 75% usado → 25% acima do ritmo, esgota em 50min
+    const p = pace({ used_percent: 75, window_minutes: 300, resets_at: 1000 + 150 * 60 }, 1000)!;
+    expect(p.elapsed).toBeCloseTo(0.5);
+    expect(p.deficit).toBeCloseTo(0.25);
+    expect(p.runsOut).toBeCloseTo(50 * 60);
+    // ritmo baixo: dura até reiniciar
+    expect(pace({ used_percent: 10, window_minutes: 300, resets_at: 1000 + 150 * 60 }, 1000)!.runsOut).toBeNull();
+    expect(pace({ used_percent: 0, window_minutes: 300, resets_at: null }, 1000)).toBeNull();
+    expect(dur(3 * 86400 + 19 * 3600)).toBe("3d 19h");
+    expect(tokens(248_000_000)).toBe("248 mi");
+  });
+});
+
+describe("TitleBar", () => {
+  it("alterna as barras laterais e esconde os botões da janela fora do Tauri", async () => {
+    const onLeft = vi.fn(), onRight = vi.fn();
+    render(<TitleBar left right={false} onToggleLeft={onLeft} onToggleRight={onRight} />);
+    await userEvent.click(screen.getByRole("button", { name: "Recolher barra lateral esquerda" }));
+    await userEvent.click(screen.getByRole("button", { name: "Mostrar barra lateral direita" }));
+    expect(onLeft).toHaveBeenCalledOnce();
+    expect(onRight).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
   });
 });
 

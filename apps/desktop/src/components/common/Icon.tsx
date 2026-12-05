@@ -32,6 +32,10 @@ const PATHS = {
   minus: "M5 12h14",
   history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7.5V12l3 2",
   "split": "M4 5h16v14H4zM12 5v14",
+  "sidebar-left": "M4 5h16v14H4zM9.5 5v14",
+  "sidebar-right": "M4 5h16v14H4zM14.5 5v14",
+  maximize: "M6 6h12v12H6z",
+  restore: "M8.5 8.5h10v10h-10zM5.5 15.5v-10h10",
 } as const;
 
 export type IconName = keyof typeof PATHS;

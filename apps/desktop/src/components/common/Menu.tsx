@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { tabEdge } from "../../lib/focus";
 
 export interface MenuOption { value: string; label: string; hint?: string; icon?: ReactNode; tone?: string }
 
@@ -20,6 +21,9 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  /** Fecha pelo teclado ou por escolha: o foco volta ao gatilho. */
+  const closeToTrigger = () => { setOpen(false); triggerRef.current?.focus(); };
   const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
 
@@ -30,7 +34,8 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
     setQuery("");
     // foca a busca, ou o item marcado
     (list.current?.querySelector<HTMLElement>(".menu-search input")
-      ?? list.current?.querySelector<HTMLElement>('[aria-checked="true"], [role="menuitemradio"]'))?.focus();
+      ?? list.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
+      ?? list.current?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus();
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
@@ -38,20 +43,32 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
   const shown = q ? options.filter((o) => [o.label, o.hint, o.value].some((t) => t?.toLowerCase().includes(q))) : options;
 
   function onKey(e: React.KeyboardEvent) {
-    if (e.key === "Escape") { e.preventDefault(); setOpen(false); return; }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (!open) return;
+    if (e.key === "Escape") { e.preventDefault(); closeToTrigger(); return; }
+    // Tab circula dentro do menu; sair pelas bordas fecha e volta ao gatilho
+    if (tabEdge(e, list.current)) { e.preventDefault(); closeToTrigger(); return; }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
     const items = Array.from(list.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
     if (!items.length) return;
+    // setas no campo livre do rodapé ou nos segmentos ficam com eles
+    const active = document.activeElement as HTMLElement;
+    const input = list.current?.querySelector<HTMLElement>(".menu-search input");
+    if (!items.includes(active) && active !== input && active !== triggerRef.current) return;
     e.preventDefault();
-    const i = items.indexOf(document.activeElement as HTMLElement); // -1 na busca → primeiro item
-    const next = e.key === "ArrowDown" ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
-    items[next].focus();
+    const i = items.indexOf(active); // -1: na busca (ou no gatilho)
+    if (e.key === "Home") return items[0].focus();
+    if (e.key === "End") return items[items.length - 1].focus();
+    if (e.key === "ArrowDown") return items[(i + 1) % items.length].focus();
+    // ArrowUp: da busca vai ao último; do primeiro volta à busca (se houver)
+    if (i === -1) return items[items.length - 1].focus();
+    if (i === 0 && input) return input.focus();
+    items[(i - 1 + items.length) % items.length].focus();
   }
 
   return (
     <div className={`menu ${side} ${className ?? ""}`} ref={root} onKeyDown={onKey}>
       <button
-        type="button" className="menu-trigger" aria-label={label} title={title} aria-haspopup="menu"
+        ref={triggerRef} type="button" className="menu-trigger" aria-label={label} title={title} aria-haspopup="menu"
         aria-expanded={open} data-value={value ?? ""} disabled={disabled} onClick={() => setOpen((o) => !o)}
       >
         {trigger}
@@ -69,7 +86,7 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
                 const hit = shown.find((o) => o.value === q || o.label.toLowerCase() === q.toLowerCase()) ?? (search.onSubmit ? undefined : shown[0]);
                 if (hit) onChange(hit.value);
                 else search.onSubmit?.(q);
-                setOpen(false);
+                closeToTrigger();
               }}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
@@ -78,10 +95,12 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
           ) : !hideTitle && <div className="menu-title">{label}</div>}
           <div className="menu-list">
           {shown.length === 0 && <div className="menu-empty">{search?.onSubmit ? "Enter para usar este nome de modelo" : "Nada encontrado"}</div>}
-          {shown.map((o) => (
+          {shown.map((o, idx) => (
             <button
               key={o.value} type="button" role="menuitemradio" data-v={o.value} aria-checked={o.value === value} aria-label={o.label}
-              className={`menu-item ${o.tone ?? ""}`} onClick={() => { onChange(o.value); setOpen(false); }}
+              // roving tabindex: só um item na ordem do Tab (o marcado, ou o 1º); o resto pelas setas
+              tabIndex={(shown.some((x) => x.value === value) ? o.value === value : idx === 0) ? 0 : -1}
+              className={`menu-item ${o.tone ?? ""}`} onClick={() => { onChange(o.value); closeToTrigger(); }}
             >
               {o.icon && <span className="menu-item-icon">{o.icon}</span>}
               <span className="menu-item-text">
@@ -92,7 +111,7 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
             </button>
           ))}
           </div>
-          {footer?.(() => setOpen(false))}
+          {footer?.(closeToTrigger)}
         </div>
       )}
     </div>
