@@ -9,7 +9,7 @@ use serde_json::Value;
 /// Incrementar ao adicionar/alterar métodos: o app recusa daemons de outra versão.
 /// 2: metadados de projeto, `agent.updates`, `agent.update_run`.
 /// 3: `agent.models`.
-pub const PROTOCOL_VERSION: u32 = 4;
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
 /// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
@@ -162,6 +162,10 @@ pub mod methods {
     pub const AGENT_UPDATE_RUN: &str = "agent.update_run";
     /// Modelos que a CLI instalada oferece: `{agent, force?}` → [`AgentModels`].
     pub const AGENT_MODELS: &str = "agent.models";
+    /// Limites de uso das assinaturas (janela de 5h e semanal): `{force?}` → [`AgentLimits`]`[]`.
+    pub const AGENT_LIMITS: &str = "agent.limits";
+    /// Uso recente lido dos logs locais da CLI: `{agent}` → [`AgentUsageHistory`].
+    pub const AGENT_USAGE_HISTORY: &str = "agent.usage_history";
     pub const GIT_STATUS: &str = "git.status";
     pub const GIT_DIFF: &str = "git.diff";
     pub const GIT_LOG: &str = "git.log";
@@ -458,6 +462,49 @@ pub struct AgentStatus {
     pub logged_in: Option<bool>,
     /// Uso registrado pelas threads deste app.
     pub usage: UsageTotals,
+}
+
+/// Uma janela de limite da assinatura (ex.: 5h, semanal).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct LimitWindow {
+    /// Porcentagem já consumida da janela (0–100).
+    pub used_percent: f64,
+    /// Duração da janela em minutos (300 = 5h, 10080 = 7 dias).
+    pub window_minutes: u32,
+    /// Quando a janela reinicia (Unix, segundos). `None` = desconhecido/ociosa.
+    pub resets_at: Option<i64>,
+}
+
+/// Limites da assinatura de uma CLI (Claude Pro/Max, ChatGPT Plus/Pro...).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentLimits {
+    pub agent: AgentKind,
+    /// Plano da assinatura (ex.: "pro", "max", "plus").
+    pub plan: Option<String>,
+    pub five_hour: Option<LimitWindow>,
+    pub weekly: Option<LimitWindow>,
+    /// Momento da leitura (Unix, segundos) — para o Codex, o do último evento no log.
+    pub updated_at: Option<i64>,
+    pub error: Option<String>,
+}
+
+/// Uso agregado num período recente (ex.: últimas 24h).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct UsagePeriod {
+    /// Rótulo curto: "24h", "7d", "30d".
+    pub label: String,
+    pub hours: u32,
+    /// Tokens totais (entrada + saída + cache).
+    pub tokens: u64,
+    /// Sessões com atividade no período.
+    pub sessions: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentUsageHistory {
+    pub agent: AgentKind,
+    pub periods: Vec<UsagePeriod>,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

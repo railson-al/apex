@@ -2,6 +2,7 @@
 //! as assinaturas já autenticadas do usuário, e normalizam a saída em `AgentEvent`.
 
 pub mod adapters;
+pub mod limits;
 pub mod models;
 pub mod runner;
 pub mod status;

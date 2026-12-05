@@ -30,6 +30,8 @@ pub struct Daemon {
     /// Cache de `agent.models` por agente (só respostas sem erro).
     models:
         Arc<tokio::sync::Mutex<std::collections::HashMap<AgentKind, (std::time::Instant, Value)>>>,
+    /// Cache de `agent.limits` (a API de uso do Claude limita consultas).
+    limits: Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>,
     /// Agentes com atualização em andamento (uma por vez por agente).
     updating: Arc<Mutex<std::collections::HashSet<AgentKind>>>,
     /// Terminais abertos (PTY) por id.
@@ -40,6 +42,10 @@ pub struct Daemon {
 const MODELS_TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 /// Tempo máximo para uma CLI listar seus modelos.
 const MODELS_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// Validade do cache dos limites das assinaturas; `force` respeita o mínimo.
+const LIMITS_TTL: std::time::Duration = std::time::Duration::from_secs(2 * 60);
+const LIMITS_MIN_TTL: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// Validade do cache de atualizações das CLIs.
 const UPDATES_TTL: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
@@ -101,6 +107,7 @@ impl Daemon {
             spec_hook: None,
             updates: Default::default(),
             models: Default::default(),
+            limits: Default::default(),
             updating: Default::default(),
             terms: Default::default(),
         }
@@ -179,6 +186,30 @@ impl Daemon {
             let a: P = p(params)?;
             return self.agent_models(a.agent, a.force).await;
         }
+        if method == m::AGENT_LIMITS {
+            #[derive(Deserialize, Default)]
+            struct P {
+                #[serde(default)]
+                force: bool,
+            }
+            let a: P = if params.is_null() {
+                P::default()
+            } else {
+                p(params)?
+            };
+            return self.agent_limits(a.force).await;
+        }
+        if method == m::AGENT_USAGE_HISTORY {
+            #[derive(Deserialize)]
+            struct P {
+                agent: AgentKind,
+            }
+            let a: P = p(params)?;
+            let h = tokio::task::spawn_blocking(move || asaf_agents::limits::history(a.agent))
+                .await
+                .map_err(internal)?;
+            return to_value(h);
+        }
         if method == m::AGENT_UPDATES {
             #[derive(Deserialize, Default)]
             struct P {
@@ -220,6 +251,44 @@ impl Daemon {
                 .await
                 .insert(agent, (std::time::Instant::now(), v.clone()));
         }
+        Ok(v)
+    }
+
+    /// Limites de 5h/semanal das assinaturas, em paralelo, com cache curto.
+    async fn agent_limits(&self, force: bool) -> RpcResult {
+        let mut cache = self.limits.lock().await;
+        if let Some((at, v)) = cache.as_ref() {
+            let ttl = if force { LIMITS_MIN_TTL } else { LIMITS_TTL };
+            if at.elapsed() < ttl {
+                return Ok(v.clone());
+            }
+        }
+        let tasks: Vec<_> = asaf_agents::limits::SUPPORTED
+            .into_iter()
+            .map(|k| tokio::task::spawn_blocking(move || asaf_agents::limits::fetch(k)))
+            .collect();
+        let prev: Vec<asaf_protocol::AgentLimits> = cache
+            .as_ref()
+            .and_then(|(_, v)| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+        let now = asaf_agents::limits::now();
+        let mut out = vec![];
+        for t in tasks {
+            let mut l = t.await.map_err(internal)?;
+            // falha passageira (token vencido, 429, rede): mantém os últimos dados
+            if let Some(p) = prev.iter().find(|p| p.agent == l.agent) {
+                asaf_agents::limits::carry_over(p, &mut l, now);
+            }
+            out.push(l);
+        }
+        let v = to_value(out)?;
+        // 1ª consulta: aquece em segundo plano o cache do histórico (lê GBs de log)
+        if cache.is_none() {
+            for k in asaf_agents::limits::SUPPORTED {
+                tokio::task::spawn_blocking(move || asaf_agents::limits::history(k));
+            }
+        }
+        *cache = Some((std::time::Instant::now(), v.clone()));
         Ok(v)
     }
 
