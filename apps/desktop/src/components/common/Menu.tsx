@@ -7,7 +7,7 @@ export interface MenuOption { value: string; label: string; hint?: string; icon?
  * Dropdown no estilo popover: abre acima do gatilho, arredondado, com marcação
  * do item escolhido. Fecha com Esc, clique fora ou ao escolher.
  */
-export function Menu({ label, title, value, options, onChange, trigger, disabled, className, footer, align = "start", side = "up", search, hideTitle }: {
+export function Menu({ label, title, value, options, onChange, trigger, disabled, className, footer, align = "start", side = "up", search, hideTitle, tabs }: {
   label: string; title?: string; value: string | undefined; options: MenuOption[];
   onChange: (v: string) => void; trigger: ReactNode; disabled?: boolean; className?: string;
   /** Conteúdo extra no fim do popover (ex.: campo de modelo livre). Recebe `close`. */
@@ -18,6 +18,8 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
   /** Campo de busca no topo; `onSubmit` recebe o texto quando Enter não casa nenhuma opção. */
   hideTitle?: boolean;
   search?: { placeholder: string; onSubmit?: (text: string) => void };
+  /** Abas acima da busca (ex.: assinaturas). Trocar de aba só navega; quem escolhe é `onChange`. */
+  tabs?: { items: { value: string; label: string; icon?: ReactNode }[]; value: string; onChange: (v: string) => void };
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -76,6 +78,16 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
       </button>
       {open && (
         <div className={`menu-pop ${align} ${side}`} role="menu" aria-label={label} ref={list}>
+          {tabs && (
+            <div className="menu-tabs" role="tablist" aria-label="Assinaturas">
+              {tabs.items.map((t) => (
+                <button key={t.value} type="button" role="tab" aria-selected={t.value === tabs.value} className="menu-tab"
+                  onClick={() => tabs.onChange(t.value)}>
+                  {t.icon}<span>{t.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {search ? (
             <form
               className="menu-search"

@@ -31,6 +31,13 @@ function openSettings(settings: Settings = loaded) {
   return m;
 }
 
+/** Abre o seletor de modelo da etapa, troca para a aba da assinatura e escolhe o modelo padrão dela. */
+async function pickAgent(user: ReturnType<typeof userEvent.setup>, stage: string, agent: string) {
+  await user.click(await screen.findByRole("button", { name: `Modelo da etapa ${stage}` }));
+  await user.click(screen.getByRole("tab", { name: agent }));
+  await user.click(screen.getByRole("menuitemradio", { name: /^(Modelo padrão|Herdar agente e modelo)$/ }));
+}
+
 describe("SettingsDialog — Pipeline de Tasks", () => {
   it("salvar preserva o pipeline carregado e envia max_concurrent alterado", async () => {
     const m = openSettings();
@@ -73,11 +80,26 @@ describe("SettingsDialog — Pipeline de Tasks", () => {
   it("trocar o agente de uma etapa limpa o modelo que pertencia ao agente anterior", async () => {
     const m = openSettings();
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText("Agente da etapa Planejamento"), "codex");
-    expect(screen.getByLabelText("Modelo da etapa Planejamento")).toHaveValue("");
+    await pickAgent(user, "Planejamento", "Codex");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(m.calls.some((c) => c.method === M.SETTINGS_SET)).toBe(true));
     const sent = m.calls.find((c) => c.method === M.SETTINGS_SET)!.params as Settings;
     expect(sent.pipeline.stages.planning).toEqual({ agent: "codex" });
+  });
+  it("escolhe modelo e esforço de outra assinatura pelas abas do seletor", async () => {
+    const m = openSettings();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Modelo da etapa Planejamento" }));
+    await user.click(screen.getByRole("tab", { name: "Gemini" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "gemini-2.5-pro" }));
+    await user.click(screen.getByRole("button", { name: "Modelo da etapa Planejamento" }));
+    await user.click(screen.getByRole("tab", { name: "Claude" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Sonnet 5.5" }));
+    await user.click(screen.getByRole("button", { name: "Modelo da etapa Planejamento" }));
+    await user.click(screen.getByRole("radio", { name: "Alto" }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(m.calls.some((c) => c.method === M.SETTINGS_SET)).toBe(true));
+    const sent = m.calls.find((c) => c.method === M.SETTINGS_SET)!.params as Settings;
+    expect(sent.pipeline.stages.planning).toEqual({ model: "claude-sonnet-5-5", effort: "high" });
   });
 });

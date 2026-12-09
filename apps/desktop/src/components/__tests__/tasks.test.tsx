@@ -37,6 +37,13 @@ function setup(tasks: Task[] = [], extra: Record<string, (p: any) => unknown> = 
 
 beforeEach(() => localStorage.clear());
 
+/** Abre o seletor de modelo da etapa, troca para a aba da assinatura e escolhe o modelo padrão dela. */
+async function pickAgent(user: ReturnType<typeof userEvent.setup>, stage: string, agent: string) {
+  await user.click(await screen.findByRole("button", { name: `Modelo da etapa ${stage}` }));
+  await user.click(screen.getByRole("tab", { name: agent }));
+  await user.click(screen.getByRole("menuitemradio", { name: /^(Modelo padrão|Herdar agente e modelo)$/ }));
+}
+
 describe("Tasks — Fase 5", () => {
   it("mantém o filtro quando uma task é criada em outro projeto", async () => {
     const m=setup([],{
@@ -84,7 +91,7 @@ describe("Tasks — Fase 5", () => {
     const user=userEvent.setup();
     await user.click(await screen.findByText("Configurar agentes"));
     await user.click(screen.getByRole("button",{name:"Agentes da task"}));
-    await user.selectOptions(await screen.findByLabelText("Agente da etapa Implementação"),"codex");
+    await pickAgent(user,"Implementação","Codex");
     await user.click(screen.getByRole("button",{name:"Salvar agentes da task"}));
     await waitFor(()=>expect(m.calls.find(c=>c.method===M.TASK_UPDATE)?.params).toEqual({id:"cfg",agent_config:{implementing:{agent:"codex"}}}));
     await user.click(screen.getByRole("button",{name:"Usar configuração herdada"}));
@@ -106,7 +113,7 @@ describe("Tasks — Fase 5", () => {
     const user=userEvent.setup();
     await user.selectOptions(await screen.findByLabelText("Filtrar por projeto"),"p1");
     await user.click(screen.getByRole("button",{name:"Agentes do projeto"}));
-    await user.selectOptions(await screen.findByLabelText("Agente da etapa Pesquisa"),"gemini");
+    await pickAgent(user,"Pesquisa","Gemini");
     await user.click(screen.getByRole("button",{name:"Salvar agentes do projeto"}));
     await waitFor(()=>expect(m.calls.find(c=>c.method==="project.update_meta")?.params).toEqual({id:"p1",pipeline_config:{research:{agent:"gemini"}}}));
   });
@@ -118,7 +125,7 @@ describe("Tasks — Fase 5", () => {
     await user.type(screen.getByLabelText("Título"),"Task configurada");
     await user.selectOptions(screen.getByLabelText("Status inicial"),"todo");
     await user.click(screen.getByRole("button",{name:"Agentes desta task"}));
-    await user.selectOptions(screen.getByLabelText("Agente da etapa Pesquisa"),"codex");
+    await pickAgent(user,"Pesquisa","Codex");
     await user.click(screen.getByRole("button",{name:"Criar task"}));
     await waitFor(()=>expect(m.calls.find(c=>c.method===M.TASK_CREATE)?.params).toMatchObject({stage:"todo",agent_config:{research:{agent:"codex"}}}));
   });

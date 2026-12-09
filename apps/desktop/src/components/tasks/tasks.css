@@ -524,3 +524,6 @@ button.small-btn { padding: 4px 10px; font-size: var(--fs-sm); display: inline-f
 }
 .pipeline-field select { width: 100%; min-width: 0; font-size: var(--fs-sm); }
 .pipeline-na { font-size: var(--fs-xs); padding: 6px 0; }
+.pipeline-field .stage-model-menu { width: 100%; }
+.pipeline-field .stage-model-menu .menu-trigger { width: 100%; justify-content: flex-start; }
+.pipeline-field .stage-model-menu .model-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
