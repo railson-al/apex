@@ -430,8 +430,8 @@ button.small-btn { padding: 4px 10px; font-size: var(--fs-sm); display: inline-f
 .pipeline-effective dl > div { display: grid; grid-template-columns: 60px 1fr; gap: var(--s-2); margin-top: var(--s-1); }
 .pipeline-effective dt { color: var(--muted); }
 .pipeline-effective dd { margin: 0; overflow-wrap: anywhere; }
-.modal.pipeline-config-modal { width: min(720px, calc(100vw - 48px)); max-height: 88vh; display: flex; flex-direction: column; }
-.modal.task-create-modal { width: min(1040px, calc(100vw - 48px)); max-height: 88vh; overflow-y: auto; }
+.modal.wide.pipeline-config-modal { width: min(720px, calc(100vw - 48px)); max-height: 88vh; display: flex; flex-direction: column; }
+.modal.wide.task-create-modal { width: min(1040px, calc(100vw - 48px)); max-height: 88vh; overflow-y: auto; }
 /* modal largo: campos curtos lado a lado e etapas do pipeline em colunas */
 .task-create-modal .task-form-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 .task-create-modal .pipeline-overrides { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; }
