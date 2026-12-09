@@ -431,7 +431,11 @@ button.small-btn { padding: 4px 10px; font-size: var(--fs-sm); display: inline-f
 .pipeline-effective dt { color: var(--muted); }
 .pipeline-effective dd { margin: 0; overflow-wrap: anywhere; }
 .modal.pipeline-config-modal { width: min(720px, calc(100vw - 48px)); max-height: 88vh; display: flex; flex-direction: column; }
-.modal.task-create-modal { width: min(720px, calc(100vw - 48px)); max-height: 88vh; overflow-y: auto; }
+.modal.task-create-modal { width: min(1040px, calc(100vw - 48px)); max-height: 88vh; overflow-y: auto; }
+/* modal largo: campos curtos lado a lado e etapas do pipeline em colunas */
+.task-create-modal .task-form-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.task-create-modal .pipeline-overrides { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; }
+.task-create-modal .pipeline-overrides > :not(.pipeline-override-stage) { grid-column: 1 / -1; }
 .pipeline-config-body { min-height: 0; overflow-y: auto; }
 .task-usage-stages { list-style: none; padding: 0; font-size: var(--fs-xs); }
 .task-usage-stages li { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--border); }
