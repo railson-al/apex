@@ -4,6 +4,9 @@
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
+pub mod github;
+pub mod publication;
+
 use asaf_protocol::{Commit, FileChange, FileNode, PullRequest, RepoStatus, Worktree};
 
 #[derive(Debug, thiserror::Error)]
@@ -20,6 +23,8 @@ pub enum GitError {
     TooLarge(u64),
     #[error("parse: {0}")]
     Parse(String),
+    #[error("worktree com alterações não commitadas ({0} arquivo(s))")]
+    Dirty(usize),
 }
 
 pub type Result<T> = std::result::Result<T, GitError>;
@@ -116,14 +121,130 @@ pub fn add_worktree(
     git(repo, &args).map(|_| ())
 }
 
+/// Branch atual (`None` = HEAD destacado). Funciona em repositório sem commits.
+pub fn current_branch(repo: &Path) -> Result<Option<String>> {
+    match git(repo, &["symbolic-ref", "-q", "HEAD"]) {
+        Ok(s) => Ok(s.trim().strip_prefix("refs/heads/").map(str::to_string)),
+        // `-q` sai com 1 e sem stderr quando o HEAD está destacado
+        Err(GitError::Command { stderr, .. }) if stderr.is_empty() => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Branches locais e remotas (`origin/x` vira `x`, sem `HEAD`, sem duplicatas).
+/// A branch atual vem primeiro; o resto em ordem alfabética.
+pub fn branches(repo: &Path) -> Result<Vec<String>> {
+    let raw = git(
+        repo,
+        &[
+            "for-each-ref",
+            "--format=%(refname)",
+            "refs/heads",
+            "refs/remotes",
+        ],
+    )?;
+    let mut set = std::collections::BTreeSet::new();
+    for line in raw.lines() {
+        let name = if let Some(b) = line.strip_prefix("refs/heads/") {
+            b
+        } else if let Some(r) = line.strip_prefix("refs/remotes/") {
+            // remoto: descarta o nome do remote (primeiro segmento)
+            match r.split_once('/') {
+                Some((_, b)) => b,
+                None => continue,
+            }
+        } else {
+            continue;
+        };
+        if name.is_empty() || name == "HEAD" {
+            continue;
+        }
+        set.insert(name.to_string());
+    }
+    let mut out: Vec<String> = Vec::with_capacity(set.len());
+    if let Some(cur) = current_branch(repo)? {
+        if set.remove(&cur) {
+            out.push(cur);
+        }
+    }
+    out.extend(set);
+    Ok(out)
+}
+
 /// O branch local `name` existe?
 pub fn branch_exists(repo: &Path, name: &str) -> bool {
     let r = format!("refs/heads/{name}");
     git(repo, &["show-ref", "--verify", "--quiet", &r]).is_ok()
 }
 
+/// Busca `branch` do remote `remote` (ex.: `origin`) e atualiza `remote/branch`.
+/// Best-effort: sem o remote configurado, não faz nada e retorna `Ok(())`.
+/// Com o remote presente, falhas (rede, branch inexistente) voltam como erro e
+/// cabe ao chamador decidir se ignora.
+pub fn fetch(repo: &Path, remote: &str, branch: &str) -> Result<()> {
+    validate_ref(remote)?;
+    validate_ref(branch)?;
+    if git(repo, &["remote", "get-url", remote]).is_err() {
+        return Ok(());
+    }
+    git(repo, &["fetch", "--quiet", remote, branch]).map(|_| ())
+}
+
+/// A referência remota `name` (ex.: `origin/main`) existe localmente?
+/// Não consulta a rede; nomes inválidos viram `false`.
+pub fn remote_branch_exists(repo: &Path, name: &str) -> bool {
+    if validate_ref(name).is_err() {
+        return false;
+    }
+    let r = format!("refs/remotes/{name}");
+    git(repo, &["show-ref", "--verify", "--quiet", &r]).is_ok()
+}
+
+/// Garante que `pattern` está em `info/exclude` do repositório (o arquivo
+/// compartilhado por todas as worktrees). Cria o arquivo se faltar e não duplica
+/// a linha.
+pub fn ensure_info_exclude(repo: &Path, pattern: &str) -> Result<()> {
+    let pattern = pattern.trim();
+    if pattern.is_empty() || pattern.contains(['\n', '\r']) {
+        return Err(GitError::Parse(format!("padrão inválido: {pattern:?}")));
+    }
+    let raw = git(repo, &["rev-parse", "--git-path", "info/exclude"])?;
+    let rel = PathBuf::from(raw.trim());
+    let file = if rel.is_absolute() {
+        rel
+    } else {
+        repo.join(rel)
+    };
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let current = match std::fs::read_to_string(&file) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e.into()),
+    };
+    if current.lines().any(|l| l.trim() == pattern) {
+        return Ok(());
+    }
+    let mut out = current;
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
+    }
+    out.push_str(pattern);
+    out.push('\n');
+    std::fs::write(&file, out)?;
+    Ok(())
+}
+
 pub fn remove_worktree(repo: &Path, path: &Path, force: bool) -> Result<()> {
     let p = path.to_string_lossy();
+    // checagem própria (independe do idioma/texto do git); pasta sumida não bloqueia
+    if !force && path.exists() {
+        let dirty = git(path, &["status", "--porcelain"])?.lines().count();
+        if dirty > 0 {
+            return Err(GitError::Dirty(dirty));
+        }
+    }
     let mut args = vec!["worktree", "remove"];
     if force {
         args.push("--force");
@@ -133,7 +254,7 @@ pub fn remove_worktree(repo: &Path, path: &Path, force: bool) -> Result<()> {
 }
 
 /// Bloqueia refs que poderiam virar flags da CLI.
-fn validate_ref(r: &str) -> Result<()> {
+pub fn validate_ref(r: &str) -> Result<()> {
     if r.is_empty()
         || r.starts_with('-')
         || r.contains("..")
@@ -455,6 +576,21 @@ mod tests {
     }
 
     #[test]
+    fn remove_dirty_worktree_needs_force() {
+        let r = repo();
+        let wt = r.path().join("wt-dirty");
+        add_worktree(r.path(), &wt, "feat/dirty", true, None).unwrap();
+        std::fs::write(wt.join("novo.txt"), "x").unwrap();
+        assert!(matches!(
+            remove_worktree(r.path(), &wt, false),
+            Err(GitError::Dirty(1))
+        ));
+        assert!(wt.exists());
+        remove_worktree(r.path(), &wt, true).unwrap();
+        assert!(!wt.exists());
+    }
+
+    #[test]
     fn recreating_worktree_reuses_leftover_branch() {
         let r = repo();
         let wt = r.path().join("wt-ui");
@@ -574,5 +710,127 @@ mod tests {
                 "diretório não é arquivo"
             );
         }
+    }
+
+    #[test]
+    fn current_branch_and_branches_list() {
+        let r = repo();
+        let p = r.path();
+        assert_eq!(current_branch(p).unwrap().as_deref(), Some("main"));
+        git(p, &["branch", "feat/a"]).unwrap();
+        // remotos: origin/main (duplicada da local), origin/feat/b e origin/HEAD
+        git(p, &["update-ref", "refs/remotes/origin/main", "HEAD"]).unwrap();
+        git(p, &["update-ref", "refs/remotes/origin/feat/b", "HEAD"]).unwrap();
+        git(
+            p,
+            &[
+                "symbolic-ref",
+                "refs/remotes/origin/HEAD",
+                "refs/remotes/origin/main",
+            ],
+        )
+        .unwrap();
+        git(p, &["checkout", "-q", "feat/a"]).unwrap();
+        let list = branches(p).unwrap();
+        assert_eq!(
+            list,
+            ["feat/a", "feat/b", "main"],
+            "atual primeiro, sem HEAD nem duplicatas"
+        );
+        assert_eq!(current_branch(p).unwrap().as_deref(), Some("feat/a"));
+    }
+
+    #[test]
+    fn fetch_without_remote_is_a_noop() {
+        let r = repo();
+        fetch(r.path(), "origin", "main").unwrap();
+        assert!(!remote_branch_exists(r.path(), "origin/main"));
+        assert!(fetch(r.path(), "origin", "-x").is_err(), "ref inválida");
+    }
+
+    #[test]
+    fn fetch_from_local_remote_updates_tracking_branch() {
+        let origin = repo();
+        let o = origin.path();
+        let dest = tempfile::tempdir().unwrap();
+        let c = dest.path().join("clone");
+        git(
+            dest.path(),
+            &["clone", "-q", o.to_str().unwrap(), c.to_str().unwrap()],
+        )
+        .unwrap();
+        assert!(
+            remote_branch_exists(&c, "origin/main"),
+            "clone já traz origin/main"
+        );
+        assert!(!remote_branch_exists(&c, "origin/novo"));
+
+        // branch nova só no remote: fetch a traz para origin/novo
+        git(o, &["branch", "novo"]).unwrap();
+        fetch(&c, "origin", "novo").unwrap();
+        assert!(remote_branch_exists(&c, "origin/novo"));
+        // remote existe, branch não: erro (quem chama decide se ignora)
+        assert!(fetch(&c, "origin", "nao-existe").is_err());
+        assert!(!remote_branch_exists(&c, "--x"));
+    }
+
+    #[test]
+    fn remote_branch_exists_matches_refs_only() {
+        let r = repo();
+        let p = r.path();
+        git(p, &["update-ref", "refs/remotes/origin/feat/b", "HEAD"]).unwrap();
+        assert!(remote_branch_exists(p, "origin/feat/b"));
+        assert!(!remote_branch_exists(p, "origin/feat"));
+        assert!(
+            !remote_branch_exists(p, "feat/b"),
+            "sem o prefixo do remote"
+        );
+    }
+
+    #[test]
+    fn info_exclude_is_created_once_and_ignores_files() {
+        let r = repo();
+        let p = r.path();
+        ensure_info_exclude(p, ".asaf/").unwrap();
+        ensure_info_exclude(p, ".asaf/").unwrap();
+        let raw = git(p, &["rev-parse", "--git-path", "info/exclude"]).unwrap();
+        let text = std::fs::read_to_string(p.join(raw.trim())).unwrap();
+        assert_eq!(text.lines().filter(|l| *l == ".asaf/").count(), 1);
+
+        std::fs::create_dir(p.join(".asaf")).unwrap();
+        std::fs::write(p.join(".asaf/anexo.txt"), "x").unwrap();
+        let st = status(p).unwrap();
+        assert!(
+            st.changes.iter().all(|c| !c.path.starts_with(".asaf")),
+            "{:?}",
+            st.changes
+        );
+
+        assert!(ensure_info_exclude(p, "a\nb").is_err());
+        assert!(ensure_info_exclude(p, "  ").is_err());
+    }
+
+    #[test]
+    fn info_exclude_keeps_existing_content() {
+        let r = repo();
+        let p = r.path();
+        let raw = git(p, &["rev-parse", "--git-path", "info/exclude"]).unwrap();
+        let file = p.join(raw.trim());
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "# comentário").unwrap();
+        ensure_info_exclude(p, ".asaf/").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "# comentário\n.asaf/\n"
+        );
+    }
+
+    #[test]
+    fn detached_head_has_no_current_branch() {
+        let r = repo();
+        let p = r.path();
+        git(p, &["checkout", "-q", "--detach"]).unwrap();
+        assert_eq!(current_branch(p).unwrap(), None);
+        assert_eq!(branches(p).unwrap(), ["main"]);
     }
 }

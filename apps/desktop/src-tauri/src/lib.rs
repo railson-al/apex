@@ -3,6 +3,7 @@
 
 mod client;
 mod memory;
+mod open_url;
 
 use std::sync::{Arc, Mutex};
 
@@ -41,6 +42,13 @@ fn connection_state(conn: tauri::State<'_, Connection>) -> Value {
     conn.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+#[tauri::command]
+async fn open_external_url(url: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || open_url::open(&url))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -74,7 +82,12 @@ pub fn run() {
             app.manage(client);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rpc, connection_state, app_memory])
+        .invoke_handler(tauri::generate_handler![
+            rpc,
+            connection_state,
+            app_memory,
+            open_external_url
+        ])
         .run(tauri::generate_context!())
         .expect("erro ao executar o app");
 }

@@ -9,6 +9,8 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let db = asaf_platform::data_dir().join("asaf.db");
     let daemon = Daemon::open(&db)?;
+    // scheduler da pipeline de tasks (inicia uma vez, com o runtime tokio)
+    daemon.start_pipeline();
     let endpoint = asaf_platform::ipc_endpoint();
     tracing::info!(%endpoint, db = %db.display(), "asafd iniciando");
     serve(daemon, &endpoint).await

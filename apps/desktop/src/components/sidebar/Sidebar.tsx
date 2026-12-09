@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi } from "../../lib/api";
 import { M, type Project } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
@@ -14,6 +14,9 @@ export function Sidebar({ selection, onSelect }: {
 }) {
   const api = useApi();
   const projects = useAsync(() => api.call<Project[]>(M.PROJECT_LIST), [api]);
+  useEffect(() => api.onNotification((n) => {
+    if (n.method === M.EV_PROJECT_UPDATED) void projects.reload();
+  }), [api, projects.reload]);
   const [err, setErr] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"project" | "thread" | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());

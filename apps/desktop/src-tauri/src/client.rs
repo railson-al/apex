@@ -192,6 +192,10 @@ async fn dispatch(
             sent.remove(&r.id);
             if let Some(tx) = pending.lock().await.remove(&r.id) {
                 let _ = tx.send(match r.error {
+                    // códigos de aplicação viajam no texto como "[código] msg" para a UI distinguir
+                    Some(e) if (-32099..=-32000).contains(&e.code) => {
+                        Err(format!("[{}] {}", e.code, e.message))
+                    }
                     Some(e) => Err(e.message),
                     None => Ok(r.result.unwrap_or(Value::Null)),
                 });

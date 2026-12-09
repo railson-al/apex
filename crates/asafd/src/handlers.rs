@@ -4,27 +4,41 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use asaf_agents::{adapter_for, runner, CommandSpec};
-use asaf_core::Store;
+use asaf_core::{NewTask, Store, TaskPatch};
 use asaf_protocol::{
-    methods as m, AgentEvent, AgentKind, Notification, Role, RpcError, Settings,
-    ThreadEventPayload, ThreadState,
+    methods as m, AgentEvent, AgentKind, Notification, Role, RpcError, Settings, Task,
+    TaskAttachment, TaskPriority, TaskStage, ThreadEventPayload, ThreadState,
 };
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, oneshot};
 
+use crate::pipeline::{self, Pipeline};
+
 /// thread_id -> (geração do turno, cancelamento)
 type RunningTurns = HashMap<String, (u64, oneshot::Sender<()>)>;
 type SpecHook = Arc<dyn Fn(CommandSpec) -> CommandSpec + Send + Sync>;
 
+/// Desfecho de um turno, enviado depois de liberar o slot e gravar o estado da thread.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnOutcome {
+    /// O agente reportou erro (ou o processo não pôde ser iniciado).
+    pub failed: bool,
+    /// Todo o texto do assistente no turno, na ordem em que chegou (sem espaços nas bordas).
+    pub text: String,
+}
+
 #[derive(Clone)]
 pub struct Daemon {
+    pub(crate) github: asaf_git::github::Github,
     store: Arc<Store>,
     notify: broadcast::Sender<String>,
     running: Arc<Mutex<RunningTurns>>,
     generation: Arc<AtomicU64>,
     spec_hook: Option<SpecHook>,
+    /// Scheduler e workers da pipeline de tasks (estado compartilhado).
+    pub(crate) pipeline: Arc<Pipeline>,
     /// Cache da verificação de atualizações (consulta rede).
     updates: Arc<tokio::sync::Mutex<Option<(std::time::Instant, Value)>>>,
     /// Cache de `agent.models` por agente (só respostas sem erro).
@@ -36,7 +50,12 @@ pub struct Daemon {
     updating: Arc<Mutex<std::collections::HashSet<AgentKind>>>,
     /// Terminais abertos (PTY) por id.
     terms: crate::term::Terms,
+    /// Raiz dos anexos de tasks: `<attachments_dir>/<task_id>/`.
+    attachments_dir: PathBuf,
 }
+
+/// Tamanho máximo de um anexo de task.
+pub const MAX_ATTACHMENT_BYTES: u64 = 25 * 1024 * 1024;
 
 /// Validade do cache da lista de modelos das CLIs.
 const MODELS_TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
@@ -52,7 +71,7 @@ const UPDATES_TTL: std::time::Duration = std::time::Duration::from_secs(6 * 60 *
 
 pub type RpcResult = Result<Value, RpcError>;
 
-fn internal(e: impl std::fmt::Display) -> RpcError {
+pub(crate) fn internal(e: impl std::fmt::Display) -> RpcError {
     RpcError::new(RpcError::INTERNAL, e.to_string())
 }
 
@@ -62,6 +81,68 @@ fn term_err(e: crate::term::TermError) -> RpcError {
             RpcError::new(RpcError::INVALID_PARAMS, "terminal não encontrado")
         }
         crate::term::TermError::Io(e) => internal(e),
+    }
+}
+
+pub(crate) fn invalid(msg: impl Into<String>) -> RpcError {
+    RpcError::new(RpcError::INVALID_PARAMS, msg)
+}
+
+/// Erros de domínio (inválido/não encontrado) viram `INVALID_PARAMS`; o resto, `INTERNAL`.
+pub(crate) fn core_err(e: asaf_core::CoreError) -> RpcError {
+    if matches!(e, asaf_core::CoreError::Db(_)) {
+        internal(e)
+    } else {
+        invalid(e.to_string())
+    }
+}
+
+/// Valida uma branch (sem espaços nem flags) e devolve-a sem espaços nas bordas.
+fn check_branch(b: &str) -> Result<String, RpcError> {
+    let b = b.trim();
+    asaf_git::validate_ref(b).map_err(|e| invalid(e.to_string()))?;
+    Ok(b.to_string())
+}
+
+/// Campo opcional de texto: vazio ou só espaços vira `None`.
+fn non_empty(v: Option<String>) -> Option<String> {
+    v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+/// `Some(None)` quando o campo vem como `null` (limpar), `None` quando está ausente.
+fn double_option<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<Value>>, D::Error> {
+    Option::<Value>::deserialize(d).map(Some)
+}
+
+/// Tipo MIME pela extensão (o daemon não inspeciona o conteúdo).
+fn mime_for(name: &str) -> &'static str {
+    let ext = Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "pdf" => "application/pdf",
+        "md" => "text/markdown",
+        "txt" => "text/plain",
+        "json" => "application/json",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Remove um arquivo; ausente é normal, outros erros só são registrados.
+fn remove_quiet(path: &Path) {
+    if let Err(e) = std::fs::remove_file(path) {
+        if e.kind() != std::io::ErrorKind::NotFound {
+            tracing::warn!(path = %path.display(), "falha ao remover anexo: {e}");
+        }
     }
 }
 
@@ -83,7 +164,7 @@ struct RootP {
     root: String,
 }
 
-fn sanitize_branch_dir(branch: &str) -> String {
+pub(crate) fn sanitize_branch_dir(branch: &str) -> String {
     branch
         .chars()
         .map(|c| {
@@ -100,6 +181,7 @@ impl Daemon {
     pub fn new(store: Store) -> Self {
         let (notify, _) = broadcast::channel(1024);
         Self {
+            github: asaf_git::github::Github::default(),
             store: Arc::new(store),
             notify,
             running: Default::default(),
@@ -110,11 +192,38 @@ impl Daemon {
             limits: Default::default(),
             updating: Default::default(),
             terms: Default::default(),
+            attachments_dir: asaf_platform::data_dir().join("attachments"),
+            pipeline: Arc::new(Pipeline::new(pipeline::DEFAULT_TICK)),
         }
     }
 
+    /// Abre o banco; anexos ficam em `attachments/` ao lado dele.
     pub fn open(db: &Path) -> anyhow::Result<Self> {
-        Ok(Self::new(Store::open(db)?))
+        let dir = db.parent().unwrap_or(Path::new(".")).join("attachments");
+        Ok(Self::new(Store::open(db)?).with_attachments_dir(dir))
+    }
+
+    /// Diretório raiz dos anexos (testes usam um temporário).
+    pub fn with_attachments_dir(mut self, dir: impl Into<PathBuf>) -> Self {
+        self.attachments_dir = dir.into();
+        self
+    }
+
+    /// Armazenamento (SQLite). Usado por testes e pelas rotinas internas do daemon.
+    pub fn store(&self) -> &Store {
+        &self.store
+    }
+
+    /// CLI de GitHub usada para detalhes/reviews (aceita wrappers locais).
+    pub fn with_github(mut self, github: asaf_git::github::Github) -> Self {
+        self.github = github;
+        self
+    }
+
+    /// Intervalo do tick de segurança do scheduler (testes usam valores curtos).
+    pub fn with_pipeline_tick(mut self, tick: std::time::Duration) -> Self {
+        self.pipeline = Arc::new(Pipeline::new(tick));
+        self
     }
 
     /// Permite substituir o comando da CLI (testes / binários customizados).
@@ -130,10 +239,71 @@ impl Daemon {
         self.notify.subscribe()
     }
 
-    fn emit(&self, method: &str, params: Value) {
+    pub(crate) fn emit(&self, method: &str, params: Value) {
         if let Ok(s) = serde_json::to_string(&Notification::new(method, params)) {
             let _ = self.notify.send(s);
         }
+    }
+
+    pub(crate) fn emit_task(&self, task: &Task) {
+        self.emit(m::EV_TASK_UPDATED, json!({ "task": task }));
+    }
+
+    /// Pasta dos anexos de uma task; rejeita ids com separadores de caminho.
+    fn task_attachments_dir(&self, task_id: &str) -> Result<PathBuf, RpcError> {
+        if task_id.is_empty()
+            || !task_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
+            return Err(invalid("id de task inválido"));
+        }
+        Ok(self.attachments_dir.join(task_id))
+    }
+
+    /// Copia `src` para a pasta da task e registra o anexo.
+    fn attach_file(&self, task_id: &str, src: &Path) -> Result<TaskAttachment, RpcError> {
+        if !src.is_absolute() {
+            return Err(invalid("source_path deve ser absoluto"));
+        }
+        let meta =
+            std::fs::metadata(src).map_err(|e| invalid(format!("{}: {e}", src.display())))?;
+        if !meta.is_file() {
+            return Err(invalid(format!(
+                "não é um arquivo regular: {}",
+                src.display()
+            )));
+        }
+        if meta.len() > MAX_ATTACHMENT_BYTES {
+            return Err(invalid("arquivo maior que 25 MiB"));
+        }
+        let name = src
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .ok_or_else(|| invalid("nome de arquivo inválido"))?;
+        let id = asaf_core::new_id();
+        let dir = self.task_attachments_dir(task_id)?;
+        std::fs::create_dir_all(&dir).map_err(internal)?;
+        let dest = dir.join(format!("{id}-{name}"));
+        let size = std::fs::copy(src, &dest).map_err(internal)?;
+        if size > MAX_ATTACHMENT_BYTES {
+            remove_quiet(&dest);
+            return Err(invalid("arquivo maior que 25 MiB"));
+        }
+        let att = TaskAttachment {
+            id,
+            task_id: task_id.to_string(),
+            mime: mime_for(&name).to_string(),
+            name,
+            size,
+            path: dest.to_string_lossy().into_owned(),
+            created_at: asaf_core::now_ms(),
+        };
+        if let Err(e) = self.store.add_attachment(&att) {
+            remove_quiet(&dest);
+            return Err(core_err(e));
+        }
+        Ok(att)
     }
 
     /// Só permite operar em diretórios que pertencem a um projeto registrado
@@ -408,6 +578,55 @@ impl Daemon {
             m::PING => Ok(json!({"pong": true, "protocol": asaf_protocol::PROTOCOL_VERSION})),
 
             m::PROJECT_LIST => to_value(s.list_projects().map_err(internal)?),
+            m::PROJECT_UPDATE_META => {
+                #[derive(Deserialize)]
+                struct P {
+                    id: String,
+                    pipeline_config: Value,
+                }
+                let a: P = p(params)?;
+                let config =
+                    if a.pipeline_config.is_null() {
+                        None
+                    } else {
+                        Some(serde_json::from_value(a.pipeline_config).map_err(|e| {
+                            invalid(format!("configuração de pipeline inválida: {e}"))
+                        })?)
+                    };
+                let project = s.set_project_pipeline(&a.id, config).map_err(core_err)?;
+                self.emit(m::EV_PROJECT_UPDATED, json!({"project":project}));
+                self.wake_scheduler();
+                to_value(project)
+            }
+            m::PIPELINE_RESOLVE => {
+                #[derive(Deserialize)]
+                struct P {
+                    project_id: String,
+                    project_config: Option<asaf_protocol::StageConfigs>,
+                    #[serde(default)]
+                    task_config: asaf_protocol::StageConfigs,
+                }
+                let a: P = p(params)?;
+                let project = s.get_project(&a.project_id).map_err(core_err)?;
+                let settings = s.settings().map_err(core_err)?;
+                let config = a
+                    .project_config
+                    .or(project.pipeline_config)
+                    .unwrap_or_default();
+                let resolved: Vec<_> = asaf_protocol::PipelineStage::ALL
+                    .into_iter()
+                    .map(|stage| {
+                        asaf_protocol::explain_stage(
+                            stage,
+                            &a.task_config,
+                            &config,
+                            &settings,
+                            project.default_agent,
+                        )
+                    })
+                    .collect();
+                to_value(resolved)
+            }
             m::PROJECT_ADD => {
                 #[derive(Deserialize)]
                 struct P {
@@ -468,12 +687,10 @@ impl Daemon {
                         ))
                     }
                     None => {
-                        let root = PathBuf::from(s.settings().map_err(internal)?.worktree_root);
-                        let root = if root.is_absolute() {
-                            root
-                        } else {
-                            repo.join(root)
-                        };
+                        let root = pipeline::worktree_root(
+                            &repo,
+                            &s.settings().map_err(internal)?.worktree_root,
+                        );
                         root.join(format!("{}-{}", proj.name, sanitize_branch_dir(&a.branch)))
                     }
                 };
@@ -511,7 +728,12 @@ impl Daemon {
                     }
                     _ => {}
                 }
-                asaf_git::remove_worktree(repo, Path::new(&a.path), a.force).map_err(internal)?;
+                asaf_git::remove_worktree(repo, Path::new(&a.path), a.force).map_err(|e| match e {
+                    asaf_git::GitError::Dirty(_) => {
+                        RpcError::new(RpcError::WORKTREE_DIRTY, e.to_string())
+                    }
+                    e => internal(e),
+                })?;
                 to_value(asaf_git::list_worktrees(repo).map_err(internal)?)
             }
 
@@ -621,6 +843,247 @@ impl Daemon {
                 let a: RootP = p(params)?;
                 to_value(asaf_git::pull_requests(&self.known_root(&a.root)?).map_err(internal)?)
             }
+            m::GIT_BRANCHES => {
+                let a: RootP = p(params)?;
+                to_value(asaf_git::branches(&self.known_root(&a.root)?).map_err(internal)?)
+            }
+
+            m::TASK_LIST => {
+                #[derive(Deserialize, Default)]
+                struct P {
+                    project_id: Option<String>,
+                }
+                let a: P = if params.is_null() {
+                    P::default()
+                } else {
+                    p(params)?
+                };
+                to_value(s.list_tasks(a.project_id.as_deref()).map_err(core_err)?)
+            }
+            m::TASK_PR => {
+                let a: IdP = p(params)?;
+                let task = s.get_task(&a.id).map_err(core_err)?;
+                let project = s.get_project(&task.project_id).map_err(core_err)?;
+                let selector = task
+                    .pr_number
+                    .map(|n| n.to_string())
+                    .or(task.branch.clone())
+                    .ok_or_else(|| invalid("PR ainda não publicado para esta task."))?;
+                let detail = self
+                    .github
+                    .detail(Path::new(&project.path), &selector)
+                    .map_err(internal)?;
+                if task
+                    .branch
+                    .as_ref()
+                    .is_some_and(|branch| branch != &detail.head_ref)
+                {
+                    return Err(invalid("PR encontrado pertence a outra branch"));
+                }
+                let updated = s
+                    .set_task_pr(&a.id, detail.number, &detail.url, &detail.state)
+                    .map_err(core_err)?;
+                let updated = s
+                    .cache_task_pr_summary(&updated.id, &detail)
+                    .map_err(core_err)?;
+                self.emit_task(&updated);
+                self.emit_pipeline_status();
+                to_value(detail)
+            }
+            m::TASK_PR_REVIEW => {
+                #[derive(Deserialize)]
+                struct P {
+                    id: String,
+                    event: asaf_protocol::PrReviewEvent,
+                    #[serde(default)]
+                    body: String,
+                }
+                let a: P = p(params)?;
+                let task = s.get_task(&a.id).map_err(core_err)?;
+                let number = task
+                    .pr_number
+                    .and_then(|n| u64::try_from(n).ok())
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| invalid("Abra o PR no app antes de enviar uma revisão."))?;
+                if task.pr_state.as_deref() != Some("OPEN") {
+                    return Err(invalid("O PR não está aberto para revisão."));
+                }
+                if a.event == asaf_protocol::PrReviewEvent::RequestChanges
+                    && a.body.trim().is_empty()
+                {
+                    return Err(invalid("descreva as alterações solicitadas"));
+                }
+                let project = s.get_project(&task.project_id).map_err(core_err)?;
+                self.github
+                    .review(Path::new(&project.path), number, a.event, a.body.trim())
+                    .map_err(internal)?;
+                s.add_task_event(
+                    &a.id,
+                    "pr_review_sent",
+                    match a.event {
+                        asaf_protocol::PrReviewEvent::Approve => "Aprovação enviada ao GitHub",
+                        asaf_protocol::PrReviewEvent::RequestChanges => {
+                            "Alterações solicitadas no GitHub"
+                        }
+                    },
+                )
+                .map_err(core_err)?;
+                self.emit_task(&s.get_task(&a.id).map_err(core_err)?);
+                Ok(Value::Null)
+            }
+            m::TASK_GET => {
+                let a: IdP = p(params)?;
+                let task = s.get_task(&a.id).map_err(core_err)?;
+                let events = s.task_events(&a.id).map_err(core_err)?;
+                let artifacts = s.list_artifacts(&a.id).map_err(core_err)?;
+                let threads = s.list_task_threads(&a.id).map_err(core_err)?;
+                let usage_by_stage = s.task_usage_by_stage(&a.id).map_err(core_err)?;
+                Ok(json!({
+                    "task": task,
+                    "events": events,
+                    "artifacts": artifacts,
+                    "threads": threads,
+                    "usage_by_stage": usage_by_stage,
+                }))
+            }
+            m::TASK_CREATE => {
+                #[derive(Deserialize)]
+                struct P {
+                    project_id: String,
+                    title: String,
+                    description: Option<String>,
+                    base_branch: Option<String>,
+                    priority: Option<TaskPriority>,
+                    stage: Option<TaskStage>,
+                    agent_config: Option<asaf_protocol::StageConfigs>,
+                }
+                let a: P = p(params)?;
+                let stage = a.stage.unwrap_or(TaskStage::Backlog);
+                if !matches!(stage, TaskStage::Backlog | TaskStage::Todo) {
+                    return Err(invalid("a task só pode ser criada em backlog ou todo"));
+                }
+                let proj = s.get_project(&a.project_id).map_err(core_err)?;
+                let base_branch = match non_empty(a.base_branch) {
+                    Some(b) => check_branch(&b)?,
+                    None => asaf_git::current_branch(Path::new(&proj.path))
+                        .map_err(internal)?
+                        .ok_or_else(|| {
+                            invalid("repositório em HEAD destacado: informe base_branch")
+                        })?,
+                };
+                let task = s
+                    .create_task_with_config(
+                        NewTask {
+                            project_id: a.project_id,
+                            title: a.title,
+                            description: a.description.unwrap_or_default(),
+                            base_branch,
+                            priority: a.priority.unwrap_or(TaskPriority::Medium),
+                            stage,
+                        },
+                        a.agent_config,
+                    )
+                    .map_err(core_err)?;
+                self.emit_task(&task);
+                self.wake_scheduler();
+                to_value(task)
+            }
+            m::TASK_UPDATE => {
+                #[derive(Deserialize)]
+                struct P {
+                    id: String,
+                    title: Option<String>,
+                    description: Option<String>,
+                    base_branch: Option<String>,
+                    priority: Option<TaskPriority>,
+                    /// Ausente = não altera; `null` = limpa; valor = define.
+                    #[serde(default, deserialize_with = "double_option")]
+                    agent_config: Option<Option<Value>>,
+                }
+                let a: P = p(params)?;
+                let patch = TaskPatch {
+                    title: a.title,
+                    description: a.description,
+                    base_branch: match a.base_branch {
+                        Some(b) => Some(check_branch(&b)?),
+                        None => None,
+                    },
+                    priority: a.priority,
+                    agent_config: a.agent_config,
+                };
+                let task = s.update_task(&a.id, patch).map_err(core_err)?;
+                self.emit_task(&task);
+                self.wake_scheduler();
+                to_value(task)
+            }
+            m::TASK_MOVE => {
+                #[derive(Deserialize)]
+                struct P {
+                    id: String,
+                    stage: TaskStage,
+                    before_id: Option<String>,
+                }
+                let a: P = p(params)?;
+                to_value(self.task_move(&a.id, a.stage, a.before_id.as_deref())?)
+            }
+            m::TASK_APPROVE => {
+                let a: IdP = p(params)?;
+                to_value(self.task_approve(&a.id)?)
+            }
+            m::TASK_REQUEST_CHANGES => {
+                #[derive(Deserialize)]
+                struct P {
+                    id: String,
+                    feedback: String,
+                }
+                let a: P = p(params)?;
+                to_value(self.task_request_changes(&a.id, &a.feedback)?)
+            }
+            m::TASK_CANCEL => {
+                let a: IdP = p(params)?;
+                to_value(self.task_cancel(&a.id)?)
+            }
+            m::TASK_RETRY => {
+                let a: IdP = p(params)?;
+                to_value(self.task_retry(&a.id)?)
+            }
+            m::PIPELINE_STATUS => to_value(self.pipeline_status()),
+            m::TASK_DELETE => {
+                let a: IdP = p(params)?;
+                self.stop_run(&a.id);
+                s.delete_task(&a.id).map_err(core_err)?;
+                if let Ok(dir) = self.task_attachments_dir(&a.id) {
+                    if let Err(e) = std::fs::remove_dir_all(&dir) {
+                        if e.kind() != std::io::ErrorKind::NotFound {
+                            tracing::warn!(dir = %dir.display(), "falha ao remover anexos: {e}");
+                        }
+                    }
+                }
+                self.emit(m::EV_TASK_DELETED, json!({ "id": a.id }));
+                Ok(Value::Null)
+            }
+            m::TASK_ATTACH => {
+                #[derive(Deserialize)]
+                struct P {
+                    task_id: String,
+                    source_path: String,
+                }
+                let a: P = p(params)?;
+                s.get_task(&a.task_id).map_err(core_err)?;
+                let att = self.attach_file(&a.task_id, Path::new(&a.source_path))?;
+                let task = s.get_task(&a.task_id).map_err(core_err)?;
+                self.emit_task(&task);
+                to_value(att)
+            }
+            m::TASK_DETACH => {
+                // `id` é o id do anexo
+                let a: IdP = p(params)?;
+                let att = s.delete_attachment(&a.id).map_err(core_err)?;
+                remove_quiet(Path::new(&att.path));
+                let task = s.get_task(&att.task_id).map_err(core_err)?;
+                self.emit_task(&task);
+                Ok(Value::Null)
+            }
 
             m::TERM_OPEN => {
                 #[derive(Deserialize)]
@@ -703,7 +1166,12 @@ impl Daemon {
             m::SETTINGS_GET => to_value(s.settings().map_err(internal)?),
             m::SETTINGS_SET => {
                 let st: Settings = p(params)?;
-                s.save_settings(&st).map_err(internal)?;
+                // valida (ex.: pipeline.max_concurrent >= 1) antes de gravar
+                s.save_settings(&st).map_err(core_err)?;
+                // novo limite de vagas vale já no próximo ciclo do scheduler
+                self.wake_scheduler();
+                self.emit_pipeline_status();
+                self.emit(m::EV_SETTINGS_UPDATED, json!({"settings":st}));
                 to_value(st)
             }
 
@@ -714,7 +1182,7 @@ impl Daemon {
         }
     }
 
-    fn cancel(&self, thread_id: &str) -> bool {
+    pub(crate) fn cancel(&self, thread_id: &str) -> bool {
         let tx = self
             .running
             .lock()
@@ -748,6 +1216,20 @@ impl Daemon {
         text: &str,
         opts: &asaf_protocol::RunOptions,
     ) -> Result<asaf_protocol::Message, RpcError> {
+        self.start_turn_with_outcome(id, text, opts)
+            .map(|(msg, _)| msg)
+    }
+
+    /// Como `thread.send`, e também devolve um receptor que recebe o [`TurnOutcome`]
+    /// quando o turno termina. O envio acontece depois de liberar o slot da thread
+    /// e gravar o estado final, então quem espera o desfecho já pode enviar outro
+    /// turno. Descartar o receptor não afeta o turno.
+    pub fn start_turn_with_outcome(
+        &self,
+        id: &str,
+        text: &str,
+        opts: &asaf_protocol::RunOptions,
+    ) -> Result<(asaf_protocol::Message, oneshot::Receiver<TurnOutcome>), RpcError> {
         let s = &self.store;
         let thread = s.get_thread(id).map_err(internal)?;
         // Reserva o slot atomicamente (check + insert sob o mesmo lock).
@@ -804,10 +1286,14 @@ impl Daemon {
         let me = self.clone();
         let tid = id.to_string();
         let agent = thread.agent;
+        let task_id = thread.task_id.clone();
         let had_session = thread.agent_session_id.is_some();
         let mut events = handle.events;
+        let (outcome_tx, outcome_rx) = oneshot::channel::<TurnOutcome>();
         tokio::spawn(async move {
             let mut buf = String::new();
+            // todo o texto do assistente do turno (para quem espera o desfecho)
+            let mut full = String::new();
             let mut failed = false;
             let mut session_set = had_session;
             let flush = |buf: &mut String, me: &Daemon| {
@@ -830,6 +1316,10 @@ impl Daemon {
                             buf.push('\n');
                         }
                         buf.push_str(text);
+                        if !full.is_empty() && !full.ends_with('\n') {
+                            full.push('\n');
+                        }
+                        full.push_str(text);
                     }
                     AgentEvent::ToolUse { name, input } => {
                         flush(&mut buf, &me);
@@ -843,12 +1333,20 @@ impl Daemon {
                         output_tokens,
                         cost_usd,
                     } => {
-                        let _ = me.store.record_usage(
+                        let recorded = me.store.record_thread_usage(
+                            &tid,
                             agent,
                             *input_tokens,
                             *output_tokens,
-                            cost_usd.unwrap_or(0.0),
+                            *cost_usd,
                         );
+                        if let Err(e) = recorded {
+                            tracing::warn!("não foi possível registrar consumo: {e}");
+                        } else if let Some(task_id) = &task_id {
+                            if let Ok(task) = me.store.get_task(task_id) {
+                                me.emit_task(&task);
+                            }
+                        }
                     }
                     AgentEvent::Error { message } => {
                         failed = true;
@@ -879,7 +1377,12 @@ impl Daemon {
                     },
                 );
             }
+            // por último: quem espera o desfecho já vê o slot livre e o estado gravado
+            let _ = outcome_tx.send(TurnOutcome {
+                failed,
+                text: full.trim().to_string(),
+            });
         });
-        Ok(user_msg)
+        Ok((user_msg, outcome_rx))
     }
 }
