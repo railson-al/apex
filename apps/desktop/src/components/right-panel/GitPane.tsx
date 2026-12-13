@@ -67,15 +67,15 @@ export function GitPane({ root }: { root: string }) {
           </div>
         )}
       </div>
-      {st.error && <div className="error">{st.error}</div>}
+      {st.error && <div className="error" role="alert">{st.error}</div>}
 
-      <Section title="Staged" count={staged.length}>
+      <Section title="No índice" count={staged.length}>
         {staged.map((c) => <ChangeRow key={`s:${c.path}`} c={c} ch={c.code[0]} active={sel?.staged === true && sel.path === c.path} onClick={() => setSel(toggle(sel, c.path, true))} />)}
         {s && !staged.length && <p className="pane-empty">Nada no índice.</p>}
       </Section>
       <Section title="Alterações" count={unstaged.length}>
         {unstaged.map((c) => <ChangeRow key={`u:${c.path}`} c={c} ch={c.code === "??" ? "?" : c.code[1]} active={sel?.staged === false && sel.path === c.path} onClick={() => setSel(toggle(sel, c.path, false))} />)}
-        {s && !unstaged.length && <p className="pane-empty">Working tree limpa.</p>}
+        {s && !unstaged.length && <p className="pane-empty">Nenhuma alteração.</p>}
       </Section>
 
       {sel && (
@@ -83,7 +83,7 @@ export function GitPane({ root }: { root: string }) {
           <div className="diff-head">
             <Icon name="file" size={13} />
             <span className="label">{sel.path}</span>
-            <span className="muted small">{sel.staged ? "staged" : "não staged"}</span>
+            <span className="muted small">{sel.staged ? "no índice" : "fora do índice"}</span>
             <button className="pane-btn" onClick={() => setSel(null)} aria-label="Fechar diff"><Icon name="close" size={13} /></button>
           </div>
           <pre className="diff">{diff.data ? diff.data.split("\n").map((l, i) => (
@@ -93,7 +93,7 @@ export function GitPane({ root }: { root: string }) {
       )}
 
       <Section title="Histórico" count={log.data?.length} defaultOpen={false} icon="history">
-        {log.error && <div className="error">{log.error}</div>}
+        {log.error && <div className="error" role="alert">{log.error}</div>}
         <ul className="commits">
           {log.data?.map((c) => (
             <li key={c.hash}>

@@ -123,16 +123,16 @@ describe("NavRail", () => {
     const onView = vi.fn();
     const { api } = subs();
     render(<ApiProvider api={api}><NavRail view="home" onView={onView} /></ApiProvider>);
-    expect(screen.getByRole("button", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Tasks" })).not.toHaveAttribute("aria-current");
-    await userEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    expect(screen.getByRole("button", { name: "Início" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Tarefas" })).not.toHaveAttribute("aria-current");
+    await userEvent.click(screen.getByRole("button", { name: "Tarefas" }));
     expect(onView).toHaveBeenCalledWith("tasks");
   });
 
   it("mostra os limites das assinaturas e abre as configurações", async () => {
     const { api } = subs();
     render(<ApiProvider api={api}><NavRail view="tasks" onView={() => {}} /></ApiProvider>);
-    expect(screen.getByRole("button", { name: "Tasks" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Tarefas" })).toHaveAttribute("aria-current", "page");
     const rings = await screen.findByRole("button", { name: "Limites de Claude" });
     expect(rings).toHaveAttribute("data-side-tip", "Claude · 5h 80%");
     await userEvent.click(screen.getByRole("button", { name: "Configurações" }));

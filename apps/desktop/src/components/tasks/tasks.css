@@ -33,8 +33,8 @@
 }
 
 .kanban-lane {
-  flex: 0 0 260px;
-  width: 260px;
+  flex: 1 0 220px;
+  max-width: 340px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -107,14 +107,12 @@
 
 .kanban-card-title {
   margin: 0;
-  padding-right: var(--s-6);
   font-family: var(--font-sans);
   font-size: var(--fs-md);
   font-weight: 500;
   letter-spacing: normal;
   color: var(--text);
   overflow-wrap: anywhere;
-  cursor: text;
 }
 
 .kanban-card-desc {
@@ -129,31 +127,19 @@
   overflow-wrap: anywhere;
 }
 
-.kanban-card-edit {
-  width: 100%;
-  padding: 4px 8px;
-  font-size: var(--fs-md);
-}
+.kanban-card-actions { position: absolute; top: var(--s-1); right: var(--s-1); display: flex; background: var(--panel-2); border-radius: var(--r-tag); opacity: 0; transition: opacity var(--dur) var(--ease); }
+.kanban-card:hover .kanban-card-actions, .kanban-card:focus-within .kanban-card-actions { opacity: 1; }
+@media (hover: none) { .kanban-card-actions { opacity: 1; } }
+.kanban-card-actions button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; background: transparent; color: var(--muted); border-radius: var(--r-tag); }
+.kanban-card-actions button:hover { background: var(--frosted); color: var(--text); }
+.kanban-card-actions button.kanban-card-delete:hover { background: color-mix(in srgb, var(--err) 18%, transparent); color: var(--err); }
 
-button.kanban-card-delete {
-  position: absolute;
-  top: var(--s-2);
-  right: var(--s-2);
-  display: grid;
-  place-items: center;
-  padding: 3px;
-  background: transparent;
-  color: var(--muted);
-  border-radius: var(--r-tag);
-  opacity: 0;
-  transition: opacity var(--dur) var(--ease), background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.kanban-card:hover button.kanban-card-delete,
-button.kanban-card-delete:focus-visible { opacity: 1; }
-button.kanban-card-delete:hover {
-  background: color-mix(in srgb, var(--err) 18%, transparent);
-  color: var(--err);
-}
+/* ---- Desfazer exclusão ---- */
+.kanban { position: relative; }
+.kanban-undo-slot { position: absolute; left: 50%; bottom: var(--s-6); transform: translateX(-50%); max-width: calc(100% - 2 * var(--s-6)); }
+.kanban-undo { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: var(--r-card); box-shadow: var(--shadow-pop); }
+.kanban-undo-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.kanban-undo button { flex: none; }
 
 /* ---- Adicionar ---- */
 .kanban-lane-foot { margin-top: var(--s-2); }
@@ -183,6 +169,7 @@ button.kanban-add:hover {
   gap: var(--s-2);
 }
 .kanban-form input,
+.kanban-form select,
 .kanban-form textarea {
   width: 100%;
   box-sizing: border-box;

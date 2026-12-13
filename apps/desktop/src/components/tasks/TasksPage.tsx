@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import "./tasks.css";
 import { Icon } from "../common/Icon";
 import {
@@ -7,6 +7,7 @@ import {
   loadTasks,
   moveTask,
   removeTask,
+  restoreTask,
   saveTasks,
   tasksInLane,
   updateTask,
@@ -20,9 +21,7 @@ export function TasksPage() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overLane, setOverLane] = useState<Lane | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState("");
-  // Guarda o card em edição para evitar que o blur salve depois de Enter/Esc.
-  const editingRef = useRef<string | null>(null);
+  const [removed, setRemoved] = useState<{ task: Task; index: number } | null>(null);
 
   useEffect(() => {
     saveTasks(tasks);
@@ -38,24 +37,35 @@ export function TasksPage() {
     setTasks((prev) => moveTask(prev, id, lane, beforeId));
   };
 
-  const startEdit = (task: Task) => {
-    editingRef.current = task.id;
-    setEditingId(task.id);
-    setEditDraft(task.title);
+  /** Fecha o formulário e, após renderizar, devolve o foco ao botão que o abriu. */
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!refocus.current) return;
+    document.getElementById(refocus.current)?.focus();
+    refocus.current = null;
+  });
+  const closeEdit = (id: string) => { refocus.current = `edit-${id}`; setEditingId(null); };
+  const closeAdd = (lane: Lane) => { refocus.current = `add-${lane}`; setAddingLane(null); };
+
+  const saveEdit = (task: Task, v: CardValues) => {
+    setTasks((prev) => {
+      const next = updateTask(prev, task.id, { title: v.title, description: v.description });
+      return v.lane === task.lane ? next : moveTask(next, task.id, v.lane);
+    });
+    closeEdit(task.id);
   };
 
-  const commitEdit = () => {
-    const id = editingRef.current;
-    if (!id) return;
-    editingRef.current = null;
-    setEditingId(null);
-    const title = editDraft;
-    setTasks((prev) => updateTask(prev, id, { title }));
+  const remove = (task: Task) => {
+    setRemoved({ task, index: tasks.indexOf(task) });
+    setTasks((prev) => removeTask(prev, task.id));
+    refocus.current = "undo-remove";
   };
 
-  const cancelEdit = () => {
-    editingRef.current = null;
-    setEditingId(null);
+  const undoRemove = () => {
+    if (!removed) return;
+    setTasks((prev) => restoreTask(prev, removed.task, removed.index));
+    refocus.current = `edit-${removed.task.id}`;
+    setRemoved(null);
   };
 
   const total = tasks.length;
@@ -64,9 +74,9 @@ export function TasksPage() {
     <div className="kanban">
       <header className="kanban-header">
         <Icon name="tasks" size={20} className="kanban-header-icon" />
-        <h1 className="kanban-title">Tasks</h1>
+        <h1 className="kanban-title">Tarefas</h1>
         <span className="kanban-subtitle">
-          {total} {total === 1 ? "card" : "cards"}
+          {total} {total === 1 ? "tarefa" : "tarefas"}
         </span>
       </header>
 
@@ -92,13 +102,13 @@ export function TasksPage() {
             >
               <header className="kanban-lane-head">
                 <h2 className="kanban-lane-title">{lane.title}</h2>
-                <span className="kanban-count" aria-label={`${laneTasks.length} cards`}>
+                <span className="kanban-count" aria-label={`${laneTasks.length} ${laneTasks.length === 1 ? "tarefa" : "tarefas"}`}>
                   {laneTasks.length}
                 </span>
               </header>
 
               <div className="kanban-cards">
-                {laneTasks.length === 0 && <p className="kanban-empty">Nenhum card</p>}
+                {laneTasks.length === 0 && <p className="kanban-empty">Nenhuma tarefa</p>}
                 {laneTasks.map((task) => (
                   <article
                     key={task.id}
@@ -120,59 +130,49 @@ export function TasksPage() {
                     onDrop={(e) => handleDrop(lane.id, task.id, e)}
                   >
                     {editingId === task.id ? (
-                      <input
-                        className="kanban-card-edit"
-                        aria-label="Título do card"
-                        autoFocus
-                        value={editDraft}
-                        onChange={(e) => setEditDraft(e.target.value)}
-                        onBlur={commitEdit}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            commitEdit();
-                          } else if (e.key === "Escape") {
-                            e.preventDefault();
-                            cancelEdit();
-                          }
-                        }}
+                      <CardForm
+                        initial={task}
+                        onCancel={() => closeEdit(task.id)}
+                        onSubmit={(v) => saveEdit(task, v)}
                       />
                     ) : (
-                      <h3
-                        className="kanban-card-title"
-                        title="Duplo clique para editar"
-                        onDoubleClick={() => startEdit(task)}
-                      >
-                        {task.title}
-                      </h3>
+                      <>
+                        <h3 className="kanban-card-title">{task.title}</h3>
+                        {task.description && <p className="kanban-card-desc">{task.description}</p>}
+                        <div className="kanban-card-actions">
+                          <button
+                            type="button" id={`edit-${task.id}`} title="Editar ou mover"
+                            aria-label={`Editar ou mover ${task.title}`} onClick={() => setEditingId(task.id)}
+                          >
+                            <Icon name="pencil" size={14} />
+                          </button>
+                          <button
+                            type="button" className="kanban-card-delete" title="Excluir"
+                            aria-label={`Excluir ${task.title}`} onClick={() => remove(task)}
+                          >
+                            <Icon name="trash" size={14} />
+                          </button>
+                        </div>
+                      </>
                     )}
-                    {task.description && <p className="kanban-card-desc">{task.description}</p>}
-                    <button
-                      type="button"
-                      className="kanban-card-delete"
-                      aria-label="Excluir card"
-                      title="Excluir card"
-                      onClick={() => setTasks((prev) => removeTask(prev, task.id))}
-                    >
-                      <Icon name="trash" size={14} />
-                    </button>
                   </article>
                 ))}
               </div>
 
               <div className="kanban-lane-foot">
                 {addingLane === lane.id ? (
-                  <NewCardForm
-                    onCancel={() => setAddingLane(null)}
-                    onSubmit={(title, description) => {
-                      setTasks((prev) => addTask(prev, { title, description, lane: lane.id }));
-                      setAddingLane(null);
+                  <CardForm
+                    initial={{ lane: lane.id }}
+                    onCancel={() => closeAdd(lane.id)}
+                    onSubmit={(v) => {
+                      setTasks((prev) => addTask(prev, v));
+                      closeAdd(lane.id);
                     }}
                   />
                 ) : (
-                  <button type="button" className="kanban-add" onClick={() => setAddingLane(lane.id)}>
+                  <button type="button" id={`add-${lane.id}`} className="kanban-add" onClick={() => setAddingLane(lane.id)}>
                     <Icon name="plus" size={14} />
-                    <span>Adicionar card</span>
+                    <span>Adicionar tarefa</span>
                   </button>
                 )}
               </div>
@@ -180,70 +180,58 @@ export function TasksPage() {
           );
         })}
       </div>
+      <div className="kanban-undo-slot" role="status">
+        {removed && (
+          <div className="kanban-undo">
+            <span className="kanban-undo-text">“{removed.task.title}” excluída</span>
+            <button type="button" id="undo-remove" className="frosted" onClick={undoRemove}>Desfazer</button>
+            <button type="button" className="pane-btn" aria-label="Dispensar aviso" onClick={() => setRemoved(null)}>
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function NewCardForm({
-  onSubmit,
-  onCancel,
-}: {
-  onSubmit: (title: string, description: string) => void;
-  onCancel: () => void;
+interface CardValues { title: string; description: string; lane: Lane }
+
+/** Cria ou edita uma tarefa. Na edição, a raia também pode ser trocada (alternativa a arrastar). */
+function CardForm({ initial, onSubmit, onCancel }: {
+  initial: Task | { lane: Lane }; onSubmit: (v: CardValues) => void; onCancel: () => void;
 }) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-
-  const submit = () => {
-    if (!title.trim()) return;
-    onSubmit(title, description);
-  };
-
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onCancel();
-    }
-  };
+  const editing = "id" in initial ? initial : null;
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [description, setDescription] = useState(editing?.description ?? "");
+  const [lane, setLane] = useState(initial.lane);
 
   return (
     <form
       className="kanban-form"
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        if (title.trim()) onSubmit({ title, description, lane });
       }}
-      onKeyDown={onKeyDown}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onCancel();
+      }}
     >
-      <input
-        className="kanban-form-title"
-        aria-label="Título do card"
-        placeholder="Título"
-        autoFocus
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            submit();
-          }
-        }}
-      />
+      <input aria-label="Título da tarefa" placeholder="Título" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
       <textarea
-        className="kanban-form-desc"
-        aria-label="Descrição do card"
-        placeholder="Descrição (opcional)"
-        rows={3}
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
+        aria-label="Descrição da tarefa" placeholder="Descrição (opcional)" rows={3}
+        value={description} onChange={(e) => setDescription(e.target.value)}
       />
+      {editing && (
+        <select aria-label="Raia" value={lane} onChange={(e) => setLane(e.target.value as Lane)}>
+          {LANES.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+        </select>
+      )}
       <div className="kanban-form-actions">
-        <button type="button" className="ghost" onClick={onCancel}>
-          Cancelar
-        </button>
-        <button type="submit" className="kanban-btn" disabled={!title.trim()}>
-          Adicionar
-        </button>
+        <button type="button" className="ghost" onClick={onCancel}>Cancelar</button>
+        <button type="submit" className="kanban-btn" disabled={!title.trim()}>{editing ? "Salvar" : "Adicionar"}</button>
       </div>
     </form>
   );

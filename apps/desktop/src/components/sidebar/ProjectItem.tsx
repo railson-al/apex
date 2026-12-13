@@ -87,7 +87,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
                   title={w.path}
                 >
                   <Icon name="branch" size={13} className="wt-icon" />
-                  <span className="label">{w.branch ?? "(detached)"}{w.is_main ? <span className="muted"> · principal</span> : null}</span>
+                  <span className="label">{w.branch ?? "HEAD destacado"}{w.is_main ? <span className="muted"> · principal</span> : null}</span>
                   <StatusIcon status={status} />
                   {!w.is_main && (
                     <span className="item-actions">
@@ -107,7 +107,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
                 onKeyDown={(e) => { if (e.key === "Enter") void addWorktree(); if (e.key === "Escape") setAdding(false); }} />
             </li>
           )}
-          {(err || wts.error) && <li className="error">{err ?? wts.error}</li>}
+          {(err || wts.error) && <li><div className="error" role="alert">{err ?? wts.error}</div></li>}
         </ul>
       )}
     </li>

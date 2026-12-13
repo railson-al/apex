@@ -38,6 +38,7 @@ const PATHS = {
   restore: "M8.5 8.5h10v10h-10zM5.5 15.5v-10h10",
   home: "M4 10.5L12 4l8 6.5V19.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z",
   tasks: "M4 4.5h16v15H4zM8 9l1.5 1.5L12 8M14.5 9.5H17M8 15l1.5 1.5L12 14M14.5 15.5H17",
+  pencil: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5.5M14 11v5.5",
 } as const;
 
@@ -50,6 +51,9 @@ export const PROJECT_ICONS: IconName[] = [
 
 /** Cores de ícone de projeto (derivadas da paleta). */
 export const PROJECT_COLORS = ["#9cb4e8", "#5266eb", "#a78bfa", "#7fd1a8", "#5ec8c8", "#e8c27c", "#ef8a95", "#ededf3"];
+
+/** Cor de projeto com contraste nos dois temas (no claro, `--tint` a escurece). */
+export const projectInk = (color: string) => `color-mix(in srgb, ${color} var(--tint), var(--text))`;
 
 export function Icon({ name, size = 16, color, className, label }: {
   name: IconName; size?: number; color?: string; className?: string; label?: string;
