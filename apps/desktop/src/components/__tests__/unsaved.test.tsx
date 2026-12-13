@@ -40,7 +40,7 @@ afterEach(() => { setDirty("x", false); confirmDiscard(); vi.restoreAllMocks(); 
 describe("edições não salvas", () => {
   it("abrem ao lado do chat e sobrevivem à troca de aba", async () => {
     render(<Workspace />);
-    await userEvent.click(screen.getByRole("tab", { name: "Explorer" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
     await userEvent.click(await screen.findByText("a.txt"));
     const ed = await screen.findByLabelText("editor");
     expect(screen.getByText("chat")).toBeInTheDocument(); // split: chat continua visível
@@ -53,7 +53,7 @@ describe("edições não salvas", () => {
   it("pede confirmação ao trocar de arquivo e mantém o atual se recusado", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<Workspace />);
-    await userEvent.click(screen.getByRole("tab", { name: "Explorer" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
     await userEvent.click(await screen.findByText("a.txt"));
     await userEvent.type(await screen.findByLabelText("editor"), "!");
     await userEvent.click(screen.getByText("b.txt"));

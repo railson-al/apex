@@ -84,7 +84,7 @@ describe("ChatPanel", () => {
 
     render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, id: "t2", agent: "opencode" }} /></ApiProvider>);
     await userEvent.click(screen.getByLabelText("Modelo"));
-    expect(screen.queryByRole("radiogroup", { name: "Effort" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Esforço" })).toBeNull();
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByLabelText("Modo de operação"));
     expect(screen.queryByRole("menuitemradio", { name: "Aprovar por mim" })).toBeNull();
@@ -305,7 +305,7 @@ describe("TitleBar", () => {
     render(<TitleBar left={false} right onToggleLeft={onLeft} onToggleRight={() => {}} leftDisabled />);
     const btn = screen.getByRole("button", { name: "Expandir barra lateral esquerda" });
     expect(btn).toBeDisabled();
-    expect(btn).toHaveAttribute("title", "Painel de projetos disponível na Home");
+    expect(btn).toHaveAttribute("title", "Painel de projetos disponível no Início");
     await userEvent.click(btn);
     expect(onLeft).not.toHaveBeenCalled();
   });
@@ -315,8 +315,8 @@ describe("TitleBar", () => {
     render(<TitleBar left right={false} onToggleLeft={() => {}} onToggleRight={onRight} rightDisabled />);
     const btn = screen.getByRole("button", { name: "Mostrar barra lateral direita" });
     expect(btn).toBeDisabled();
-    expect(btn).toHaveAttribute("title", "Painel lateral disponível na Home");
-    expect(btn).toHaveAttribute("data-tip", "Painel lateral disponível na Home");
+    expect(btn).toHaveAttribute("title", "Painel lateral disponível no Início");
+    expect(btn).toHaveAttribute("data-tip", "Painel lateral disponível no Início");
     await userEvent.click(btn);
     expect(onRight).not.toHaveBeenCalled();
   });

@@ -251,7 +251,7 @@ export function RunOptionsBar({ agent, value, onChange, disabled, context }: {
         footer={efforts.length > 0 ? () => (
           <div className="menu-section">
             <div className="menu-section-title">Esforço</div>
-            <div className="segmented" role="radiogroup" aria-label="Effort">
+            <div className="segmented" role="radiogroup" aria-label="Esforço">
               {efforts.map((e) => (
                 <button
                   key={e.value} type="button" role="radio" aria-checked={e.value === value.effort}

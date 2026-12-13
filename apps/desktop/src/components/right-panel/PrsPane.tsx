@@ -15,7 +15,7 @@ export function PrsPane({ root }: { root: string }) {
         actions={<button className="pane-btn" onClick={() => prs.reload()} aria-label="Atualizar PRs" data-tip="Atualizar"><Icon name="refresh" size={15} /></button>}
       />
       {prs.loading && !prs.data && <p className="pane-empty">Carregando…</p>}
-      {prs.error && <div className="error">{prs.error}</div>}
+      {prs.error && <div className="error" role="alert">{prs.error}</div>}
       {prs.data?.length === 0 && (
         <div className="pane-blank"><Icon name="git-pr" size={22} /><p>Nenhum PR aberto.</p></div>
       )}
@@ -24,7 +24,7 @@ export function PrsPane({ root }: { root: string }) {
           <li key={p.number} className="pr-card">
             <span className={`pr-icon ${p.is_draft ? "draft" : "open"}`}><Icon name="git-pr" size={15} /></span>
             <div className="pr-body">
-              <span className="pr-title">{p.title}</span>
+              <a className="pr-title" href={p.url}>{p.title}</a>
               <span className="pr-meta">
                 <span className="muted">#{p.number}</span>
                 <span className="chip"><Icon name="git-branch" size={11} />{p.head_ref}</span>

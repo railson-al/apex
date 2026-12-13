@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { memo, useEffect, useRef, useState } from "react";
+import { Markdown } from "./Markdown";
 import { useApi } from "../../lib/api";
 import { M, type AgentEvent, type Message, type Thread, type Worktree } from "../../lib/protocol";
 import { RunOptionsBar, loadRunOptions, saveRunOptions } from "./RunOptionsBar";
@@ -14,10 +14,6 @@ export function ChatPanel({ thread }: { thread: Thread }) {
   const api = useApi();
   const msgs = useAsync(() => api.call<Message[]>(M.THREAD_MESSAGES, { id: thread.id }), [api, thread.id]);
   const [live, setLive] = useState<LiveItem[]>([]);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [opts, setOpts] = useState(() => loadRunOptions(thread.id, thread.agent));
-  useEffect(() => setOpts(loadRunOptions(thread.id, thread.agent)), [thread.id, thread.agent]);
   const bottom = useRef<HTMLDivElement>(null);
   const running = thread.state === "running";
 
@@ -47,24 +43,23 @@ export function ChatPanel({ thread }: { thread: Thread }) {
   // descarta-o; o histórico persistido é recarregado na reconexão.
   useEffect(() => api.onConnection((c) => { if (!c.connected) setLive([]); }), [api]);
 
-  useEffect(() => {
+  // acompanha o fim da conversa só se o usuário já estiver nele
+  const stick = useRef(true);
+  const [unread, setUnread] = useState(false);
+  const jump = () => {
+    stick.current = true;
+    setUnread(false);
     bottom.current?.scrollIntoView?.({ block: "end" });
+  };
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (stick.current) setUnread(false);
+  };
+  useEffect(() => {
+    if (stick.current) jump();
+    else if (live.length) setUnread(true);
   }, [msgs.data, live]);
-
-  async function send() {
-    const t = text.trim();
-    if (!t || running || sending) return;
-    setSending(true);
-    try {
-      const m = await api.call<Message>(M.THREAD_SEND, { id: thread.id, text: t, options: opts });
-      msgs.setData((d) => [...(d ?? []), m]);
-      setText("");
-    } catch (e) {
-      setLive((l) => [...l, { kind: "error", content: String(e) }]);
-    } finally {
-      setSending(false);
-    }
-  }
 
   const items = [
     ...(msgs.data ?? []).map((m) => ({ role: m.role, content: m.content })),
@@ -73,7 +68,7 @@ export function ChatPanel({ thread }: { thread: Thread }) {
 
   return (
     <div className="chat">
-      <div className="messages" aria-live="polite">
+      <div className="messages" aria-live="polite" onScroll={onScroll}>
         <div className="chat-column">
           {msgs.data && !items.length && !running && (
             <div className="chat-empty">
@@ -91,35 +86,71 @@ export function ChatPanel({ thread }: { thread: Thread }) {
           <div ref={bottom} />
         </div>
       </div>
-      <div className="composer-wrap">
-        <div className="composer">
-          <textarea
-            aria-label="Mensagem"
-            rows={1}
-            placeholder={`Pergunte ao ${AGENT_META[thread.agent].name} ou peça uma mudança…`}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
-            }}
-          />
-          {running ? (
-            <button className="send-btn stop" title="Parar" onClick={() => api.call(M.THREAD_CANCEL, { id: thread.id })}>
-              <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" /></svg><span className="sr-only">Parar</span>
-            </button>
-          ) : (
-            <button className="send-btn" title="Enviar (Enter)" onClick={send} disabled={!text.trim() || sending}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg><span className="sr-only">Enviar</span>
-            </button>
-          )}
-          <RunOptionsBar
-            agent={thread.agent}
-            value={opts}
-            disabled={running}
-            onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
-            context={<WorkspaceChip thread={thread} />}
-          />
-        </div>
+      <Composer
+        thread={thread} unread={unread} onJump={jump}
+        onSent={(m) => { stick.current = true; msgs.setData((d) => [...(d ?? []), m]); }}
+        onError={(e) => setLive((l) => [...l, { kind: "error", content: e }])}
+      />
+    </div>
+  );
+}
+
+/** Campo de mensagem. O rascunho vive aqui para digitar não re-renderizar a conversa. */
+function Composer({ thread, unread, onJump, onSent, onError }: {
+  thread: Thread; unread: boolean; onJump: () => void; onSent: (m: Message) => void; onError: (e: string) => void;
+}) {
+  const api = useApi();
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [opts, setOpts] = useState(() => loadRunOptions(thread.id, thread.agent));
+  useEffect(() => setOpts(loadRunOptions(thread.id, thread.agent)), [thread.id, thread.agent]);
+  const running = thread.state === "running";
+
+  async function send() {
+    const t = text.trim();
+    if (!t || running || sending) return;
+    setSending(true);
+    try {
+      const m = await api.call<Message>(M.THREAD_SEND, { id: thread.id, text: t, options: opts });
+      onSent(m);
+      setText("");
+    } catch (e) {
+      onError(String(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="composer-wrap">
+      {unread && <button type="button" className="frosted jump-btn" onClick={onJump}>Novas mensagens ↓</button>}
+      <div className="composer">
+        <textarea
+          aria-label="Mensagem"
+          rows={1}
+          placeholder={`Pergunte ao ${AGENT_META[thread.agent].name} ou peça uma mudança…`}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
+          }}
+        />
+        {running ? (
+          <button className="send-btn stop" title="Parar" onClick={() => api.call(M.THREAD_CANCEL, { id: thread.id })}>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" /></svg><span className="sr-only">Parar</span>
+          </button>
+        ) : (
+          <button className="send-btn" title="Enviar (Enter)" onClick={send} disabled={!text.trim() || sending}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg><span className="sr-only">Enviar</span>
+          </button>
+        )}
+        <RunOptionsBar
+          agent={thread.agent}
+          value={opts}
+          disabled={running}
+          onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
+          context={<WorkspaceChip thread={thread} />}
+        />
       </div>
     </div>
   );
@@ -184,10 +215,10 @@ function ToolGroup({ items }: { items: Item[] }) {
   );
 }
 
-function MessageView({ role, content }: { role: string; content: string }) {
+const MessageView = memo(function MessageView({ role, content }: { role: string; content: string }) {
   return (
     <div className={`msg ${role}`}>
-      {role === "assistant" ? <ReactMarkdown>{content}</ReactMarkdown> : <p>{content}</p>}
+      {role === "assistant" ? <Markdown>{content}</Markdown> : <p>{content}</p>}
     </div>
   );
-}
+});

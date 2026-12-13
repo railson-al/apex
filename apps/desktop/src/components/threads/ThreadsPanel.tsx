@@ -74,12 +74,12 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
   return (
     <div className="threads">
       <div className="thread-tabs">
-        <div className="thread-tabs-scroll" role="tablist">
+        <div className="thread-tabs-scroll" role="group" aria-label="Threads">
         {threads.data?.map((t) => (
           <div key={t.id} className={`thread-tab ${t.id === activeId ? "active" : ""}`}>
-            <button role="tab" aria-selected={t.id === activeId} className="tab-select" onClick={() => setActiveId(t.id)}>
+            <button aria-current={t.id === activeId || undefined} className="tab-select" onClick={() => setActiveId(t.id)}>
             <span className={`dot ${t.state === "running" ? "busy" : t.state === "error" ? "warn" : "on"}`} />
-            <span className="agent-badge" title={AGENT_META[t.agent].name}><AgentIcon agent={t.agent} size={13} /><span className="sr-only">{t.agent}</span></span>
+            <span className="agent-badge" title={AGENT_META[t.agent].name}><AgentIcon agent={t.agent} size={13} /><span className="sr-only">{AGENT_META[t.agent].name}</span></span>
             <span className="label">{t.title}</span>
             </button>
             <button className="ghost" onClick={() => void remove(t)} aria-label={`Apagar thread ${t.title}`}>×</button>
@@ -102,7 +102,7 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
           <button className="frosted" onClick={create}>+ Thread</button>
         </div>
       </div>
-      {(err || threads.error) && <div className="error">{err ?? threads.error}</div>}
+      {(err || threads.error) && <div className="error" role="alert">{err ?? threads.error}</div>}
       {active ? <ChatPanel key={active.id} thread={active} /> : <div className="empty"><p>Crie uma thread para conversar com um agente nesta worktree.</p></div>}
     </div>
   );

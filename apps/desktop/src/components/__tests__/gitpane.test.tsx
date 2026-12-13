@@ -35,8 +35,8 @@ describe("RightPanel", () => {
     const { api } = mockApi({});
     render(<ApiProvider api={api}><RightPanel root={null} /></ApiProvider>);
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Git", "Explorer", "Terminal", "Pull requests"]);
+    expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Git", "Arquivos", "Terminal", "Pull requests"]);
     expect(tabs.every((t) => t.textContent === "")).toBe(true);
-    expect(tabs.map((t) => t.getAttribute("data-tip"))).toEqual(["Git", "Explorer", "Terminal", "Pull requests"]);
+    expect(tabs.map((t) => t.getAttribute("data-tip"))).toEqual(["Git", "Arquivos", "Terminal", "Pull requests"]);
   });
 });

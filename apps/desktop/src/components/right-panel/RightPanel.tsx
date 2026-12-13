@@ -1,18 +1,30 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState, type KeyboardEvent } from "react";
 import { Icon, type IconName } from "../common/Icon";
 import { GitPane } from "./GitPane";
 import { ExplorerPane } from "./ExplorerPane";
-import { TerminalPane } from "./TerminalPane";
 import { PrsPane } from "./PrsPane";
+
+// xterm só é baixado quando o terminal é aberto
+const TerminalPane = lazy(() => import("./TerminalPane").then((m) => ({ default: m.TerminalPane })));
 
 type Tab = "git" | "explorer" | "terminal" | "prs";
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: "git", label: "Git", icon: "git-branch" },
-  { id: "explorer", label: "Explorer", icon: "files" },
+  { id: "explorer", label: "Arquivos", icon: "files" },
   { id: "terminal", label: "Terminal", icon: "terminal" },
   { id: "prs", label: "Pull requests", icon: "git-pr" },
 ];
+
+/** Setas movem o foco entre as abas; Enter/Espaço ativam (abrir o terminal rouba o foco). */
+function onTabKey(e: KeyboardEvent<HTMLElement>) {
+  const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'));
+  const i = tabs.indexOf(document.activeElement as HTMLElement);
+  const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (i < 0 || to === undefined) return;
+  e.preventDefault();
+  tabs[(to + tabs.length) % tabs.length].focus();
+}
 
 export function RightPanel({ root }: { root: string | null }) {
   const [tab, setTab] = useState<Tab>("git");
@@ -22,30 +34,32 @@ export function RightPanel({ root }: { root: string | null }) {
 
   return (
     <aside className="right">
-      <nav className="rail" role="tablist" aria-label="Painel lateral">
+      <div className="rail" role="tablist" aria-label="Painel lateral" onKeyDown={onTabKey}>
         {TABS.map((t) => (
           <button
-            key={t.id} role="tab" aria-selected={tab === t.id} aria-label={t.label} data-tip={t.label}
+            key={t.id} id={`right-tab-${t.id}`} role="tab" aria-selected={tab === t.id} aria-controls="right-tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-label={t.label} data-tip={t.label}
             className={`rail-btn ${tab === t.id ? "active" : ""}`} onClick={() => setTab(t.id)}
           >
             <Icon name={t.icon} size={17} />
           </button>
         ))}
-      </nav>
-      {!root ? (
-        <div className="empty"><p>Selecione uma worktree.</p></div>
-      ) : (
-        <div className="right-body">
+      </div>
+      <div className="right-body" id="right-tabpanel" role="tabpanel" aria-labelledby={`right-tab-${tab}`}>
+        {!root ? <div className="empty"><p>Selecione uma worktree.</p></div> : (
+        <>
           {tab === "git" && <GitPane key={root} root={root} />}
           {tab === "explorer" && <ExplorerPane key={root} root={root} />}
           {tab === "prs" && <PrsPane key={root} root={root} />}
           {(tab === "terminal" || termMounted) && (
             <div className="tab-pane" hidden={tab !== "terminal"}>
-              <TerminalPane key={root} root={root} active={tab === "terminal"} />
+              <Suspense fallback={<p className="pane-empty">Carregando…</p>}>
+                <TerminalPane key={root} root={root} active={tab === "terminal"} />
+              </Suspense>
             </div>
           )}
-        </div>
-      )}
+        </>
+        )}
+      </div>
     </aside>
   );
 }

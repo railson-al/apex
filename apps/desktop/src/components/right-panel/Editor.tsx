@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { asafEditorTheme } from "../../lib/editorTheme";
+import { useTheme } from "../../lib/theme";
+import { EditorView } from "@codemirror/view";
 import { languages } from "@codemirror/language-data";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
 import { useApi } from "../../lib/api";
@@ -35,7 +37,11 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
   const dirtyKey = `${root}:${path}`;
   useEffect(() => setDirty(dirtyKey, dirty), [dirtyKey, dirty]);
   useEffect(() => () => setDirty(dirtyKey, false), [dirtyKey]);
-  const extensions = useMemo(() => (lang ? [lang] : []), [lang]);
+  const theme = useTheme();
+  const extensions = useMemo(
+    () => [EditorView.contentAttributes.of({ "aria-label": `Editor: ${path}` }), ...(lang ? [lang] : [])],
+    [lang, path],
+  );
 
   async function save() {
     if (original === null) return;
@@ -66,9 +72,9 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
         <button className="save-btn" onClick={save} disabled={!dirty} title="Salvar (Ctrl+S)">Salvar</button>
         <button className="pane-btn" onClick={close} aria-label="Fechar arquivo" data-tip="Fechar"><Icon name="close" size={14} /></button>
       </div>
-      {err && <div className="error">{err}</div>}
+      {err && <div className="error" role="alert">{err}</div>}
       {original !== null && (
-        <CodeMirror value={value} onChange={setValue} theme={asafEditorTheme} extensions={extensions} height="100%" className="cm" />
+        <CodeMirror value={value} onChange={setValue} theme={asafEditorTheme[theme]} extensions={extensions} height="100%" className="cm" />
       )}
     </div>
   );

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../../lib/api";
+import { applyTheme } from "../../lib/theme";
+import { AGENT_META } from "./AgentIcon";
 import { Modal } from "./Modal";
 import { AGENTS, M, type AgentKind, type Settings } from "../../lib/protocol";
 
@@ -15,7 +17,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     if (!s) return;
     try {
       await api.call(M.SETTINGS_SET, s);
-      document.documentElement.dataset.theme = s.theme;
+      applyTheme(s.theme);
       onClose();
     } catch (e) {
       setErr(String(e));
@@ -24,12 +26,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="Configurações" onClose={onClose}>
-        {err && <div className="error">{err}</div>}
+        {err && <div className="error" role="alert">{err}</div>}
         {s && (
           <>
             <label>Agente padrão
               <select value={s.default_agent} onChange={(e) => setS({ ...s, default_agent: e.target.value as AgentKind })}>
-                {AGENTS.map((a) => <option key={a}>{a}</option>)}
+                {AGENTS.map((a) => <option key={a} value={a}>{AGENT_META[a].name}</option>)}
               </select>
             </label>
             <label>Tema

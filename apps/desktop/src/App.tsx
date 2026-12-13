@@ -11,12 +11,19 @@ import { confirmDiscard } from "./lib/unsaved";
 import { installTauriCloseGuard } from "./lib/closeGuard";
 import { installActivity } from "./lib/activity";
 import { useApi } from "./lib/api";
+import { useAsync } from "./hooks/useAsync";
+import { M, type Settings } from "./lib/protocol";
+import { applyTheme } from "./lib/theme";
 import { OpenFileProvider } from "./lib/openFile";
 import { EditorSplit } from "./components/right-panel/EditorSplit";
 import { TitleBar } from "./components/common/TitleBar";
 
 export default function App() {
   const api = useApi();
+  // tema salvo no daemon (useAsync tenta de novo quando a conexão volta)
+  const settings = useAsync(() => api.call<Settings>(M.SETTINGS_GET), [api]);
+  const theme = settings.data?.theme;
+  useEffect(() => { if (theme) applyTheme(theme); }, [theme]);
   const [sel, setSel] = useState<Selection | null>(null);
   // thread a abrir no painel central (ex.: criada pelo diálogo "Nova thread")
   const [focus, setFocus] = useState<{ id: string } | null>(null);
@@ -84,9 +91,12 @@ export default function App() {
         {view === "tasks" ? (
           <div className="tasks-slot"><TasksPage /></div>
         ) : (
+          <>
+          <h1 className="sr-only">Início</h1>
           <EditorSplit root={sel?.worktree ?? null}>
             {sel ? <ThreadsPanel key={sel.worktree} selection={sel} focus={focus} /> : <Empty />}
           </EditorSplit>
+          </>
         )}
       </main>
       {/* escondido (não desmontado) para não perder a sessão do terminal */}

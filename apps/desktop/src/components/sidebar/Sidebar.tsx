@@ -63,7 +63,7 @@ export function Sidebar({ selection, onSelect }: {
             </button>
           )}
         </header>
-        {(err || projects.error) && <div className="error">{err ?? projects.error}</div>}
+        {(err || projects.error) && <div className="error" role="alert">{err ?? projects.error}</div>}
         {projects.data?.length === 0 && <p className="muted small hint">Nenhum projeto ainda. Use “Novo projeto” para importar uma pasta.</p>}
         <ul className="tree">
           {projects.data?.map((p) => (

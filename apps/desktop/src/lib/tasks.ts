@@ -4,10 +4,10 @@ export type Lane = "backlog" | "todo" | "in_progress" | "review" | "done";
 
 export const LANES: { id: Lane; title: string }[] = [
   { id: "backlog", title: "Backlog" },
-  { id: "todo", title: "To do" },
-  { id: "in_progress", title: "In progress" },
-  { id: "review", title: "Review" },
-  { id: "done", title: "Done" },
+  { id: "todo", title: "A fazer" },
+  { id: "in_progress", title: "Em andamento" },
+  { id: "review", title: "Em revisão" },
+  { id: "done", title: "Concluído" },
 ];
 
 export interface Task {
@@ -96,6 +96,11 @@ export function updateTask(tasks: Task[], id: string, patch: TaskPatch): Task[] 
 
 export function removeTask(tasks: Task[], id: string): Task[] {
   return tasks.filter((t) => t.id !== id);
+}
+
+/** Desfaz uma exclusão: devolve o card à posição que tinha. */
+export function restoreTask(tasks: Task[], task: Task, index: number): Task[] {
+  return [...tasks.slice(0, index), task, ...tasks.slice(index)];
 }
 
 function isTask(value: unknown): value is Task {
