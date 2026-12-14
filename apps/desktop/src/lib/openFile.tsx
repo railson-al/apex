@@ -15,12 +15,12 @@ const OpenFileCtx = createContext<Ctx | null>(null);
 /** Arquivo aberto no editor em split, ao lado do chat. */
 export function OpenFileProvider({ children }: { children: ReactNode }) {
   const [file, setFile] = useState<OpenFile | null>(null);
-  const open = (root: string, path: string) => {
+  const open = async (root: string, path: string) => {
     if (file && file.root === root && file.path === path) return;
-    if (!confirmDiscard()) return;
+    if (!(await confirmDiscard())) return;
     setFile({ root, path });
   };
-  return <OpenFileCtx.Provider value={{ file, open, close: () => setFile(null) }}>{children}</OpenFileCtx.Provider>;
+  return <OpenFileCtx.Provider value={{ file, open: (root, path) => void open(root, path), close: () => setFile(null) }}>{children}</OpenFileCtx.Provider>;
 }
 
 export function useOpenFile(): Ctx {

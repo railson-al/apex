@@ -7,7 +7,7 @@ import { languages } from "@codemirror/language-data";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
 import { useApi } from "../../lib/api";
 import { M } from "../../lib/protocol";
-import { setDirty } from "../../lib/unsaved";
+import { confirmDiscard, setDirty } from "../../lib/unsaved";
 import { Icon } from "../common/Icon";
 
 /** Editor de um arquivo. Monte com `key={root + path}` para isolar estado por arquivo. */
@@ -54,8 +54,8 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
     }
   }
 
-  function close() {
-    if (dirty && !confirm(`Descartar alterações em ${path}?`)) return;
+  async function close() {
+    if (dirty && !(await confirmDiscard({ body: `As alterações não salvas em ${path} serão perdidas.` }))) return;
     setDirty(dirtyKey, false);
     onClose();
   }
@@ -70,7 +70,7 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
         </span>
         {dirty && <span className="dirty-dot" title="Alterações não salvas" />}
         <button className="save-btn" onClick={save} disabled={!dirty} title="Salvar (Ctrl+S)">Salvar</button>
-        <button className="pane-btn" onClick={close} aria-label="Fechar arquivo" data-tip="Fechar"><Icon name="close" size={14} /></button>
+        <button className="pane-btn" onClick={() => void close()} aria-label="Fechar arquivo" data-tip="Fechar"><Icon name="close" size={14} /></button>
       </div>
       {err && <div className="error" role="alert">{err}</div>}
       {original !== null && (

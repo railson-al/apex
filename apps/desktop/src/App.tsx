@@ -5,6 +5,7 @@ import { TasksPage } from "./components/tasks/TasksPage";
 import { ThreadsPanel } from "./components/threads/ThreadsPanel";
 import { RightPanel } from "./components/right-panel/RightPanel";
 import { ConnectionBanner } from "./components/common/ConnectionBanner";
+import { ConfirmHost } from "./components/common/ConfirmHost";
 import { Footer } from "./components/footer/Footer";
 import type { Selection } from "./lib/selection";
 import { confirmDiscard } from "./lib/unsaved";
@@ -36,10 +37,10 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem(VIEW_KEY, view); } catch { /* sem storage: só nesta sessão */ }
   }, [view]);
-  const changeView = (next: View) => {
+  const changeView = async (next: View) => {
     if (next === view) return;
     // sair da Home desmonta o editor: pede confirmação se houver alterações não salvas
-    if (view === "home" && !confirmDiscard("Há alterações não salvas no editor. Descartar?")) return;
+    if (view === "home" && !(await confirmDiscard())) return;
     setView(next);
   };
   // o painel de projetos pertence só à Home; em Tasks ele some (panes.left é preservado)
@@ -65,6 +66,7 @@ export default function App() {
   return (
     <>
     <ConnectionBanner />
+    <ConfirmHost />
     <OpenFileProvider>
     <div className="app-shell">
     <TitleBar
@@ -74,12 +76,12 @@ export default function App() {
       onToggleRight={() => setPanes((p) => ({ ...p, right: !p.right }))}
     />
     <div className={`layout ${showPanel ? "" : "no-left"} ${showRight ? "" : "no-right"}`}>
-      <NavRail view={view} onView={changeView} />
+      <NavRail view={view} onView={(v) => void changeView(v)} />
       {view === "home" && (
         <Sidebar
           selection={sel}
-          onSelect={(next, threadId) => {
-            if (next?.worktree !== sel?.worktree && view === "home" && !confirmDiscard("Há alterações não salvas no editor desta worktree. Descartar?")) return;
+          onSelect={async (next, threadId) => {
+            if (next?.worktree !== sel?.worktree && view === "home" && !(await confirmDiscard())) return;
             setSel(next);
             setFocus(threadId ? { id: threadId } : null);
             // escolher projeto/thread no painel leva de volta à Home

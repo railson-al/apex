@@ -9,9 +9,10 @@ export interface ClosableWindow {
  * Ao fechar a janela com alterações não salvas, pede confirmação; se o usuário
  * recusar, a janela continua aberta. Retorna a função para remover o guard.
  */
-export function installCloseGuard(win: ClosableWindow, confirmFn: (msg: string) => boolean = confirmDiscard) {
-  return win.onCloseRequested((e) => {
-    if (!confirmFn("Há alterações não salvas no editor. Fechar o Asaf mesmo assim?")) e.preventDefault();
+export function installCloseGuard(win: ClosableWindow, confirmFn: typeof confirmDiscard = confirmDiscard) {
+  return win.onCloseRequested(async (e) => {
+    // o Tauri espera esta promessa antes de decidir se fecha
+    if (!(await confirmFn({ title: "Fechar o Asaf?", action: "Fechar mesmo assim" }))) e.preventDefault();
   });
 }
 
