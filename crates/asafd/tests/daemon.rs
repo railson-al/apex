@@ -159,6 +159,31 @@ async fn fs_and_git_are_restricted_to_known_projects() {
     assert!(d.handle(m::FS_TREE, json!({"root": "/etc"})).await.is_err());
     let st: Value = call(&d, m::GIT_STATUS, json!({"root": r.path()})).await;
     assert_eq!(st["branch"], "main");
+
+    git(r.path(), &["config", "user.email", "t@t"]);
+    git(r.path(), &["config", "user.name", "t"]);
+    std::fs::remove_file(r.path().join("README.md")).unwrap();
+    std::fs::write(r.path().join("novo.txt"), "x").unwrap();
+    for method in [m::GIT_STAGE, m::GIT_DISCARD, m::GIT_PUSH] {
+        assert!(d
+            .handle(method, json!({"root": "/etc", "paths": ["hosts"]}))
+            .await
+            .is_err());
+    }
+    let st: Value = call(
+        &d,
+        m::GIT_STAGE,
+        json!({"root": r.path(), "paths": ["novo.txt"]}),
+    )
+    .await;
+    assert_eq!(st["changes"][0]["code"], "A ");
+    let st: Value = call(
+        &d,
+        m::GIT_COMMIT,
+        json!({"root": r.path(), "message": "novo"}),
+    )
+    .await;
+    assert_eq!(st["changes"], json!([]));
 }
 
 #[tokio::test]

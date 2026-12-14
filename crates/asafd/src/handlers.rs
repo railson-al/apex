@@ -621,6 +621,59 @@ impl Daemon {
                 let a: RootP = p(params)?;
                 to_value(asaf_git::pull_requests(&self.known_root(&a.root)?).map_err(internal)?)
             }
+            m::GIT_STAGE | m::GIT_UNSTAGE => {
+                #[derive(Deserialize)]
+                struct P {
+                    root: String,
+                    paths: Option<Vec<String>>,
+                }
+                let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
+                if method == m::GIT_STAGE {
+                    asaf_git::stage(&root, a.paths.as_deref())
+                } else {
+                    asaf_git::unstage(&root, a.paths.as_deref())
+                }
+                .map_err(internal)?;
+                to_value(asaf_git::status(&root).map_err(internal)?)
+            }
+            m::GIT_DISCARD => {
+                #[derive(Deserialize)]
+                struct P {
+                    root: String,
+                    paths: Vec<String>,
+                }
+                let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
+                asaf_git::discard(&root, &a.paths).map_err(internal)?;
+                to_value(asaf_git::status(&root).map_err(internal)?)
+            }
+            m::GIT_COMMIT => {
+                #[derive(Deserialize)]
+                struct P {
+                    root: String,
+                    message: String,
+                    #[serde(default)]
+                    all: bool,
+                    #[serde(default)]
+                    amend: bool,
+                }
+                let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
+                asaf_git::commit(&root, &a.message, a.all, a.amend).map_err(internal)?;
+                to_value(asaf_git::status(&root).map_err(internal)?)
+            }
+            m::GIT_FETCH | m::GIT_PULL | m::GIT_PUSH => {
+                let a: RootP = p(params)?;
+                let root = self.known_root(&a.root)?;
+                match method {
+                    m::GIT_FETCH => asaf_git::fetch(&root),
+                    m::GIT_PULL => asaf_git::pull(&root),
+                    _ => asaf_git::push(&root),
+                }
+                .map_err(internal)?;
+                to_value(asaf_git::status(&root).map_err(internal)?)
+            }
 
             m::TERM_OPEN => {
                 #[derive(Deserialize)]
