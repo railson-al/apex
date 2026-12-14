@@ -4,6 +4,7 @@ import { M, type Project, type Thread, type Worktree } from "../../lib/protocol"
 import type { Selection } from "../../lib/selection";
 import { pressable } from "../../lib/a11y";
 import { aggregateStatus, useActivityVersion } from "../../lib/activity";
+import { confirmAction } from "../../lib/confirm";
 import { useAsync } from "../../hooks/useAsync";
 import { Icon } from "../common/Icon";
 import { ProjectIcon } from "./ProjectIcon";
@@ -50,7 +51,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
   }
 
   async function removeWorktree(w: Worktree) {
-    if (!confirm(`Remover a worktree ${w.path}?`)) return;
+    if (!(await confirmAction({ title: "Remover worktree?", body: `A pasta ${w.path} será apagada do disco.`, action: "Remover" }))) return;
     try {
       wts.setData(await api.call<Worktree[]>(M.WORKTREE_REMOVE, { project_id: project.id, path: w.path }));
       if (selection?.worktree === w.path) onSelect({ project, worktree: project.path });

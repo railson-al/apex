@@ -7,11 +7,13 @@ export interface MenuOption { value: string; label: string; hint?: string; icon?
  * Dropdown no estilo popover: abre acima do gatilho, arredondado, com marcação
  * do item escolhido. Fecha com Esc, clique fora ou ao escolher.
  */
-export function Menu({ label, title, value, options, onChange, trigger, disabled, className, footer, align = "start", side = "up", search, hideTitle }: {
+export function Menu({ label, title, value, options, onChange, trigger, disabled, className, footer, align = "start", side = "up", search, hideTitle, action }: {
   label: string; title?: string; value: string | undefined; options: MenuOption[];
   onChange: (v: string) => void; trigger: ReactNode; disabled?: boolean; className?: string;
   /** Conteúdo extra no fim do popover (ex.: campo de modelo livre). Recebe `close`. */
   footer?: (close: () => void) => ReactNode;
+  /** Escolher executa algo em vez de guardar um valor: sem item marcado e sem seta no gatilho. */
+  action?: boolean;
   align?: "start" | "end";
   /** Abre acima (padrão, para o composer) ou abaixo do gatilho. */
   side?: "up" | "down";
@@ -34,8 +36,8 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
     setQuery("");
     // foca a busca, ou o item marcado
     (list.current?.querySelector<HTMLElement>(".menu-search input")
-      ?? list.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
-      ?? list.current?.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus();
+      ?? list.current?.querySelector<HTMLElement>('.menu-item[aria-checked="true"]')
+      ?? list.current?.querySelector<HTMLElement>('.menu-item'))?.focus();
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
@@ -48,7 +50,7 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
     // Tab circula dentro do menu; sair pelas bordas fecha e volta ao gatilho
     if (tabEdge(e, list.current)) { e.preventDefault(); closeToTrigger(); return; }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
-    const items = Array.from(list.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? []);
+    const items = Array.from(list.current?.querySelectorAll<HTMLElement>('.menu-item') ?? []);
     if (!items.length) return;
     // setas no campo livre do rodapé ou nos segmentos ficam com eles
     const active = document.activeElement as HTMLElement;
@@ -72,7 +74,7 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
         aria-expanded={open} data-value={value ?? ""} disabled={disabled} onClick={() => setOpen((o) => !o)}
       >
         {trigger}
-        <svg className="menu-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden><path d="M6 15l6-6 6 6" /></svg>
+        {!action && <svg className="menu-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden><path d="M6 15l6-6 6 6" /></svg>}
       </button>
       {open && (
         <div className={`menu-pop ${align} ${side}`} role="menu" aria-label={label} ref={list}>
@@ -97,7 +99,7 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
           {shown.length === 0 && <div className="menu-empty">{search?.onSubmit ? "Enter para usar este nome de modelo" : "Nada encontrado"}</div>}
           {shown.map((o, idx) => (
             <button
-              key={o.value} type="button" role="menuitemradio" data-v={o.value} aria-checked={o.value === value} aria-label={o.label}
+              key={o.value} type="button" role={action ? "menuitem" : "menuitemradio"} data-v={o.value} aria-checked={action ? undefined : o.value === value} aria-label={o.label}
               // roving tabindex: só um item na ordem do Tab (o marcado, ou o 1º); o resto pelas setas
               tabIndex={(shown.some((x) => x.value === value) ? o.value === value : idx === 0) ? 0 : -1}
               className={`menu-item ${o.tone ?? ""}`} onClick={() => { onChange(o.value); closeToTrigger(); }}
@@ -107,7 +109,7 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
                 <span className="menu-item-label">{o.label}</span>
                 {o.hint && <span className="menu-item-hint">{o.hint}</span>}
               </span>
-              <svg className="menu-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              {!action && <svg className="menu-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
             </button>
           ))}
           </div>
