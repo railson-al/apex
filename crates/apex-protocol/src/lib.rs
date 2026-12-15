@@ -18,7 +18,8 @@ use serde_json::Value;
 /// 9: detalhes, vínculo e revisão humana de PRs no módulo Tasks.
 /// 10: publicação automática, acompanhamento e limpeza de PRs.
 /// 11: overrides/preview, consumo por task e resumo de PR nos cards.
-pub const PROTOCOL_VERSION: u32 = 11;
+/// 12: escrita no git (`git.stage` … `git.push`), refs e pais em `git.log`.
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
 /// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
@@ -216,6 +217,20 @@ pub mod methods {
     pub const TASK_RETRY: &str = "task.retry";
     /// `{}` → [`PipelineStatus`]-like `{max_concurrent, running, queued, active}`.
     pub const PIPELINE_STATUS: &str = "pipeline.status";
+    /// Prepara arquivos: `{root, paths?}` (sem `paths` = tudo) → [`RepoStatus`].
+    pub const GIT_STAGE: &str = "git.stage";
+    /// Tira arquivos do índice, sem tocar no disco: `{root, paths?}` → [`RepoStatus`].
+    pub const GIT_UNSTAGE: &str = "git.unstage";
+    /// Descarta alterações fora do índice e apaga não rastreados: `{root, paths}` → [`RepoStatus`].
+    pub const GIT_DISCARD: &str = "git.discard";
+    /// `{root, message, all?, amend?}` → [`RepoStatus`]. `all` prepara tudo antes.
+    pub const GIT_COMMIT: &str = "git.commit";
+    /// `{root}` → [`RepoStatus`].
+    pub const GIT_FETCH: &str = "git.fetch";
+    /// `{root}` → [`RepoStatus`].
+    pub const GIT_PULL: &str = "git.pull";
+    /// `{root}` → [`RepoStatus`]. Sem upstream, publica o branch.
+    pub const GIT_PUSH: &str = "git.push";
     pub const FS_TREE: &str = "fs.tree";
     pub const FS_READ: &str = "fs.read";
     pub const FS_WRITE: &str = "fs.write";
@@ -577,6 +592,9 @@ pub struct FileChange {
     pub path: String,
     /// Código de duas letras do `git status --porcelain` (ex.: " M", "??").
     pub code: String,
+    /// Caminho anterior, em renomeações e cópias.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orig_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -594,6 +612,28 @@ pub struct Commit {
     pub author: String,
     pub date: String,
     pub subject: String,
+    /// Hashes dos pais (dois ou mais em merges).
+    #[serde(default)]
+    pub parents: Vec<String>,
+    #[serde(default)]
+    pub refs: Vec<CommitRef>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RefKind {
+    /// Branch atual (ou `HEAD` destacado).
+    Head,
+    Branch,
+    Remote,
+    Tag,
+}
+
+/// Branch ou tag que aponta para um commit.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CommitRef {
+    pub name: String,
+    pub kind: RefKind,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

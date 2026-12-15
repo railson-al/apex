@@ -1,13 +1,16 @@
 //! Git, worktrees, PRs (via `gh`) e acesso a arquivos restrito à worktree.
 //! Usa as CLIs `git`/`gh` para herdar a configuração e credenciais do usuário.
 
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 pub mod github;
 pub mod publication;
 
-use apex_protocol::{Commit, FileChange, FileNode, PullRequest, RepoStatus, Worktree};
+use apex_protocol::{
+    Commit, CommitRef, FileChange, FileNode, PullRequest, RefKind, RepoStatus, Worktree,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
@@ -40,11 +43,9 @@ pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 /// `git-remote-https`, etc. que segurariam os pipes) e devolve erro.
 pub(crate) fn output_with_timeout(
     cmd: &mut Command,
-    stdin: Option<&str>,
+    stdin: Option<&[u8]>,
     timeout: std::time::Duration,
 ) -> std::io::Result<std::process::Output> {
-    use std::io::Write;
-    use std::process::Stdio;
     use std::sync::mpsc::{channel, RecvTimeoutError};
     cmd.stdin(if stdin.is_some() {
         Stdio::piped()
@@ -58,10 +59,10 @@ pub(crate) fn output_with_timeout(
     let mut child = cmd.spawn()?;
     let pid = child.id();
     if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        let text = text.to_string();
+        let text = text.to_vec();
         // fora da thread atual: um filho que não lê o stdin não pode travar a espera
         std::thread::spawn(move || {
-            let _ = pipe.write_all(text.as_bytes());
+            let _ = pipe.write_all(&text);
         });
     }
     let (done, wait) = channel::<()>();
@@ -100,11 +101,18 @@ fn kill_tree(pid: u32) {
 }
 
 fn run(program: &str, cwd: &Path, args: &[&str]) -> Result<String> {
+    run_input(program, cwd, args, None)
+}
+
+/// Como `run`, com `input` na entrada padrão (mensagens e listas longas de caminhos).
+fn run_input(program: &str, cwd: &Path, args: &[&str], input: Option<&[u8]>) -> Result<String> {
     let mut cmd = Command::new(program);
     cmd.args(args)
         .current_dir(cwd)
-        .env("GIT_TERMINAL_PROMPT", "0");
-    let out = output_with_timeout(&mut cmd, None, COMMAND_TIMEOUT).map_err(|e| {
+        .env("GIT_TERMINAL_PROMPT", "0")
+        // `git pull` não pode abrir um editor: não há terminal
+        .env("GIT_MERGE_AUTOEDIT", "no");
+    let out = output_with_timeout(&mut cmd, input, COMMAND_TIMEOUT).map_err(|e| {
         if e.kind() == std::io::ErrorKind::TimedOut {
             GitError::Command {
                 cmd: format!("{program} {}", args.join(" ")),
@@ -115,9 +123,15 @@ fn run(program: &str, cwd: &Path, args: &[&str]) -> Result<String> {
         }
     })?;
     if !out.status.success() {
+        // alguns erros ("nothing to commit", hooks) saem só na saída padrão
+        let text = [&out.stderr, &out.stdout]
+            .into_iter()
+            .map(|b| String::from_utf8_lossy(b).trim().to_string())
+            .find(|s| !s.is_empty())
+            .unwrap_or_default();
         return Err(GitError::Command {
             cmd: format!("{program} {}", args.join(" ")),
-            stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            stderr: text,
         });
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
@@ -373,10 +387,16 @@ pub fn parse_status(porcelain: &str) -> RepoStatus {
             }
         } else if line.len() > 3 {
             let path = &line[3..];
-            let path = path.rsplit(" -> ").next().unwrap_or(path);
+            let code = &line[..2];
+            let (orig, path) = match path.split_once(" -> ") {
+                Some((o, p)) if code.contains(['R', 'C']) => (Some(o), p),
+                _ => (None, path),
+            };
+            let unquote = |s: &str| s.trim_matches('"').to_string();
             st.changes.push(FileChange {
-                code: line[..2].to_string(),
-                path: path.trim_matches('"').to_string(),
+                code: code.to_string(),
+                path: unquote(path),
+                orig_path: orig.map(unquote),
             });
         }
     }
@@ -386,7 +406,17 @@ pub fn parse_status(porcelain: &str) -> RepoStatus {
 pub fn status(wt: &Path) -> Result<RepoStatus> {
     Ok(parse_status(&git(
         wt,
-        &["status", "--porcelain=v1", "-b", "--untracked-files=all"],
+        &[
+            // consultado em segundo plano: não pode disputar o index.lock com os agentes
+            "--no-optional-locks",
+            // nomes acentuados sem escape octal
+            "-c",
+            "core.quotePath=false",
+            "status",
+            "--porcelain=v1",
+            "-b",
+            "--untracked-files=all",
+        ],
     )?))
 }
 
@@ -433,6 +463,40 @@ pub fn parse_log(raw: &str) -> Vec<Commit> {
                 author: it.next()?.to_string(),
                 date: it.next()?.to_string(),
                 subject: it.next().unwrap_or_default().to_string(),
+                parents: it
+                    .next()
+                    .unwrap_or_default()
+                    .split_whitespace()
+                    .map(str::to_string)
+                    .collect(),
+                refs: parse_refs(it.next().unwrap_or_default()),
+            })
+        })
+        .collect()
+}
+
+/// Decoração `%D` com `--decorate=full`: "HEAD -> refs/heads/main, tag: refs/tags/v1".
+fn parse_refs(raw: &str) -> Vec<CommitRef> {
+    raw.split(", ")
+        .filter_map(|r| {
+            let (kind, name) = if let Some(n) = r.strip_prefix("HEAD -> refs/heads/") {
+                (RefKind::Head, n)
+            } else if r == "HEAD" {
+                (RefKind::Head, r)
+            } else if let Some(n) = r.strip_prefix("tag: refs/tags/") {
+                (RefKind::Tag, n)
+            } else if let Some(n) = r.strip_prefix("refs/heads/") {
+                (RefKind::Branch, n)
+            } else {
+                // "origin/HEAD" só repete o branch padrão
+                let n = r
+                    .strip_prefix("refs/remotes/")
+                    .filter(|n| !n.ends_with("/HEAD"))?;
+                (RefKind::Remote, n)
+            };
+            Some(CommitRef {
+                name: name.to_string(),
+                kind,
             })
         })
         .collect()
@@ -440,13 +504,130 @@ pub fn parse_log(raw: &str) -> Vec<Commit> {
 
 pub fn log(wt: &Path, limit: usize) -> Result<Vec<Commit>> {
     let n = format!("-n{}", limit.clamp(1, 500));
-    match git(wt, &["log", &n, "--pretty=format:%h%x1f%an%x1f%aI%x1f%s"]) {
+    let mut args = vec![
+        "log",
+        &n,
+        "--topo-order",
+        "--decorate=full",
+        "--pretty=format:%h%x1f%an%x1f%aI%x1f%s%x1f%p%x1f%D",
+        "HEAD",
+    ];
+    // inclui o que já foi buscado do remoto e ainda não está no branch local
+    if git(wt, &["rev-parse", "--verify", "--quiet", "@{upstream}"]).is_ok() {
+        args.push("@{upstream}");
+    }
+    args.push("--");
+    match git(wt, &args) {
         Ok(s) => Ok(parse_log(&s)),
-        Err(GitError::Command { stderr, .. }) if stderr.contains("does not have any commits") => {
+        Err(GitError::Command { stderr, .. })
+            if stderr.contains("does not have any commits")
+                || stderr.contains("bad revision 'HEAD'") =>
+        {
             Ok(vec![])
         }
         Err(e) => Err(e),
     }
+}
+
+// ---------- índice, commit e remoto ----------
+
+/// Roda `git <args>` sobre `paths` (literais: `[id].tsx` não é glob), lidos da
+/// entrada padrão para não esbarrar no limite de tamanho da linha de comando.
+fn git_paths(wt: &Path, args: &[&str], paths: &[String]) -> Result<()> {
+    if paths.is_empty() {
+        return Ok(());
+    }
+    for p in paths {
+        safe_relative(p)?;
+    }
+    let mut full = vec!["--literal-pathspecs"];
+    full.extend(args);
+    full.extend(["--pathspec-from-file=-", "--pathspec-file-nul"]);
+    run_input("git", wt, &full, Some(paths.join("\0").as_bytes())).map(|_| ())
+}
+
+/// Prepara `paths` (ou tudo, se `None`), inclusive exclusões.
+pub fn stage(wt: &Path, paths: Option<&[String]>) -> Result<()> {
+    match paths {
+        Some(p) => git_paths(wt, &["add", "-A"], p),
+        None => git(wt, &["add", "-A"]).map(|_| ()),
+    }
+}
+
+/// Tira `paths` (ou tudo) do índice. O conteúdo no disco não muda.
+pub fn unstage(wt: &Path, paths: Option<&[String]>) -> Result<()> {
+    match paths {
+        Some(p) => git_paths(wt, &["reset", "-q"], p),
+        None => git(wt, &["reset", "-q"]).map(|_| ()),
+    }
+}
+
+/// Descarta o que está fora do índice: rastreados voltam à versão do índice e
+/// não rastreados são apagados. O que já foi preparado é preservado.
+pub fn discard(wt: &Path, paths: &[String]) -> Result<()> {
+    for p in paths {
+        safe_relative(p)?;
+    }
+    let untracked: std::collections::HashSet<String> = status(wt)?
+        .changes
+        .into_iter()
+        .filter(|c| c.code == "??")
+        .map(|c| c.path)
+        .collect();
+    let (new, tracked): (Vec<String>, Vec<String>) =
+        paths.iter().cloned().partition(|p| untracked.contains(p));
+    git_paths(wt, &["restore", "--worktree"], &tracked)?;
+    // `git clean` não lê caminhos da entrada padrão
+    for chunk in new.chunks(200) {
+        let mut args = vec!["--literal-pathspecs", "clean", "-f", "-q", "--"];
+        args.extend(chunk.iter().map(String::as_str));
+        git(wt, &args)?;
+    }
+    Ok(())
+}
+
+/// Cria um commit com o índice. `all` prepara tudo antes; `amend` refaz o último
+/// commit (mensagem vazia mantém a atual).
+pub fn commit(wt: &Path, message: &str, all: bool, amend: bool) -> Result<()> {
+    let message = message.trim();
+    if message.is_empty() && !amend {
+        return Err(GitError::Parse("escreva uma mensagem de commit".into()));
+    }
+    if all {
+        stage(wt, None)?;
+    }
+    let mut args = vec!["commit", "-q"];
+    if amend {
+        args.push("--amend");
+    }
+    if message.is_empty() {
+        args.push("--no-edit");
+        return git(wt, &args).map(|_| ());
+    }
+    args.extend(["-F", "-"]);
+    run_input("git", wt, &args, Some(message.as_bytes())).map(|_| ())
+}
+
+pub fn fetch_all(wt: &Path) -> Result<()> {
+    git(wt, &["fetch", "--prune"]).map(|_| ())
+}
+
+pub fn pull(wt: &Path) -> Result<()> {
+    git(wt, &["pull"]).map(|_| ())
+}
+
+/// Envia o branch atual; sem upstream, publica-o no `origin` (ou no único remoto).
+pub fn push(wt: &Path) -> Result<()> {
+    if git(wt, &["rev-parse", "--verify", "--quiet", "@{upstream}"]).is_ok() {
+        return git(wt, &["push"]).map(|_| ());
+    }
+    let remotes = git(wt, &["remote"])?;
+    let remote = remotes
+        .lines()
+        .find(|r| *r == "origin")
+        .or_else(|| remotes.lines().next())
+        .ok_or_else(|| GitError::Parse("este repositório não tem um remoto configurado".into()))?;
+    git(wt, &["push", "-u", remote, "HEAD"]).map(|_| ())
 }
 
 // ---------- PRs (gh) ----------
@@ -732,6 +913,126 @@ mod tests {
         let l = log(r.path(), 10).unwrap();
         assert_eq!(l.len(), 1);
         assert_eq!(l[0].subject, "init");
+    }
+
+    fn codes(r: &Path) -> Vec<(String, String)> {
+        let mut v: Vec<_> = status(r)
+            .unwrap()
+            .changes
+            .into_iter()
+            .map(|c| (c.path, c.code))
+            .collect();
+        v.sort();
+        v
+    }
+    fn has(r: &Path, path: &str, code: &str) -> bool {
+        codes(r).contains(&(path.into(), code.into()))
+    }
+
+    #[test]
+    fn stage_unstage_and_commit() {
+        let r = repo();
+        let p = r.path();
+        std::fs::write(p.join("a.txt"), "2\n").unwrap();
+        std::fs::write(p.join("ação nova.txt"), "x").unwrap();
+        std::fs::remove_file(p.join("src/main.rs")).unwrap();
+        stage(p, Some(&["ação nova.txt".into(), "src/main.rs".into()])).unwrap();
+        assert!(has(p, "ação nova.txt", "A ") && has(p, "src/main.rs", "D "));
+        assert!(has(p, "a.txt", " M"));
+        unstage(p, Some(&["src/main.rs".into()])).unwrap();
+        assert!(has(p, "src/main.rs", " D"));
+
+        assert!(commit(p, "  ", false, false).is_err());
+        commit(p, "-x parcial", false, false).unwrap();
+        assert!(has(p, "a.txt", " M"), "só o índice entra no commit");
+        commit(p, "resto", true, false).unwrap();
+        assert!(codes(p).is_empty());
+        commit(p, "", false, true).unwrap();
+        commit(p, "corrigido", false, true).unwrap();
+        let l = log(p, 10).unwrap();
+        let subjects: Vec<_> = l.iter().map(|c| c.subject.as_str()).collect();
+        assert_eq!(subjects, ["corrigido", "-x parcial", "init"]);
+        assert_eq!(l[0].parents, [l[1].hash.clone()]);
+        assert_eq!(l[0].refs[0].name, "main");
+        assert_eq!(l[0].refs[0].kind, RefKind::Head);
+        let e = commit(p, "vazio", false, false).unwrap_err().to_string();
+        assert!(
+            e.contains("nothing to commit") || e.contains("nada a"),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn discard_keeps_index_and_treats_paths_literally() {
+        let r = repo();
+        let p = r.path();
+        std::fs::write(p.join("a.txt"), "indice\n").unwrap();
+        stage(p, None).unwrap();
+        std::fs::write(p.join("a.txt"), "disco\n").unwrap();
+        std::fs::write(p.join("[ab].txt"), "novo").unwrap();
+        std::fs::write(p.join("b.txt"), "fica").unwrap();
+        discard(p, &["a.txt".into(), "[ab].txt".into()]).unwrap();
+        assert_eq!(read_file(p, "a.txt").unwrap(), "indice\n");
+        assert!(!p.join("[ab].txt").exists());
+        assert!(p.join("b.txt").exists(), "o nome com colchetes não é glob");
+        assert!(matches!(
+            discard(p, &["../x".into()]),
+            Err(GitError::PathEscape(_))
+        ));
+    }
+
+    #[test]
+    fn rename_reports_original_path() {
+        let r = repo();
+        std::fs::rename(r.path().join("a.txt"), r.path().join("z.txt")).unwrap();
+        stage(r.path(), None).unwrap();
+        let c = status(r.path()).unwrap().changes.remove(0);
+        assert_eq!(
+            (c.path.as_str(), c.orig_path.as_deref()),
+            ("z.txt", Some("a.txt"))
+        );
+    }
+
+    #[test]
+    fn push_publishes_then_fetch_shows_incoming_and_pull_merges() {
+        let r = repo();
+        let p = r.path();
+        assert!(push(p).unwrap_err().to_string().contains("remoto"));
+        let bare = tempfile::tempdir().unwrap();
+        git(bare.path(), &["init", "-q", "--bare", "-b", "main"]).unwrap();
+        let url = bare.path().to_string_lossy().into_owned();
+        git(p, &["remote", "add", "origin", &url]).unwrap();
+        push(p).unwrap();
+        assert_eq!(status(p).unwrap().upstream.as_deref(), Some("origin/main"));
+
+        let other = tempfile::tempdir().unwrap();
+        let o = other.path();
+        git(o, &["clone", "-q", &url, "."]).unwrap();
+        git(o, &["config", "user.email", "t@t"]).unwrap();
+        git(o, &["config", "user.name", "t"]).unwrap();
+        std::fs::write(o.join("remoto.txt"), "x").unwrap();
+        commit(o, "remoto", true, false).unwrap();
+        push(o).unwrap();
+
+        fetch_all(p).unwrap();
+        assert_eq!(status(p).unwrap().behind, 1);
+        let l = log(p, 10).unwrap();
+        assert_eq!(l[0].subject, "remoto");
+        assert_eq!(l[0].refs[0].kind, RefKind::Remote);
+        pull(p).unwrap();
+        assert!(p.join("remoto.txt").exists());
+    }
+
+    #[test]
+    fn repo_without_commits() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path();
+        git(p, &["init", "-q", "-b", "main"]).unwrap();
+        std::fs::write(p.join("a"), "1").unwrap();
+        assert!(log(p, 10).unwrap().is_empty());
+        stage(p, None).unwrap();
+        unstage(p, Some(&["a".into()])).unwrap();
+        assert!(has(p, "a", "??"));
     }
 
     #[test]

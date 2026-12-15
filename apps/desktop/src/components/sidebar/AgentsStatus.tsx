@@ -57,7 +57,7 @@ export function AgentsStatus({ compact = false }: { compact?: boolean } = {}) {
       <header className="section-title">
         Assinaturas <button className="ghost" onClick={refresh} aria-label="Atualizar assinaturas">↻</button>
       </header>
-      {st.error && <div className="error">{st.error}</div>}
+      {st.error && <div className="error" role="alert">{st.error}</div>}
       <ul className="agents">
         {active?.length === 0 && <li className="muted small">Nenhuma assinatura ativa</li>}
         {active?.map((a) => {
@@ -73,7 +73,7 @@ export function AgentsStatus({ compact = false }: { compact?: boolean } = {}) {
           return (
             <li key={a.agent} className="agent">
               <span className="dot on" />
-              <span className="agent-name">{a.agent}</span>
+              <span className="agent-name">{AGENT_META[a.agent].name}</span>
               <span className="muted small" title={l?.error ?? undefined}>
                 {`${fmt(a.usage.input_tokens + a.usage.output_tokens)} tokens · ${a.usage.turns} turnos${a.usage.cost_usd ? ` · $${a.usage.cost_usd.toFixed(2)}` : ""}`}
               </span>
@@ -184,6 +184,10 @@ function LimitsPopover({ anchor, status, limits, onClose }: {
     return () => window.removeEventListener("resize", place);
   }, [anchor, details, history]);
 
+  // só dá para focar depois de posicionado (antes está com visibility: hidden)
+  const placed = pos !== null;
+  useEffect(() => { if (placed) pop.current?.focus(); }, [placed]);
+
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
@@ -206,7 +210,7 @@ function LimitsPopover({ anchor, status, limits, onClose }: {
   const name = AGENT_META[status.agent].name;
   return (
     <div
-      ref={pop} className="limits-pop" role="dialog" aria-label={`Limites de ${name}`}
+      ref={pop} className="limits-pop" role="dialog" tabIndex={-1} aria-label={`Limites de ${name}`}
       style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }}
     >
       <header className="limits-head">
@@ -236,9 +240,9 @@ function LimitsPopover({ anchor, status, limits, onClose }: {
       </button>
       {details && (
         <div className="limits-history">
-          {histErr && <div className="error small">{histErr}</div>}
+          {histErr && <div className="error small" role="alert">{histErr}</div>}
           {!history && !histErr && <div className="muted small">Lendo os logs locais…</div>}
-          {history?.error && <div className="error small">{history.error}</div>}
+          {history?.error && <div className="error small" role="alert">{history.error}</div>}
           {history?.periods.map((p) => (
             <div key={p.label} className="limits-period">
               <div className="limits-line">

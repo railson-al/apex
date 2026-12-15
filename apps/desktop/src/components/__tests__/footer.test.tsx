@@ -64,7 +64,7 @@ describe("Footer · Atualizar", () => {
     await userEvent.click(screen.getByRole("button", { name: "Atualizar" }));
     expect(m.calls.find((c) => c.method === M.AGENT_UPDATE_RUN)?.params).toEqual({ agent: "claude" });
     expect(screen.getByText("atualizando…")).toBeInTheDocument();
-    expect(screen.getByText("Atualizando claude…")).toBeInTheDocument();
+    expect(screen.getByText("Atualizando Claude…")).toBeInTheDocument();
 
     act(() => m.emit({ method: M.EV_AGENT_UPDATE, params: {
       agent: "claude", state: "done", output: "ok",

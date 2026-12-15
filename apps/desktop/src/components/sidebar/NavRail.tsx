@@ -7,8 +7,8 @@ import { AgentsStatus } from "./AgentsStatus";
 export type View = "home" | "tasks";
 
 const NAV: { view: View; label: string; icon: IconName }[] = [
-  { view: "home", label: "Home", icon: "home" },
-  { view: "tasks", label: "Tasks", icon: "tasks" },
+  { view: "home", label: "Início", icon: "home" },
+  { view: "tasks", label: "Tarefas", icon: "tasks" },
 ];
 
 /**

@@ -58,8 +58,8 @@ export function TitleBar({ left, right, onToggleLeft, onToggleRight, leftDisable
         <button
           type="button" className={`title-toggle ${left ? "on" : ""}`} aria-pressed={left}
           aria-label={left ? "Recolher barra lateral esquerda" : "Expandir barra lateral esquerda"} aria-keyshortcuts="Control+B"
-          disabled={leftDisabled} title={leftDisabled ? "Painel de projetos disponível na Home" : undefined}
-          data-tip={leftDisabled ? "Painel de projetos disponível na Home" : left ? "Recolher barra esquerda (Ctrl+B)" : "Expandir barra esquerda (Ctrl+B)"}
+          disabled={leftDisabled} title={leftDisabled ? "Painel de projetos disponível no Início" : undefined}
+          data-tip={leftDisabled ? "Painel de projetos disponível no Início" : left ? "Recolher barra esquerda (Ctrl+B)" : "Expandir barra esquerda (Ctrl+B)"}
           onClick={onToggleLeft}
         >
           <Icon name="sidebar-left" size={15} />
@@ -70,8 +70,8 @@ export function TitleBar({ left, right, onToggleLeft, onToggleRight, leftDisable
         <button
           type="button" className={`title-toggle tip-end ${right ? "on" : ""}`} aria-pressed={right}
           aria-label={right ? "Recolher barra lateral direita" : "Mostrar barra lateral direita"}
-          disabled={rightDisabled} title={rightDisabled ? "Painel lateral disponível na Home" : undefined}
-          data-tip={rightDisabled ? "Painel lateral disponível na Home" : right ? "Recolher barra direita" : "Mostrar barra direita"}
+          disabled={rightDisabled} title={rightDisabled ? "Painel lateral disponível no Início" : undefined}
+          data-tip={rightDisabled ? "Painel lateral disponível no Início" : right ? "Recolher barra direita" : "Mostrar barra direita"}
           onClick={onToggleRight}
         >
           <Icon name="sidebar-right" size={15} />

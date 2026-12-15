@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { ApiProvider } from "../../lib/api";
 import { mockApi } from "../../test/mockApi";
 import { M, type Project, type Task, type TaskArtifact, type TaskDetailResult, type TaskThreadRef } from "../../lib/protocol";
+import { ConfirmHost } from "../common/ConfirmHost";
 import { TasksPage } from "../tasks/TasksPage";
 import { pickFiles } from "../../lib/pickFiles";
 import { taskConfigs } from "../tasks/PipelineOverrides";
@@ -31,7 +32,7 @@ function setup(tasks: Task[] = [], extra: Record<string, (p: any) => unknown> = 
     [M.GIT_BRANCHES]: () => ["main", "dev"],
     ...extra,
   });
-  render(<ApiProvider api={m.api}><TasksPage /></ApiProvider>);
+  render(<ApiProvider api={m.api}><ConfirmHost /><TasksPage /></ApiProvider>);
   return m;
 }
 
@@ -407,14 +408,12 @@ describe("TasksPage — pipeline (Fase 2)", () => {
     await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
     await waitFor(() => expect(m.calls.find((c) => c.method === M.TASK_RETRY)?.params).toEqual({ id: "e" }));
 
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
-    expect(confirmSpy).toHaveBeenCalled();
+    await user.click(within(screen.getByRole("dialog", { name: "Cancelar task?" })).getByRole("button", { name: "Cancelar" }));
     expect(m.calls.some((c) => c.method === M.TASK_CANCEL)).toBe(false);
-    confirmSpy.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Cancelar task?" })).getByRole("button", { name: "Cancelar task" }));
     await waitFor(() => expect(m.calls.find((c) => c.method === M.TASK_CANCEL)?.params).toEqual({ id: "e" }));
-    confirmSpy.mockRestore();
   });
 
   it("execuções mostram o log da thread em modo somente leitura", async () => {

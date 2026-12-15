@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiProvider } from "../../lib/api";
 import { mockApi } from "../../test/mockApi";
 import { M } from "../../lib/protocol";
 import { hasUnsaved, setDirty, confirmDiscard } from "../../lib/unsaved";
 import { RightPanel } from "../right-panel/RightPanel";
+import { ConfirmHost } from "../common/ConfirmHost";
 import { EditorSplit } from "../right-panel/EditorSplit";
 import { OpenFileProvider } from "../../lib/openFile";
 
@@ -12,6 +13,7 @@ import { OpenFileProvider } from "../../lib/openFile";
 function Workspace() {
   return (
     <ApiProvider api={api()}>
+      <ConfirmHost />
       <OpenFileProvider>
         <EditorSplit root="/r"><div>chat</div></EditorSplit>
         <RightPanel root="/r" />
@@ -35,12 +37,12 @@ function api() {
   }).api;
 }
 
-afterEach(() => { setDirty("x", false); confirmDiscard(); vi.restoreAllMocks(); });
+afterEach(() => { setDirty("x", false); vi.restoreAllMocks(); });
 
 describe("edições não salvas", () => {
   it("abrem ao lado do chat e sobrevivem à troca de aba", async () => {
     render(<Workspace />);
-    await userEvent.click(screen.getByRole("tab", { name: "Explorer" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
     await userEvent.click(await screen.findByText("a.txt"));
     const ed = await screen.findByLabelText("editor");
     expect(screen.getByText("chat")).toBeInTheDocument(); // split: chat continua visível
@@ -51,27 +53,29 @@ describe("edições não salvas", () => {
   });
 
   it("pede confirmação ao trocar de arquivo e mantém o atual se recusado", async () => {
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<Workspace />);
-    await userEvent.click(screen.getByRole("tab", { name: "Explorer" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Arquivos" }));
     await userEvent.click(await screen.findByText("a.txt"));
     await userEvent.type(await screen.findByLabelText("editor"), "!");
     await userEvent.click(screen.getByText("b.txt"));
-    expect(confirmSpy).toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByLabelText("editor")).toHaveValue("conteúdo a.txt!");
 
-    confirmSpy.mockReturnValue(true);
     await userEvent.click(screen.getByText("b.txt"));
+    await userEvent.click(await screen.findByRole("button", { name: "Descartar" }));
     await waitFor(() => expect(screen.getByLabelText("editor")).toHaveValue("conteúdo b.txt"));
     expect(hasUnsaved()).toBe(false);
   });
 
-  it("confirmDiscard só pergunta quando há alterações", () => {
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
-    expect(confirmDiscard()).toBe(true);
-    expect(confirmSpy).not.toHaveBeenCalled();
-    act(() => setDirty("x", true));
-    expect(confirmDiscard()).toBe(false);
+  it("confirmDiscard só pergunta quando há alterações", async () => {
+    render(<ConfirmHost />);
+    expect(await confirmDiscard()).toBe(true);
+    setDirty("x", true);
+    const answer = confirmDiscard();
+    await screen.findByRole("dialog", { name: "Descartar alterações?" });
+    await userEvent.keyboard("{Escape}");
+    expect(await answer).toBe(false);
     expect(hasUnsaved()).toBe(true);
   });
 });
@@ -81,7 +85,7 @@ describe("aviso ao fechar a janela", () => {
     const { installCloseGuard } = await import("../../lib/closeGuard");
     let handler: ((e: { preventDefault(): void }) => void | Promise<void>) | undefined;
     const win = { onCloseRequested: async (h: typeof handler) => { handler = h; return () => {}; } };
-    const confirmFn = vi.fn().mockReturnValue(confirmResult);
+    const confirmFn = vi.fn().mockResolvedValue(confirmResult);
     await installCloseGuard(win as never, confirmFn);
     const preventDefault = vi.fn();
     await handler!({ preventDefault });
@@ -90,7 +94,7 @@ describe("aviso ao fechar a janela", () => {
 
   it("mantém a janela aberta se o usuário recusar", async () => {
     const { confirmFn, preventDefault } = await setup(false);
-    expect(confirmFn).toHaveBeenCalledWith(expect.stringContaining("Fechar o Apex"));
+    expect(confirmFn).toHaveBeenCalledWith(expect.objectContaining({ title: "Fechar o Apex?" }));
     expect(preventDefault).toHaveBeenCalled();
   });
 
@@ -101,12 +105,10 @@ describe("aviso ao fechar a janela", () => {
 
   it("fecha sem perguntar quando não há alterações", async () => {
     const { installCloseGuard } = await import("../../lib/closeGuard");
-    let handler: ((e: { preventDefault(): void }) => void) | undefined;
+    let handler: ((e: { preventDefault(): void }) => void | Promise<void>) | undefined;
     await installCloseGuard({ onCloseRequested: async (h) => { handler = h as never; return () => {}; } });
-    const confirmSpy = vi.spyOn(window, "confirm");
     const preventDefault = vi.fn();
-    handler!({ preventDefault });
-    expect(confirmSpy).not.toHaveBeenCalled();
+    await handler!({ preventDefault });
     expect(preventDefault).not.toHaveBeenCalled();
   });
 });

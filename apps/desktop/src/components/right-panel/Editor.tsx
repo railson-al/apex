@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { apexEditorTheme } from "../../lib/editorTheme";
+import { useTheme } from "../../lib/theme";
+import { EditorView } from "@codemirror/view";
 import { languages } from "@codemirror/language-data";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
 import { useApi } from "../../lib/api";
 import { M } from "../../lib/protocol";
-import { setDirty } from "../../lib/unsaved";
+import { confirmDiscard, setDirty } from "../../lib/unsaved";
 import { Icon } from "../common/Icon";
 
 /** Editor de um arquivo. Monte com `key={root + path}` para isolar estado por arquivo. */
@@ -35,7 +37,11 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
   const dirtyKey = `${root}:${path}`;
   useEffect(() => setDirty(dirtyKey, dirty), [dirtyKey, dirty]);
   useEffect(() => () => setDirty(dirtyKey, false), [dirtyKey]);
-  const extensions = useMemo(() => (lang ? [lang] : []), [lang]);
+  const theme = useTheme();
+  const extensions = useMemo(
+    () => [EditorView.contentAttributes.of({ "aria-label": `Editor: ${path}` }), ...(lang ? [lang] : [])],
+    [lang, path],
+  );
 
   async function save() {
     if (original === null) return;
@@ -48,8 +54,8 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
     }
   }
 
-  function close() {
-    if (dirty && !confirm(`Descartar alterações em ${path}?`)) return;
+  async function close() {
+    if (dirty && !(await confirmDiscard({ body: `As alterações não salvas em ${path} serão perdidas.` }))) return;
     setDirty(dirtyKey, false);
     onClose();
   }
@@ -64,11 +70,11 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
         </span>
         {dirty && <span className="dirty-dot" title="Alterações não salvas" />}
         <button className="save-btn" onClick={save} disabled={!dirty} title="Salvar (Ctrl+S)">Salvar</button>
-        <button className="pane-btn" onClick={close} aria-label="Fechar arquivo" data-tip="Fechar"><Icon name="close" size={14} /></button>
+        <button className="pane-btn" onClick={() => void close()} aria-label="Fechar arquivo" data-tip="Fechar"><Icon name="close" size={14} /></button>
       </div>
-      {err && <div className="error">{err}</div>}
+      {err && <div className="error" role="alert">{err}</div>}
       {original !== null && (
-        <CodeMirror value={value} onChange={setValue} theme={apexEditorTheme} extensions={extensions} height="100%" className="cm" />
+        <CodeMirror value={value} onChange={setValue} theme={apexEditorTheme[theme]} extensions={extensions} height="100%" className="cm" />
       )}
     </div>
   );

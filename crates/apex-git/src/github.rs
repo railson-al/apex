@@ -104,14 +104,15 @@ impl Github {
             "--body-file",
             "-",
         ]);
-        let out = crate::output_with_timeout(&mut cmd, Some(body), crate::COMMAND_TIMEOUT)
-            .map_err(|e| match e.kind() {
-                std::io::ErrorKind::TimedOut => GitError::Command {
-                    cmd: "gh pr create".into(),
-                    stderr: e.to_string(),
-                },
-                _ => GitError::Spawn("gh".into(), e),
-            })?;
+        let out =
+            crate::output_with_timeout(&mut cmd, Some(body.as_bytes()), crate::COMMAND_TIMEOUT)
+                .map_err(|e| match e.kind() {
+                    std::io::ErrorKind::TimedOut => GitError::Command {
+                        cmd: "gh pr create".into(),
+                        stderr: e.to_string(),
+                    },
+                    _ => GitError::Spawn("gh".into(), e),
+                })?;
         if !out.status.success() {
             return Err(GitError::Command {
                 cmd: "gh pr create".into(),

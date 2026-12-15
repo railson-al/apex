@@ -9,13 +9,9 @@ import { AgentIcon, AGENT_META } from "../common/AgentIcon";
 import { Icon } from "../common/Icon";
 
 export function ChatPanel({ thread }: { thread: Thread }) {
-  const api = useApi();
   const log = useRef<ThreadLogHandle>(null);
-  const [liveError, setLiveError] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [opts, setOpts] = useState(() => loadRunOptions(thread.id, thread.agent));
-  useEffect(() => setOpts(loadRunOptions(thread.id, thread.agent)), [thread.id, thread.agent]);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [unread, setUnread] = useState(false);
   const running = thread.state === "running";
 
   // thread visível: status "concluído"/"precisa de resposta" conta como visto
@@ -24,22 +20,6 @@ export function ChatPanel({ thread }: { thread: Thread }) {
     return () => setViewing(null);
   }, [thread.id, thread.state]);
 
-  async function send() {
-    const t = text.trim();
-    if (!t || running || sending) return;
-    setSending(true);
-    setLiveError(null);
-    try {
-      const m = await api.call<Message>(M.THREAD_SEND, { id: thread.id, text: t, options: opts });
-      log.current?.append(m);
-      setText("");
-    } catch (e) {
-      setLiveError(String(e));
-    } finally {
-      setSending(false);
-    }
-  }
-
   return (
     <div className="chat">
       <ThreadLog
@@ -47,6 +27,7 @@ export function ChatPanel({ thread }: { thread: Thread }) {
         threadId={thread.id}
         agent={thread.agent}
         running={running}
+        onUnread={setUnread}
         empty={
           <div className="chat-empty">
             <span className="chat-empty-mark"><AgentIcon agent={thread.agent} size={28} /></span>
@@ -55,36 +36,74 @@ export function ChatPanel({ thread }: { thread: Thread }) {
           </div>
         }
       />
-      {liveError && <div className="chat-send-error msg system">{liveError}</div>}
-      <div className="composer-wrap">
-        <div className="composer">
-          <textarea
-            aria-label="Mensagem"
-            rows={1}
-            placeholder={`Pergunte ao ${AGENT_META[thread.agent].name} ou peça uma mudança…`}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
-            }}
-          />
-          {running ? (
-            <button className="send-btn stop" title="Parar" onClick={() => api.call(M.THREAD_CANCEL, { id: thread.id })}>
-              <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" /></svg><span className="sr-only">Parar</span>
-            </button>
-          ) : (
-            <button className="send-btn" title="Enviar (Enter)" onClick={send} disabled={!text.trim() || sending}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg><span className="sr-only">Enviar</span>
-            </button>
-          )}
-          <RunOptionsBar
-            agent={thread.agent}
-            value={opts}
-            disabled={running}
-            onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
-            context={<WorkspaceChip thread={thread} />}
-          />
-        </div>
+      {sendError && <div className="chat-send-error msg system">{sendError}</div>}
+      <Composer
+        thread={thread} unread={unread} onJump={() => log.current?.jump()}
+        onSend={() => setSendError(null)}
+        onSent={(m) => log.current?.append(m)}
+        onError={setSendError}
+      />
+    </div>
+  );
+}
+
+/** Campo de mensagem. O rascunho vive aqui para digitar não re-renderizar a conversa. */
+function Composer({ thread, unread, onJump, onSend, onSent, onError }: {
+  thread: Thread; unread: boolean; onJump: () => void; onSend: () => void; onSent: (m: Message) => void; onError: (e: string) => void;
+}) {
+  const api = useApi();
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [opts, setOpts] = useState(() => loadRunOptions(thread.id, thread.agent));
+  useEffect(() => setOpts(loadRunOptions(thread.id, thread.agent)), [thread.id, thread.agent]);
+  const running = thread.state === "running";
+
+  async function send() {
+    const t = text.trim();
+    if (!t || running || sending) return;
+    setSending(true);
+    onSend();
+    try {
+      const m = await api.call<Message>(M.THREAD_SEND, { id: thread.id, text: t, options: opts });
+      onSent(m);
+      setText("");
+    } catch (e) {
+      onError(String(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="composer-wrap">
+      {unread && <button type="button" className="frosted jump-btn" onClick={onJump}>Novas mensagens ↓</button>}
+      <div className="composer">
+        <textarea
+          aria-label="Mensagem"
+          rows={1}
+          placeholder={`Pergunte ao ${AGENT_META[thread.agent].name} ou peça uma mudança…`}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
+          }}
+        />
+        {running ? (
+          <button className="send-btn stop" title="Parar" onClick={() => api.call(M.THREAD_CANCEL, { id: thread.id })}>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" /></svg><span className="sr-only">Parar</span>
+          </button>
+        ) : (
+          <button className="send-btn" title="Enviar (Enter)" onClick={send} disabled={!text.trim() || sending}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg><span className="sr-only">Enviar</span>
+          </button>
+        )}
+        <RunOptionsBar
+          agent={thread.agent}
+          value={opts}
+          disabled={running}
+          onChange={(o) => { setOpts(o); saveRunOptions(thread.id, o); }}
+          context={<WorkspaceChip thread={thread} />}
+        />
       </div>
     </div>
   );
