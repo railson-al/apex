@@ -12,7 +12,7 @@ export interface ClosableWindow {
 export function installCloseGuard(win: ClosableWindow, confirmFn: typeof confirmDiscard = confirmDiscard) {
   return win.onCloseRequested(async (e) => {
     // o Tauri espera esta promessa antes de decidir se fecha
-    if (!(await confirmFn({ title: "Fechar o Asaf?", action: "Fechar mesmo assim" }))) e.preventDefault();
+    if (!(await confirmFn({ title: "Fechar o Apex?", action: "Fechar mesmo assim" }))) e.preventDefault();
   });
 }
 

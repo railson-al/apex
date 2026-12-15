@@ -1,4 +1,4 @@
-//! Shell Tauri: ponte fina entre a webview e o daemon `asafd`.
+//! Shell Tauri: ponte fina entre a webview e o daemon `apexd`.
 //! Toda lógica vive no daemon — a UI do macOS (SwiftUI) fala o mesmo protocolo.
 
 mod client;
@@ -89,7 +89,7 @@ pub fn run() {
                 DaemonClient::start(
                     LocalDaemon::new(),
                     move |note| {
-                        let _ = notes.emit("asaf://notification", note);
+                        let _ = notes.emit("apex://notification", note);
                     },
                     move |s| {
                         let v = state_json(&s);
@@ -98,7 +98,7 @@ pub fn run() {
                         if *cur != v {
                             *cur = v.clone();
                             drop(cur);
-                            let _ = states.emit("asaf://connection", v);
+                            let _ = states.emit("apex://connection", v);
                         }
                     },
                 )

@@ -26,7 +26,7 @@ export interface NewTask {
 
 export type TaskPatch = Partial<Pick<Task, "title" | "description" | "lane">>;
 
-export const STORAGE_KEY = "asaf.tasks";
+export const STORAGE_KEY = "apex.tasks";
 
 const LANE_IDS = new Set<string>(LANES.map((l) => l.id));
 

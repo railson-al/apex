@@ -1,5 +1,5 @@
 //! Consumo de memória do app: processo da shell + descendentes (webview,
-//! `asafd` quando iniciado por nós) + um `asafd` que já estava rodando.
+//! `apexd` quando iniciado por nós) + um `apexd` que já estava rodando.
 
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -40,7 +40,7 @@ pub fn tree_rss(
 
 impl MemoryProbe {
     pub fn sample(&self) -> Value {
-        match self.measure(|n| n == "asafd" || n == "asafd.exe") {
+        match self.measure(|n| n == "apexd" || n == "apexd.exe") {
             Ok(bytes) => json!({ "bytes": bytes }),
             Err(e) => json!({ "bytes": null, "error": e }),
         }
@@ -107,13 +107,13 @@ mod tests {
         let p = Pid::from_u32;
         let procs = vec![
             (p(1), None, 100, "init".into()),
-            (p(10), Some(p(1)), 50, "asaf".into()),
+            (p(10), Some(p(1)), 50, "apex".into()),
             (p(12), Some(p(11)), 5, "neto".into()), // fora de ordem
             (p(11), Some(p(10)), 20, "WebKitWebProcess".into()),
-            (p(13), Some(p(10)), 30, "asafd".into()),
-            (p(20), Some(p(1)), 40, "asafd".into()), // daemon independente
+            (p(13), Some(p(10)), 30, "apexd".into()),
+            (p(20), Some(p(1)), 40, "apexd".into()), // daemon independente
             (p(30), Some(p(1)), 999, "outro".into()),
         ];
-        assert_eq!(tree_rss(&procs, p(10), |n| n == "asafd"), 50 + 20 + 5 + 30 + 40);
+        assert_eq!(tree_rss(&procs, p(10), |n| n == "apexd"), 50 + 20 + 5 + 30 + 40);
     }
 }

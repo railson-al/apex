@@ -1,0 +1,14 @@
+[package]
+name = "apex-agents"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+apex-protocol.workspace = true
+apex-platform.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+ureq = "2"
+
+[dev-dependencies]
+tempfile.workspace = true

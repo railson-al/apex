@@ -57,11 +57,11 @@ export function GitPane({ root }: { root: string }) {
   const { open: openFile } = useOpenFile();
   const st = useAsync(() => api.call<RepoStatus>(M.GIT_STATUS, { root }), [api, root]);
   const log = useAsync(
-    // um asafd antigo ainda em execução não manda `parents`/`refs`: sem isto a tela quebraria antes do aviso de versão
+    // um apexd antigo ainda em execução não manda `parents`/`refs`: sem isto a tela quebraria antes do aviso de versão
     async () => (await api.call<Commit[]>(M.GIT_LOG, { root, limit: 100 })).map((c) => ({ ...c, parents: c.parents ?? [], refs: c.refs ?? [] })),
     [api, root],
   );
-  const [message, setMessage] = useStored(`asaf.commitDraft.${root}`);
+  const [message, setMessage] = useStored(`apex.commitDraft.${root}`);
   const [needMessage, setNeedMessage] = useState(false);
   const [sel, setSel] = useState<Sel>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -271,7 +271,7 @@ export function GitPane({ root }: { root: string }) {
 }
 
 function useCollapsed(id: string): [boolean, () => void] {
-  const [v, set] = useStored(`asaf.git.${id}`, "open");
+  const [v, set] = useStored(`apex.git.${id}`, "open");
   return [v !== "open", () => set(v === "open" ? "closed" : "open")];
 }
 

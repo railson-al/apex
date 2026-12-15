@@ -18,7 +18,7 @@ it("aplica ao iniciar o tema salvo no daemon", async () => {
   const { api } = mockApi({ [M.SETTINGS_GET]: () => ({ default_agent: "claude", theme: "light", worktree_root: "/w" }) });
   render(<ApiProvider api={api}><App /></ApiProvider>);
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
-  expect(localStorage.getItem("asaf.theme")).toBe("light");
+  expect(localStorage.getItem("apex.theme")).toBe("light");
 });
 
 it("só links da web são clicáveis nas respostas", () => {

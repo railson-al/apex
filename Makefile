@@ -1,4 +1,4 @@
-# Asaf — atalhos de desenvolvimento. Rode `make` ou `make help` para ver os alvos.
+# Apex — atalhos de desenvolvimento. Rode `make` ou `make help` para ver os alvos.
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -7,11 +7,11 @@ ROOT        := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 DESKTOP     := $(ROOT)/apps/desktop
 PROFILE     ?= debug
 CARGO_FLAGS := $(if $(filter release,$(PROFILE)),--release,)
-ASAFD_BIN   := $(ROOT)/target/$(PROFILE)/asafd
+APEXD_BIN   := $(ROOT)/target/$(PROFILE)/apexd
 
 # Ambiente isolado para `make dev-sandbox` (não toca no banco/socket reais).
-SANDBOX     := /tmp/asaf-dev
-SANDBOX_ENV := ASAF_SOCKET=$(SANDBOX)/asafd.sock ASAF_DATA_DIR=$(SANDBOX)/data
+SANDBOX     := /tmp/apex-dev
+SANDBOX_ENV := APEX_SOCKET=$(SANDBOX)/apexd.sock APEX_DATA_DIR=$(SANDBOX)/data
 
 .PHONY: help setup install build build-daemon build-ui dev dev-sandbox daemon \
         test test-rust test-ui lint fmt fmt-check check bundle clean
@@ -37,23 +37,23 @@ $(DESKTOP)/node_modules: $(DESKTOP)/package-lock.json
 	cd $(DESKTOP) && npm ci
 	@touch $@
 
-build-daemon: ## Compila o daemon asafd
-	cargo build $(CARGO_FLAGS) -p asafd
+build-daemon: ## Compila o daemon apexd
+	cargo build $(CARGO_FLAGS) -p apexd
 
 build-ui: $(DESKTOP)/node_modules ## Compila o frontend (tsc + vite)
 	cd $(DESKTOP) && npm run build
 
 build: build-daemon build-ui ## Compila daemon, frontend e app desktop
-	cargo build $(CARGO_FLAGS) -p asaf-desktop
+	cargo build $(CARGO_FLAGS) -p apex-desktop
 
 dev: build-daemon $(DESKTOP)/node_modules ## Abre o app em modo dev (hot reload) usando seus dados reais
-	cd $(DESKTOP) && ASAFD_BIN=$(ASAFD_BIN) npx tauri dev
+	cd $(DESKTOP) && APEXD_BIN=$(APEXD_BIN) npx tauri dev
 
-dev-sandbox: build-daemon $(DESKTOP)/node_modules ## Como `dev`, mas com banco e socket isolados em /tmp/asaf-dev
-	cd $(DESKTOP) && $(SANDBOX_ENV) ASAFD_BIN=$(ASAFD_BIN) npx tauri dev
+dev-sandbox: build-daemon $(DESKTOP)/node_modules ## Como `dev`, mas com banco e socket isolados em /tmp/apex-dev
+	cd $(DESKTOP) && $(SANDBOX_ENV) APEXD_BIN=$(APEXD_BIN) npx tauri dev
 
 daemon: build-daemon ## Roda só o daemon em primeiro plano (logs com RUST_LOG=debug)
-	RUST_LOG=$${RUST_LOG:-info} $(ASAFD_BIN)
+	RUST_LOG=$${RUST_LOG:-info} $(APEXD_BIN)
 
 test-rust: ## Testes do workspace Rust (inclui o cliente do app)
 	cargo test --workspace
@@ -76,9 +76,9 @@ fmt-check: ## Verifica a formatação sem alterar arquivos
 check: fmt-check lint test ## Tudo que deve passar antes de um commit
 
 bundle: build-daemon $(DESKTOP)/node_modules ## Gera pacotes .deb/.AppImage (release)
-	cargo build --release -p asafd
+	cargo build --release -p apexd
 	cd $(DESKTOP) && npx tauri build
-	@echo "Pacotes em target/release/bundle/. Distribua o asafd junto (target/release/asafd)."
+	@echo "Pacotes em target/release/bundle/. Distribua o apexd junto (target/release/apexd)."
 
 clean: ## Remove artefatos de build (target/, dist/) — mantém node_modules
 	cargo clean

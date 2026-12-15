@@ -29,7 +29,7 @@ export function Sidebar({ selection, onSelect }: {
   }
 
   async function removeProject(p: Project) {
-    if (!(await confirmAction({ title: "Remover projeto?", body: `"${p.name}" sai do Asaf e as conversas dele são apagadas. Os arquivos no disco não são apagados.`, action: "Remover" }))) return;
+    if (!(await confirmAction({ title: "Remover projeto?", body: `"${p.name}" sai do Apex e as conversas dele são apagadas. Os arquivos no disco não são apagados.`, action: "Remover" }))) return;
     try {
       await api.call(M.PROJECT_REMOVE, { id: p.id });
       if (selection?.project.id === p.id) onSelect(null);
