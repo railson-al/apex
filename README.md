@@ -1,4 +1,4 @@
-# Asaf — ADE desktop para agentes de código
+# Apex — ADE desktop para agentes de código
 
 Use suas assinaturas locais do **Claude Code, Codex, Gemini CLI e OpenCode** numa única interface:
 projetos e worktrees à esquerda, threads de chat com agentes no centro, git/PRs/arquivos/editor à direita.
@@ -10,24 +10,24 @@ projetos e worktrees à esquerda, threads de chat com agentes no centro, git/PRs
 │ Linux/Windows: Tauri 2 + React (apps/desktop)│   macOS (futuro): SwiftUI (apps/macos)
 └───────────────┬──────────────────────────────┘
                 │ JSON-RPC 2.0, NDJSON
-                │ Unix socket ($XDG_RUNTIME_DIR/asaf/asafd.sock) | named pipe (\\.\pipe\asafd)
+                │ Unix socket ($XDG_RUNTIME_DIR/apex/apexd.sock) | named pipe (\\.\pipe\apexd)
 ┌───────────────▼──────────────────────────────┐
-│ asafd (daemon)                                │
-│  asaf-core     SQLite: projetos, threads, uso │
-│  asaf-git      git/gh CLI, worktrees, arquivos│
-│  asaf-agents   adapters das CLIs (stream JSON)│
-│  asaf-platform paths/IPC/PATH por SO          │
-│  asaf-protocol contrato compartilhado         │
+│ apexd (daemon)                                │
+│  apex-core     SQLite: projetos, threads, uso │
+│  apex-git      git/gh CLI, worktrees, arquivos│
+│  apex-agents   adapters das CLIs (stream JSON)│
+│  apex-platform paths/IPC/PATH por SO          │
+│  apex-protocol contrato compartilhado         │
 └───────────────────────────────────────────────┘
 ```
 
 - Toda a lógica fica no daemon; as UIs só renderizam. Uma UI SwiftUI fala o mesmo protocolo
-  (`crates/asaf-protocol` + `apps/desktop/src/lib/protocol.ts` como referência).
+  (`crates/apex-protocol` + `apps/desktop/src/lib/protocol.ts` como referência).
 - Os agentes rodam as CLIs já autenticadas do usuário (`claude -p --output-format stream-json`,
   `codex exec --json`, `gemini --output-format stream-json`, `opencode run --format json`).
-  O Asaf **não armazena credenciais**; só verifica a existência dos arquivos de login
+  O Apex **não armazena credenciais**; só verifica a existência dos arquivos de login
   (respeitando `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_DATA_HOME`).
-- "Uso" = tokens/custo reportados pelas CLIs nos turnos feitos pelo Asaf.
+- "Uso" = tokens/custo reportados pelas CLIs nos turnos feitos pelo Apex.
 - Acesso a arquivos/git é restrito a diretórios de projetos registrados (sem `..`, sem symlink para fora).
 
 ## Desenvolvimento (Linux)
@@ -37,15 +37,15 @@ Requisitos: Rust stable, Node 20+, `git`, `gh` (opcional, para PRs), `webkit2gtk
 ```bash
 make setup         # confere as dependências (Rust, Node, webkit2gtk, agentes)
 make install       # dependências da UI
-make dev           # abre o app com hot reload (inicia o asafd sozinho)
-make dev-sandbox   # idem, com banco/socket isolados em /tmp/asaf-dev
+make dev           # abre o app com hot reload (inicia o apexd sozinho)
+make dev-sandbox   # idem, com banco/socket isolados em /tmp/apex-dev
 make check         # formatação + clippy + typecheck + todos os testes
 make bundle        # pacotes .deb/.AppImage
 ```
 
 `make help` lista todos os alvos. Use `PROFILE=release` para compilar otimizado.
 
-Variáveis: `ASAF_SOCKET` (endpoint IPC), `ASAF_DATA_DIR` (banco), `ASAFD_BIN` (binário do daemon), `RUST_LOG`.
+Variáveis: `APEX_SOCKET` (endpoint IPC), `APEX_DATA_DIR` (banco), `APEXD_BIN` (binário do daemon), `RUST_LOG`.
 
 ## Portabilidade
 

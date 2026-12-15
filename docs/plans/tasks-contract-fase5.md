@@ -2,7 +2,7 @@
 
 Escopo autorizado: editores por projeto/task, configuração efetiva com origem,
 badges de PR/checks, consumo por task e refinamento da fila/filtros existentes.
-Asaf permanece sem commit. Aprovação e merge dos PRs continuam ações humanas.
+Apex permanece sem commit. Aprovação e merge dos PRs continuam ações humanas.
 
 - `project.update_meta { id, pipeline_config }` altera somente overrides de
   pipeline (null limpa); preserva aparência e agente padrão do projeto.

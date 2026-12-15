@@ -11,7 +11,7 @@ export interface ClosableWindow {
  */
 export function installCloseGuard(win: ClosableWindow, confirmFn: (msg: string) => boolean = confirmDiscard) {
   return win.onCloseRequested((e) => {
-    if (!confirmFn("Há alterações não salvas no editor. Fechar o Asaf mesmo assim?")) e.preventDefault();
+    if (!confirmFn("Há alterações não salvas no editor. Fechar o Apex mesmo assim?")) e.preventDefault();
   });
 }
 

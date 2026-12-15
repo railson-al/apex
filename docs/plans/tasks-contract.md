@@ -40,7 +40,7 @@ interface Task {
 interface TaskEvent { id: string; task_id: string; kind: string; message: string; created_at: number }
 ```
 
-Rust: enums com `#[serde(rename_all = "snake_case")]`; `Task`, `TaskAttachment`, `TaskEvent` em `asaf-protocol`.
+Rust: enums com `#[serde(rename_all = "snake_case")]`; `Task`, `TaskAttachment`, `TaskEvent` em `apex-protocol`.
 
 ## Métodos
 
@@ -63,7 +63,7 @@ Rust: enums com `#[serde(rename_all = "snake_case")]`; `Task`, `TaskAttachment`,
 | `task.updated` | `{ task: Task }` — emitido em create/update/move/attach/detach |
 | `task.deleted` | `{ id }` |
 
-## Persistência (asaf-core)
+## Persistência (apex-core)
 
 ```sql
 CREATE TABLE IF NOT EXISTS tasks (

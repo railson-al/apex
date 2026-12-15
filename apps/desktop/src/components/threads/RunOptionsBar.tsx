@@ -35,7 +35,7 @@ interface AgentCaps {
   defaults: RunOptions;
 }
 
-/** O que cada CLI suporta — mantenha em sincronia com `crates/asaf-agents/src/adapters.rs`. */
+/** O que cada CLI suporta — mantenha em sincronia com `crates/apex-agents/src/adapters.rs`. */
 export const AGENT_CAPS: Record<AgentKind, AgentCaps> = {
   claude: {
     modes: [MODE.plan, MODE.accept_edits, MODE.auto, MODE.bypass_permissions],
@@ -132,7 +132,7 @@ const CLAUDE_ALIASES: Record<string, string> = {
   opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5", fable: "claude-fable-5-2",
 };
 
-const key = (threadId: string) => `asaf.runOptions.${threadId}`;
+const key = (threadId: string) => `apex.runOptions.${threadId}`;
 
 /** Opções salvas da thread, descartando o que o agente não suporta. */
 export function loadRunOptions(threadId: string, agent: AgentKind): RunOptions {

@@ -11,7 +11,7 @@ Complementa a Fase 2. Sem commits nesta entrega, conforme solicitado.
   e as alterações na worktree, incluindo arquivos novos. É sempre somente
   leitura (`permission_mode=plan`, inclusive se houver override de escrita).
 - A resposta do review termina em exatamente um bloco:
-  `<asaf-result>{"verdict":"approved|changes_requested","summary":"...","findings":["..."]}</asaf-result>`.
+  `<apex-result>{"verdict":"approved|changes_requested","summary":"...","findings":["..."]}</apex-result>`.
   Resumo obrigatório; reprovação exige ao menos um achado não vazio. Saída
   ausente, ambígua ou inválida é erro da etapa, nunca aprovação implícita.
 - Cada review válido incrementa `review_attempts`. Aprovação leva a

@@ -45,4 +45,4 @@ Protocolo 9, sem migração de schema adicional:
 - Testes de abertura externa verificam comando nativo, fallback no navegador e
   recusa de protocolos não web. Não abrem um navegador real durante a suíte.
 
-Alterações mantidas sem commit. Ambiente dev isolado em `/tmp/asaf-phase3-dev`.
+Alterações mantidas sem commit. Ambiente dev isolado em `/tmp/apex-phase3-dev`.

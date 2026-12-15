@@ -10,8 +10,8 @@ describe("reconexão com o daemon", () => {
     const m = mockApi({});
     render(<ApiProvider api={m.api}><ConnectionBanner /></ApiProvider>);
     expect(screen.queryByRole("status")).toBeNull();
-    act(() => m.setConnection({ connected: false, error: "asafd fechou a conexão" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Reconectando ao asafd… asafd fechou a conexão");
+    act(() => m.setConnection({ connected: false, error: "apexd fechou a conexão" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Reconectando ao apexd… apexd fechou a conexão");
     act(() => m.setConnection({ connected: true, error: null }));
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -37,10 +37,10 @@ describe("reconexão com o daemon", () => {
 });
 
 describe("versão do daemon", () => {
-  it("avisa quando o asafd conectado é de outra versão do protocolo", async () => {
+  it("avisa quando o apexd conectado é de outra versão do protocolo", async () => {
     const m = mockApi({ [M.PING]: () => ({ pong: true, protocol: 1 }) });
     render(<ApiProvider api={m.api}><ConnectionBanner /></ApiProvider>);
-    expect(await screen.findByRole("alert")).toHaveTextContent("asafd desatualizado");
+    expect(await screen.findByRole("alert")).toHaveTextContent("apexd desatualizado");
     expect(screen.getByRole("alert")).toHaveTextContent(`protocolo 1, o app espera ${PROTOCOL_VERSION}`);
   });
 

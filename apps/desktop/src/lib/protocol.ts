@@ -1,4 +1,4 @@
-// Espelho de crates/asaf-protocol/src/lib.rs — manter em sincronia.
+// Espelho de crates/apex-protocol/src/lib.rs — manter em sincronia.
 /** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
 export const PROTOCOL_VERSION = 11;
 

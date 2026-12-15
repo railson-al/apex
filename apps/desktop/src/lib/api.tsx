@@ -32,7 +32,7 @@ export const tauriApi: Api = {
     return invoke<T>("rpc", { method, params });
   },
   onConnection(cb) {
-    const stop = listenTauri<ConnectionState>("asaf://connection", cb);
+    const stop = listenTauri<ConnectionState>("apex://connection", cb);
     import("@tauri-apps/api/core")
       .then(({ invoke }) => invoke<ConnectionState>("connection_state"))
       .then(cb)
@@ -43,12 +43,12 @@ export const tauriApi: Api = {
     let unlisten: (() => void) | undefined;
     let cancelled = false;
     import("@tauri-apps/api/event")
-      .then(({ listen }) => listen<DaemonNotification>("asaf://notification", (e) => cb(e.payload)))
+      .then(({ listen }) => listen<DaemonNotification>("apex://notification", (e) => cb(e.payload)))
       .then((u) => {
         if (cancelled) u();
         else unlisten = u;
       })
-      .catch((e) => console.error("falha ao assinar notificações do asafd", e));
+      .catch((e) => console.error("falha ao assinar notificações do apexd", e));
     return () => {
       cancelled = true;
       unlisten?.();

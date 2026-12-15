@@ -5,7 +5,7 @@ Data: 2026-12-05. Contrato: `tasks-contract-fase2.md`.
 ## Implementado
 
 - Fila no daemon, prioridade e limite de concorrência configurável sem reinício.
-- Worktree e branch por task, cópia de anexos e exclusão de `.asaf/` do Git.
+- Worktree e branch por task, cópia de anexos e exclusão de `.apex/` do Git.
 - Pesquisa → Planejamento → Aprovação, com threads vinculadas e artefatos versionados.
 - Aprovação, feedback com replanejamento, cancelamento e retry.
 - Recuperação de tasks em execução após reinício.

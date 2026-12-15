@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useOpenFile } from "../../lib/openFile";
 import { Editor } from "./Editor";
 
-const KEY = "asaf.editorSplit";
+const KEY = "apex.editorSplit";
 
 /** Chat à esquerda e, se houver arquivo aberto, o editor à direita com divisória arrastável. */
 export function EditorSplit({ root, children }: { root: string | null; children: ReactNode }) {

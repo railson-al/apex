@@ -473,7 +473,7 @@ function ResultsPanel({ artifacts, attempts, loading, error }: {
         let review: ReviewResult | null = null;
         let markdown = a.content;
         if (a.kind === "review") {
-          const match = a.content.match(/<asaf-result>([\s\S]*?)<\/asaf-result>\s*$/);
+          const match = a.content.match(/<apex-result>([\s\S]*?)<\/apex-result>\s*$/);
           if (match) {
             try {
               const parsed = JSON.parse(match[1]) as ReviewResult;

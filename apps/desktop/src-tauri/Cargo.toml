@@ -1,10 +1,10 @@
 [package]
-name = "asaf-desktop"
+name = "apex-desktop"
 version.workspace = true
 edition.workspace = true
 
 [lib]
-name = "asaf_desktop_lib"
+name = "apex_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
@@ -12,8 +12,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-asaf-protocol.workspace = true
-asaf-platform.workspace = true
+apex-protocol.workspace = true
+apex-platform.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tauri-plugin-dialog = "2"

@@ -183,7 +183,7 @@ export function cleanStageConfig(c: StageConfig | undefined): StageConfig | unde
 
 // ---- Importação do quadro antigo (localStorage) ----
 
-export const LEGACY_STORAGE_KEY = "asaf.tasks";
+export const LEGACY_STORAGE_KEY = "apex.tasks";
 
 export type LegacyLane = "backlog" | "todo" | "in_progress" | "review" | "done";
 

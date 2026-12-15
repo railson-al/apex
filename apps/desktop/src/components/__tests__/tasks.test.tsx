@@ -272,7 +272,7 @@ describe("TasksPage", () => {
   });
 
   it("importa as tasks antigas para o projeto escolhido e limpa a chave", async () => {
-    localStorage.setItem("asaf.tasks", JSON.stringify([
+    localStorage.setItem("apex.tasks", JSON.stringify([
       { id: "l1", title: "Antiga A", lane: "todo", createdAt: 1 },
       { id: "l2", title: "Antiga B", description: "desc", lane: "review", createdAt: 2 },
     ]));
@@ -282,7 +282,7 @@ describe("TasksPage", () => {
     await user.click(await screen.findByRole("button", { name: "Importar" }));
     await user.click(screen.getByRole("button", { name: "Confirmar importação" }));
 
-    await waitFor(() => expect(localStorage.getItem("asaf.tasks")).toBeNull());
+    await waitFor(() => expect(localStorage.getItem("apex.tasks")).toBeNull());
     const creates = m.calls.filter((c) => c.method === M.TASK_CREATE).map((c) => c.params);
     expect(creates).toEqual([
       { project_id: "p1", title: "Antiga A", stage: "todo" },
@@ -454,9 +454,9 @@ describe("TasksPage — Implementação e Review (Fase 3)", () => {
     });
     setup([t], { [M.TASK_GET]: () => detail(t, [
       art("i1", "implementation", 1, "Primeira implementação", 1),
-      art("r1", "review", 1, 'Inspecionado.\n<asaf-result>{"verdict":"changes_requested","summary":"Falta validação","findings":["Tratar entrada vazia"]}</asaf-result>', 2),
+      art("r1", "review", 1, 'Inspecionado.\n<apex-result>{"verdict":"changes_requested","summary":"Falta validação","findings":["Tratar entrada vazia"]}</apex-result>', 2),
       art("i2", "implementation", 2, "Validação implementada", 3),
-      art("r2", "review", 2, '<asaf-result>{"verdict":"approved","summary":"Critérios atendidos","findings":[]}</asaf-result>', 4),
+      art("r2", "review", 2, '<apex-result>{"verdict":"approved","summary":"Critérios atendidos","findings":[]}</apex-result>', 4),
     ]) });
     const user = userEvent.setup();
     await user.click(await screen.findByText("Ciclo de correção"));
@@ -468,7 +468,7 @@ describe("TasksPage — Implementação e Review (Fase 3)", () => {
     expect(screen.getByText("Alterações solicitadas")).toBeInTheDocument();
     expect(screen.getByText("Reviews realizados: 2")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Review v2" })).toBeInTheDocument();
-    expect(screen.queryByText(/<asaf-result>/)).toBeNull();
+    expect(screen.queryByText(/<apex-result>/)).toBeNull();
   });
 
   it("retoma implementação bloqueada e explica o reinício do limite de reviews", async () => {
@@ -498,9 +498,9 @@ describe("TasksPage — acesso ao Pull Request", () => {
     expect(await screen.findByText("CI falhou: corrigir entrada")).toBeInTheDocument();
   });
 
-  const prTask = task({ id: "pr-task", number: 5, title: "Task com PR", stage: "pull_request", status: "waiting_human", branch: "asaf/task-5", pr_number: 42, pr_url: "https://github.com/acme/app/pull/42", pr_state: "OPEN" });
+  const prTask = task({ id: "pr-task", number: 5, title: "Task com PR", stage: "pull_request", status: "waiting_human", branch: "apex/task-5", pr_number: 42, pr_url: "https://github.com/acme/app/pull/42", pr_state: "OPEN" });
   const pr = {
-    number: 42, title: "Implementar login", state: "OPEN", author: "dev", head_ref: "asaf/task-5", base_ref: "main", url: prTask.pr_url,
+    number: 42, title: "Implementar login", state: "OPEN", author: "dev", head_ref: "apex/task-5", base_ref: "main", url: prTask.pr_url,
     is_draft: false, body: "## Objetivo\nLogin seguro", mergeable: "MERGEABLE", review_decision: "REVIEW_REQUIRED",
     checks: [{ name: "CI", status: "COMPLETED", conclusion: "SUCCESS", url: "https://github.com/acme/app/actions/runs/1" }],
     diff: "diff --git a/login.ts b/login.ts\n+const login = true;",

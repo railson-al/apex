@@ -61,9 +61,9 @@ interface Settings { default_agent; theme; worktree_root; pipeline: PipelineSett
 Ao sair de `todo`:
 1. `git fetch origin <base>` (best-effort: ignora se não houver remote).
 2. Valida base: existe `origin/<base>` ou `<base>` local; senão → error "branch base não encontrada".
-3. Branch `asaf/task-<number>-<slug(title, 40)>`; se já existir, reaproveita.
-4. Worktree em `<worktree_root resolvido>/<nome do projeto>/task-<number>` (via `asaf_git::add_worktree`, base `origin/<base>` se existir).
-5. Copia anexos para `<worktree>/.asaf/attachments/` e garante `.asaf/` no `info/exclude` do repo.
+3. Branch `apex/task-<number>-<slug(title, 40)>`; se já existir, reaproveita.
+4. Worktree em `<worktree_root resolvido>/<nome do projeto>/task-<number>` (via `apex_git::add_worktree`, base `origin/<base>` se existir).
+5. Copia anexos para `<worktree>/.apex/attachments/` e garante `.apex/` no `info/exclude` do repo.
 6. Grava `branch` e `worktree_path` na task; evento `worktree_created`.
 
 ## 5. Execução de etapa
@@ -71,7 +71,7 @@ Ao sair de `todo`:
 - Cada etapa cria uma **thread** vinculada: `threads` ganha colunas `task_id TEXT NULL` e `stage TEXT NULL`; título `"#<n> <Etapa>"`. Prompt enviado com `RunOptions` resolvidas.
 - `thread.list` **exclui** threads com `task_id` (ficam só no detalhe da task).
 - O daemon precisa aguardar o fim do turno: `start_turn` passa a devolver também um `oneshot::Receiver<TurnOutcome { failed: bool, text: String }>` (`text` = todo o texto do assistente do turno), sem mudar o comportamento atual de `thread.send`.
-- Prompts (pt-BR) em `asafd/src/pipeline/prompts.rs`:
+- Prompts (pt-BR) em `apexd/src/pipeline/prompts.rs`:
   - **Pesquisa**: demanda (título, descrição, anexos com caminhos relativos), projeto e branch; pede análise do código, arquivos/módulos impactados, padrões reaproveitáveis, dependências, riscos; **não alterar arquivos**; resposta final em markdown.
   - **Planejamento**: demanda + resultado da pesquisa (+ plano anterior e feedback do usuário, se houver); pede plano proporcional à complexidade com: entendimento, solução, etapas, arquivos impactados, riscos/dependências, critérios de aceite, validações/testes; **não alterar arquivos**.
 - Resultado de cada etapa = texto final do assistente → `task_artifacts`.

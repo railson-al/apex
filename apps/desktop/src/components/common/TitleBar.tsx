@@ -65,7 +65,7 @@ export function TitleBar({ left, right, onToggleLeft, onToggleRight, leftDisable
           <Icon name="sidebar-left" size={15} />
         </button>
       </div>
-      <span className="titlebar-title" data-tauri-drag-region>Asaf</span>
+      <span className="titlebar-title" data-tauri-drag-region>Apex</span>
       <div className="titlebar-side end" data-tauri-drag-region>
         <button
           type="button" className={`title-toggle tip-end ${right ? "on" : ""}`} aria-pressed={right}

@@ -1,11 +1,11 @@
 # Fase 4 — publicação e acompanhamento do PR
 
 Implementação autorizada: commit, push e criação automática do PR após Review.
-O repositório do Asaf continua sem commit; commits automáticos pertencem às
+O repositório do Apex continua sem commit; commits automáticos pertencem às
 worktrees das tasks.
 
 - `pull_request/queued` ganha handler: valida worktree/branch, consulta PR
-  existente, adiciona alterações (exceto `.asaf/`), faz commit se necessário,
+  existente, adiciona alterações (exceto `.apex/`), faz commit se necessário,
   envia a branch para `origin` sem force e cria ou reaproveita o PR.
 - Título e corpo usam demanda, implementação, testes reportados e review.
   Corpo enviado por stdin, sem interpolar conteúdo em comandos de shell.

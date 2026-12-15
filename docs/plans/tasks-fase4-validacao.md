@@ -1,13 +1,13 @@
 # Validação — Tasks, Fase 4
 
-Contrato: `tasks-contract-fase4.md`. Código do Asaf mantido sem commit.
+Contrato: `tasks-contract-fase4.md`. Código do Apex mantido sem commit.
 
 ## Publicação automática
 
 - Saída do Review aprovada passa a publicação `pull_request/queued`.
 - Valida que a worktree é registrada, distinta da raiz do projeto e está na
   branch da task. Recusa branches inesperadas e conflitos não resolvidos.
-- Faz stage das alterações respeitando os ignores e excluindo `.asaf/`.
+- Faz stage das alterações respeitando os ignores e excluindo `.apex/`.
   Recusa anexos dessa pasta que tenham sido incluídos no index.
 - Cria commit apenas quando há alterações; envia a branch a `origin` sem force.
 - Cria o PR com base/head explícitos e título/corpo derivados da demanda,
@@ -44,7 +44,7 @@ Contrato: `tasks-contract-fase4.md`. Código do Asaf mantido sem commit.
   alterados e `git diff --check`: passaram.
 
 Testes automatizados não publicaram PRs reais. A atualização do dev habilita a
-fila real existente em `/tmp/asaf-phase3-dev`, conforme a autorização para a
+fila real existente em `/tmp/apex-phase3-dev`, conforme a autorização para a
 publicação automática das tasks. O teste de terminal preexistente requer Bash.
 
 Cancelar interrompe próximas operações, mas não desfaz efeitos remotos já
@@ -57,4 +57,4 @@ logs da aplicação” foi publicada automaticamente no projeto win-scheduler-ru
 https://github.com/railson-al/win-scheduler-optimized/pull/1
 
 O daemon confirmou `pull_request/waiting_human`, PR #1, URL persistida e erro nulo.
-Vite respondeu HTTP 200. O repositório do Asaf permanece sem commit.
+Vite respondeu HTTP 200. O repositório do Apex permanece sem commit.

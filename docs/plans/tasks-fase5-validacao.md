@@ -1,6 +1,6 @@
 # Fase 5 — validação
 
-Implementada em 2026-12-05, mantendo as alterações do Asaf sem commit.
+Implementada em 2026-12-05, mantendo as alterações do Apex sem commit.
 
 ## Entregas
 
@@ -22,6 +22,6 @@ Implementada em 2026-12-05, mantendo as alterações do Asaf sem commit.
 - `git diff --check` e rustfmt dos arquivos Rust alterados passaram. A formatação global tem diferenças preexistentes fora deste escopo.
 - Regressões reproduzidas antes da correção: configuração inválida legada, rollback da fila, vazamento entre filtros, consulta de PR alterando status, notificações de posições e atualização do consumo no detalhe.
 - Conferência visual com componentes reais e API mockada: editor de projeto com campos legíveis, corpo rolável e ações visíveis. Formulário de criação também limita altura e permite rolagem com overrides expandidos.
-- Dev nativo reiniciado em `asaf-phase3-dev.service`: HTTP 200 em `localhost:1420`, daemon respondendo protocolo 11. Consultas reais de tasks e das quatro configurações efetivas passaram; a task histórica conserva seus dados e informa quatro threads sem consumo disponível.
+- Dev nativo reiniciado em `apex-phase3-dev.service`: HTTP 200 em `localhost:1420`, daemon respondendo protocolo 11. Consultas reais de tasks e das quatro configurações efetivas passaram; a task histórica conserva seus dados e informa quatro threads sem consumo disponível.
 
 Os testes não aprovam nem fazem merge de PRs reais; essas ações continuam com o usuário.

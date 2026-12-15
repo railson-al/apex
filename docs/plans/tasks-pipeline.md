@@ -4,12 +4,12 @@ Status: Fases 1 a 5 implementadas e validadas. Validações em `tasks-fase2-vali
 
 ## Diagnóstico inicial da arquitetura (antes da implementação)
 
-- **Daemon `asafd`** (JSON-RPC NDJSON sobre Unix socket) + **SQLite** em `asaf-core` (`projects`, `threads`, `messages`, `usage`, `settings`). Migrações por `CREATE TABLE IF NOT EXISTS` + `ALTER ... ADD COLUMN` tolerante.
-- **Agentes** (`asaf-agents`): trait `AgentAdapter` comum para Claude, Codex, Gemini e OpenCode, todos headless via CLI, com `RunOptions` (modelo, effort, modo de permissão). `runner::spawn` sempre emite `Done` no fim → já é a "interface padronizada" que a spec pede.
-- **Threads**: conversa de um agente numa worktree; `start_turn` (`asafd/src/handlers.rs`) persiste mensagens e emite `thread.event`/`thread.state`. Sem fila, sem limite global, sem lock por worktree.
-- **Git** (`asaf-git`): worktree add/remove, status, diff, log, `gh pr list`. **Não existe** fetch, commit, push, `gh pr create` nem `gh pr view`.
+- **Daemon `apexd`** (JSON-RPC NDJSON sobre Unix socket) + **SQLite** em `apex-core` (`projects`, `threads`, `messages`, `usage`, `settings`). Migrações por `CREATE TABLE IF NOT EXISTS` + `ALTER ... ADD COLUMN` tolerante.
+- **Agentes** (`apex-agents`): trait `AgentAdapter` comum para Claude, Codex, Gemini e OpenCode, todos headless via CLI, com `RunOptions` (modelo, effort, modo de permissão). `runner::spawn` sempre emite `Done` no fim → já é a "interface padronizada" que a spec pede.
+- **Threads**: conversa de um agente numa worktree; `start_turn` (`apexd/src/handlers.rs`) persiste mensagens e emite `thread.event`/`thread.state`. Sem fila, sem limite global, sem lock por worktree.
+- **Git** (`apex-git`): worktree add/remove, status, diff, log, `gh pr list`. **Não existe** fetch, commit, push, `gh pr create` nem `gh pr view`.
 - **Frontend**: `Api.call(method, params)` genérico (nada a mudar no Tauri), `mockApi` para testes, `ChatPanel` reaproveitável (em modo leitura) para mostrar a execução de cada etapa.
-- **Tasks hoje**: Kanban só em `localStorage` (`asaf.tasks`), sem vínculo com projeto/daemon.
+- **Tasks hoje**: Kanban só em `localStorage` (`apex.tasks`), sem vínculo com projeto/daemon.
 - RPC tem timeout de 60 s → tudo que é longo responde na hora e reporta por notificação (padrão de `agent.update_run`).
 
 ## Decisões de arquitetura
@@ -17,10 +17,10 @@ Status: Fases 1 a 5 implementadas e validadas. Validações em `tasks-fase2-vali
 1. **O orquestrador vive no daemon**, não na UI: continua rodando com a janela fechada, sobrevive a reconexões e é o único dono da fila (garante "uma task, um worker").
 2. **Cada etapa = uma thread vinculada à task** (`threads.task_id`, `threads.stage`). Reaproveita `start_turn`, persistência de mensagens, eventos, custo/uso e o `ChatPanel` para exibir logs. Nada de executor paralelo novo.
 3. **Artefatos por etapa** (resultado da pesquisa, plano v1..vN, veredito do review, corpo do PR) ficam em `task_artifacts`; o histórico permanece após remover a worktree.
-4. **Contrato de saída estruturada**: prompts de cada etapa pedem um bloco final delimitado (`<asaf-result>{json}</asaf-result>`); o orquestrador extrai — independe do provedor.
+4. **Contrato de saída estruturada**: prompts de cada etapa pedem um bloco final delimitado (`<apex-result>{json}</apex-result>`); o orquestrador extrai — independe do provedor.
 5. **Modos de permissão por etapa** (padrões configuráveis): Pesquisa/Planejamento/Review = somente leitura (`plan`); Implementação = escrita na worktree (`auto` no Claude, sandbox `workspace-write` no Codex).
 6. **Resolução de configuração** `Task > Projeto > Global` numa função pura no daemon (`resolve_stage_config`), testada isoladamente.
-7. **Worktree por task**: `<worktree_root>/<projeto>/task-<n>` com branch `asaf/task-<n>-<slug>`, criada só quando a task começa a executar.
+7. **Worktree por task**: `<worktree_root>/<projeto>/task-<n>` com branch `apex/task-<n>-<slug>`, criada só quando a task começa a executar.
 
 ## Modelo de dados (novo)
 
@@ -47,8 +47,8 @@ settings.app + pipeline { max_concurrent, max_review_attempts, stages{...} }
 - Sem agentes ainda: mover manualmente funciona.
 
 ### Fase 2 — Orquestrador, fila e worktrees + Pesquisa/Planejamento/Aprovação
-- Módulo `asafd/src/pipeline/`: loop do scheduler, `Semaphore` com `max_concurrent` (alterável a quente; reduzir não interrompe), lock por task, ordenação `priority desc, queue_pos`, recuperação ao reiniciar.
-- `asaf-git`: `fetch`, validação da base, criação de branch/worktree da task.
+- Módulo `apexd/src/pipeline/`: loop do scheduler, `Semaphore` com `max_concurrent` (alterável a quente; reduzir não interrompe), lock por task, ordenação `priority desc, queue_pos`, recuperação ao reiniciar.
+- `apex-git`: `fetch`, validação da base, criação de branch/worktree da task.
 - Etapas Pesquisa → Planejamento → Aprovação (não ocupa vaga). Ações do usuário: aprovar, pedir alterações (feedback → plano vN+1), cancelar.
 - Configuração global de agentes por etapa (Settings → seção "Pipeline": agente, modelo, effort, modo por etapa; limite de concorrência; limite de tentativas de review).
 
@@ -57,7 +57,7 @@ settings.app + pipeline { max_concurrent, max_review_attempts, stages{...} }
 - Review somente leitura com veredito estruturado; reprovação volta para Implementação com o feedback, até `max_review_attempts` → `blocked` aguardando humano.
 
 ### Fase 4 — Pull Request, acompanhamento e limpeza
-- `asaf-git`: `add/commit/push`, `gh pr create` (corpo gerado: resumo, alterações, testes, observações), `gh pr view` (state, mergeable, checks, reviewDecision).
+- `apex-git`: `add/commit/push`, `gh pr create` (corpo gerado: resumo, alterações, testes, observações), `gh pr view` (state, mergeable, checks, reviewDecision).
 - Watcher de PR por polling (sem ocupar vaga); conflitos/checks falhando/changes requested → volta à etapa correspondente com feedback; merge confirmado → Done.
 - Limpeza pós-merge: valida worktree limpa, remove worktree (e branch local); histórico e artefatos preservados. Tasks pausadas/erro mantêm a worktree.
 
@@ -67,11 +67,11 @@ settings.app + pipeline { max_concurrent, max_review_attempts, stages{...} }
 
 ## Execução
 
-Cada fase é validada com testes Rust, clippy, Vitest, typecheck/build e conferência visual. Por orientação do usuário, as alterações do Asaf permanecem sem commit.
+Cada fase é validada com testes Rust, clippy, Vitest, typecheck/build e conferência visual. Por orientação do usuário, as alterações do Apex permanecem sem commit.
 
 ## Riscos
 
 - Headless + escrita: implementação roda sem aprovação interativa; mitigado por worktree isolada, sandbox do Codex e limite de escopo no prompt.
 - Eventos podem se perder (`Lagged`): o orquestrador decide por estado persistido + `Done` do runner, nunca só por eventos da UI.
-- Anexos de imagem: os agentes recebem o caminho do arquivo copiado na worktree (`.asaf/attachments/`, ignorado pelo git); suporte a leitura de imagem depende de cada CLI.
+- Anexos de imagem: os agentes recebem o caminho do arquivo copiado na worktree (`.apex/attachments/`, ignorado pelo git); suporte a leitura de imagem depende de cada CLI.
 - `gh` precisa estar autenticado; a etapa de PR falha com mensagem clara se não estiver.

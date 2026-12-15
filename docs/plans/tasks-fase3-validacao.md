@@ -42,8 +42,8 @@ reais de agentes nos testes automatizados.
 
 ## Verificação manual
 
-Ambiente dev com dados em `/tmp/asaf-phase3-dev/data` e socket
-`/tmp/asaf-phase3-dev/asafd.sock`, separado dos dados usuais. Vite na porta 1420;
+Ambiente dev com dados em `/tmp/apex-phase3-dev/data` e socket
+`/tmp/apex-phase3-dev/apexd.sock`, separado dos dados usuais. Vite na porta 1420;
 o app desktop é o cliente completo, pois o navegador comum não tem a ponte Tauri.
 
 Para exercitar: registrar projeto → criar task em To Do → aguardar pesquisa/plano
