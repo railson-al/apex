@@ -2,7 +2,7 @@
 //!
 //! Um supervisor mantém a conexão: se ela cair, falha só as chamadas que já
 //! tinham sido enviadas (o daemon pode ou não tê-las executado), tenta
-//! reconectar com backoff — reiniciando o `asafd` se necessário — e envia as
+//! reconectar com backoff — reiniciando o `apexd` se necessário — e envia as
 //! chamadas que ficaram na fila durante a queda.
 
 use std::collections::{HashMap, HashSet};
@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use asaf_protocol::{Request, ServerMessage};
+use apex_protocol::{Request, ServerMessage};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, Mutex};
@@ -80,7 +80,7 @@ impl DaemonClient {
         self.pending.lock().await.insert(id, tx);
         if self.out.send((id, line)).await.is_err() {
             self.pending.lock().await.remove(&id);
-            return Err("cliente do asafd encerrado".into());
+            return Err("cliente do apexd encerrado".into());
         }
         match tokio::time::timeout(CALL_TIMEOUT, rx).await {
             Ok(Ok(r)) => r,
@@ -110,7 +110,7 @@ async fn supervise<C: Connector>(
         let stream = match connector.connect().await {
             Ok(s) => s,
             Err(e) => {
-                let mut error = format!("não foi possível conectar ao asafd: {e}");
+                let mut error = format!("não foi possível conectar ao apexd: {e}");
                 if failures.is_multiple_of(SPAWN_EVERY) {
                     if let Err(spawn_err) = connector.spawn_daemon() {
                         error = spawn_err;
@@ -137,7 +137,7 @@ async fn supervise<C: Connector>(
         for id in sent {
             if let Some(tx) = p.remove(&id) {
                 let _ = tx.send(Err(format!(
-                    "conexão com asafd perdida durante a chamada: {reason}"
+                    "conexão com apexd perdida durante a chamada: {reason}"
                 )));
             }
         }
@@ -168,7 +168,7 @@ async fn run_session<S: AsyncRead + AsyncWrite + Send + 'static>(
             }
             line = lines.next_line() => match line {
                 Ok(Some(l)) => dispatch(&l, pending, sent, on_note).await,
-                Ok(None) => return Some("asafd fechou a conexão".into()),
+                Ok(None) => return Some("apexd fechou a conexão".into()),
                 Err(e) => return Some(e.to_string()),
             },
         }
@@ -192,6 +192,10 @@ async fn dispatch(
             sent.remove(&r.id);
             if let Some(tx) = pending.lock().await.remove(&r.id) {
                 let _ = tx.send(match r.error {
+                    // códigos de aplicação viajam no texto como "[código] msg" para a UI distinguir
+                    Some(e) if (-32099..=-32000).contains(&e.code) => {
+                        Err(format!("[{}] {}", e.code, e.message))
+                    }
                     Some(e) => Err(e.message),
                     None => Ok(r.result.unwrap_or(Value::Null)),
                 });
@@ -205,17 +209,17 @@ async fn dispatch(
 }
 
 fn check_size(line: &str) -> Result<(), String> {
-    if line.len() > asaf_protocol::MAX_MESSAGE_BYTES {
+    if line.len() > apex_protocol::MAX_MESSAGE_BYTES {
         return Err(format!(
             "mensagem de {} bytes excede o limite de {} bytes",
             line.len(),
-            asaf_protocol::MAX_MESSAGE_BYTES
+            apex_protocol::MAX_MESSAGE_BYTES
         ));
     }
     Ok(())
 }
 
-// ---------- conector real (socket/pipe local + binário asafd) ----------
+// ---------- conector real (socket/pipe local + binário apexd) ----------
 
 pub struct LocalDaemon {
     endpoint: String,
@@ -224,17 +228,17 @@ pub struct LocalDaemon {
 impl LocalDaemon {
     pub fn new() -> Self {
         Self {
-            endpoint: asaf_platform::ipc_endpoint(),
+            endpoint: apex_platform::ipc_endpoint(),
         }
     }
 }
 
-/// Binário do daemon: `ASAFD_BIN`, ao lado do executável, ou no PATH.
+/// Binário do daemon: `APEXD_BIN`, ao lado do executável, ou no PATH.
 fn daemon_binary() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("ASAFD_BIN") {
+    if let Some(p) = std::env::var_os("APEXD_BIN") {
         return Some(PathBuf::from(p));
     }
-    let name = if cfg!(windows) { "asafd.exe" } else { "asafd" };
+    let name = if cfg!(windows) { "apexd.exe" } else { "apexd" };
     if let Some(dir) = std::env::current_exe()
         .ok()
         .and_then(|e| e.parent().map(|p| p.to_path_buf()))
@@ -244,7 +248,7 @@ fn daemon_binary() -> Option<PathBuf> {
             return Some(p);
         }
     }
-    asaf_platform::find_executable("asafd")
+    apex_platform::find_executable("apexd")
 }
 
 impl Connector for LocalDaemon {
@@ -268,8 +272,8 @@ impl Connector for LocalDaemon {
     }
 
     fn spawn_daemon(&self) -> Result<(), String> {
-        let bin = daemon_binary().ok_or("binário asafd não encontrado (defina ASAFD_BIN)")?;
-        // Se outro asafd já estiver vivo, o novo sai sozinho sem roubar o socket.
+        let bin = daemon_binary().ok_or("binário apexd não encontrado (defina APEXD_BIN)")?;
+        // Se outro apexd já estiver vivo, o novo sai sozinho sem roubar o socket.
         let mut child = std::process::Command::new(&bin)
             .stdin(std::process::Stdio::null())
             .spawn()
@@ -292,7 +296,7 @@ mod tests {
 
     #[test]
     fn rejects_only_messages_above_limit() {
-        let max = asaf_protocol::MAX_MESSAGE_BYTES;
+        let max = apex_protocol::MAX_MESSAGE_BYTES;
         assert!(check_size(&"a".repeat(max)).is_ok());
         assert!(check_size(&"a".repeat(max + 1))
             .unwrap_err()
@@ -411,7 +415,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(300)).await;
         assert!(
             spawns.load(Ordering::SeqCst) >= 1,
-            "deveria tentar iniciar o asafd"
+            "deveria tentar iniciar o apexd"
         );
 
         let listener = UnixListener::bind(&path).unwrap();

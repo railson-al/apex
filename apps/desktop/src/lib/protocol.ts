@@ -1,9 +1,23 @@
-// Espelho de crates/asaf-protocol/src/lib.rs — manter em sincronia.
+// Espelho de crates/apex-protocol/src/lib.rs — manter em sincronia.
 /** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 12;
+
+/** Erro de aplicação do daemon: o texto chega como "[código] mensagem". */
+export const ERR_WORKTREE_DIRTY = -32010;
+export function rpcErrorCode(e: unknown): number | null {
+  const m = /^\[(-?\d+)\] /.exec(String(e));
+  return m ? Number(m[1]) : null;
+}
+export function rpcErrorMessage(e: unknown): string {
+  return String(e).replace(/^\[-?\d+\] /, "");
+}
 export const M = {
   PING: "app.ping",
   PROJECT_LIST: "project.list",
+  PROJECT_UPDATE_META: "project.update_meta",
+  PIPELINE_RESOLVE: "pipeline.resolve",
+  EV_PROJECT_UPDATED: "project.updated",
+  EV_SETTINGS_UPDATED: "settings.updated",
   PROJECT_ADD: "project.add",
   PROJECT_REMOVE: "project.remove",
   WORKTREE_LIST: "worktree.list",
@@ -25,6 +39,8 @@ export const M = {
   GIT_DIFF: "git.diff",
   GIT_LOG: "git.log",
   GIT_PRS: "git.prs",
+  TASK_PR: "task.pr",
+  TASK_PR_REVIEW: "task.pr_review",
   GIT_STAGE: "git.stage",
   GIT_UNSTAGE: "git.unstage",
   GIT_DISCARD: "git.discard",
@@ -41,11 +57,28 @@ export const M = {
   TERM_CLOSE: "term.close",
   SETTINGS_GET: "settings.get",
   SETTINGS_SET: "settings.set",
+  TASK_LIST: "task.list",
+  TASK_GET: "task.get",
+  TASK_CREATE: "task.create",
+  TASK_UPDATE: "task.update",
+  TASK_MOVE: "task.move",
+  TASK_DELETE: "task.delete",
+  TASK_ATTACH: "task.attach",
+  TASK_DETACH: "task.detach",
+  GIT_BRANCHES: "git.branches",
+  TASK_APPROVE: "task.approve",
+  TASK_REQUEST_CHANGES: "task.request_changes",
+  TASK_CANCEL: "task.cancel",
+  TASK_RETRY: "task.retry",
+  PIPELINE_STATUS: "pipeline.status",
   EV_THREAD_EVENT: "thread.event",
   EV_THREAD_STATE: "thread.state",
   EV_AGENT_UPDATE: "agent.update",
   EV_TERM_OUTPUT: "term.output",
   EV_TERM_EXIT: "term.exit",
+  EV_TASK_UPDATED: "task.updated",
+  EV_TASK_DELETED: "task.deleted",
+  EV_PIPELINE_STATUS: "pipeline.status",
 } as const;
 
 export type AgentKind = "claude" | "codex" | "gemini" | "opencode";
@@ -54,6 +87,8 @@ export const AGENTS: AgentKind[] = ["claude", "codex", "gemini", "opencode"];
 export interface Project {
   id: string; name: string; path: string; created_at: number;
   icon?: string | null; color?: string | null; default_agent?: AgentKind | null;
+  /** Configuração de pipeline do projeto (sobrescreve o global, é sobrescrita pela task). */
+  pipeline_config?: Partial<Record<PipelineStage, StageConfig>> | null;
 }
 export interface ProjectMeta { icon?: string | null; color?: string | null; default_agent?: AgentKind | null }
 export interface Worktree { path: string; branch: string | null; head: string | null; is_main: boolean; locked: boolean }
@@ -61,6 +96,9 @@ export type ThreadState = "idle" | "running" | "error";
 export interface Thread {
   id: string; project_id: string; worktree_path: string; agent: AgentKind; title: string;
   agent_session_id: string | null; state: ThreadState; created_at: number;
+  /** Preenchidos só nas threads criadas pela pipeline de uma task (fora da lista `thread.list`). */
+  task_id?: string | null;
+  stage?: PipelineStage | null;
 }
 export type PermissionMode = "default" | "accept_edits" | "auto" | "bypass_permissions" | "plan";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
@@ -113,6 +151,99 @@ export interface RepoStatus { branch: string | null; upstream: string | null; ah
 export interface CommitRef { name: string; kind: "head" | "branch" | "remote" | "tag" }
 export interface Commit { hash: string; author: string; date: string; subject: string; parents: string[]; refs: CommitRef[] }
 export interface PullRequest { number: number; title: string; state: string; author: string; head_ref: string; url: string; is_draft: boolean }
+export interface PrDetail extends PullRequest {
+  head_oid: string;
+  reviews: { id: string; author: string; state: string; body: string }[];
+  base_ref: string; body: string; mergeable: string; review_decision: string; diff: string;
+  checks: { name: string; status: string; conclusion: string; url: string }[];
+}
 export interface FileNode { name: string; path: string; is_dir: boolean; children?: FileNode[] }
-export interface Settings { default_agent: AgentKind; theme: string; worktree_root: string }
+/** Etapas da pipeline com configuração própria (as raias de execução automática). */
+export type PipelineStage = "research" | "planning" | "implementing" | "review";
+/** Configuração de uma etapa. Campo ausente ou `null` = herda o próximo nível (Task > Projeto > Global > padrão). */
+export interface StageConfig {
+  agent?: AgentKind | null;
+  model?: string | null;
+  effort?: Effort | null;
+  permission_mode?: PermissionMode | null;
+}
+export type StageConfigs = Partial<Record<PipelineStage, StageConfig>>;
+export type ConfigSource = "task" | "project" | "global" | "project_default" | "app_default" | "cli_default" | "stage_default" | "enforced";
+export interface EffectiveStage { stage: PipelineStage; agent: AgentKind; options: RunOptions; sources: Record<"agent" | "model" | "effort" | "permission_mode", ConfigSource> }
+export interface TaskUsage { input_tokens: number; output_tokens: number; cost_usd: number | null; reports: number; cost_reports: number; unreported_threads: number }
+export interface TaskStageUsage { stage: TaskStage | null; agent: AgentKind; usage: TaskUsage }
+export interface PrSummary { checked_at: number; mergeable: string; review_decision: string; checks: PrDetail["checks"] }
+export interface PipelineSettings {
+  /** Execuções simultâneas (padrão 2, mínimo 1). */
+  max_concurrent: number;
+  /** Tentativas de correção no review (padrão 3, mínimo 1; usado a partir da Fase 3). */
+  max_review_attempts: number;
+  stages: Partial<Record<PipelineStage, StageConfig>>;
+}
+export interface Settings { default_agent: AgentKind; theme: string; worktree_root: string; pipeline: PipelineSettings }
+export type TaskStage =
+  | "backlog" | "todo" | "research" | "planning" | "awaiting_approval"
+  | "implementing" | "review" | "pull_request" | "done" | "canceled";
+export type TaskStatus = "idle" | "queued" | "running" | "waiting_human" | "blocked" | "error";
+export type TaskPriority = "low" | "medium" | "high" | "urgent";
+export interface TaskAttachment { id: string; task_id: string; name: string; mime: string; size: number; path: string; created_at: number }
+export interface Task {
+  usage?: TaskUsage;
+  pr_summary?: PrSummary | null;
+  id: string;
+  /** Sequencial por projeto; exibido como `#number`. */
+  number: number;
+  project_id: string;
+  title: string;
+  /** Markdown. */
+  description: string;
+  base_branch: string;
+  priority: TaskPriority;
+  stage: TaskStage;
+  /** Fase 1: "idle", ou "queued" quando stage = "todo". */
+  status: TaskStatus;
+  /** Ordem dentro da raia (menor = primeiro). */
+  queue_pos: number;
+  branch: string | null;
+  worktree_path: string | null;
+  agent_config: unknown | null;
+  review_attempts: number;
+  pr_number: number | null;
+  pr_url: string | null;
+  pr_state: string | null;
+  error: string | null;
+  created_at: number;
+  updated_at: number;
+  attachments: TaskAttachment[];
+}
+export interface TaskEvent { id: string; task_id: string; kind: string; message: string; created_at: number }
+/** Resultado estruturado do review no bloco final de um artefato. */
+export interface ReviewResult {
+  verdict: "approved" | "changes_requested";
+  summary: string;
+  findings: string[];
+}
+
+/** Saída de etapa (research, plan, implementation, review) ou feedback humano. */
+export interface TaskArtifact {
+  id: string; task_id: string; stage: TaskStage; kind: string; version: number;
+  /** Markdown. */
+  content: string; thread_id: string | null; created_at: number;
+}
+/** Thread criada por uma etapa da task (execução em modo somente leitura no detalhe). */
+export interface TaskThreadRef { id: string; stage: TaskStage; state: ThreadState; agent: AgentKind; created_at: number }
+/** Resposta de `task.get`; eventos em ordem cronológica. */
+export interface TaskDetailResult { task: Task; events: TaskEvent[]; artifacts: TaskArtifact[]; threads: TaskThreadRef[]; usage_by_stage?: TaskStageUsage[] }
+/** Resposta de `pipeline.status` (também o payload de `pipeline.status`). */
+export interface PipelineStatus { max_concurrent: number; running: number; queued: number; active: string[] }
+export interface TaskCreateParams {
+  project_id: string; title: string; description?: string; base_branch?: string;
+  priority?: TaskPriority; stage?: "backlog" | "todo";
+  agent_config?: StageConfigs;
+}
+export interface TaskUpdateParams {
+  id: string; title?: string; description?: string; base_branch?: string;
+  priority?: TaskPriority; agent_config?: unknown;
+}
+export interface TaskMoveParams { id: string; stage: TaskStage; before_id?: string }
 export interface DaemonNotification { method: string; params: any }

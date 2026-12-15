@@ -4,10 +4,10 @@ import { AgentIcon, AGENT_META } from "../common/AgentIcon";
 import { useApi, type Api } from "../../lib/api";
 import { M, type AgentKind, type AgentModels, type Effort, type ModelInfo, type PermissionMode, type RunOptions } from "../../lib/protocol";
 
-interface Choice<T extends string> { value: T; label: string; hint?: string }
+export interface Choice<T extends string> { value: T; label: string; hint?: string }
 
 // `{a}` vira o nome do agente na hora de exibir.
-const MODE: Record<PermissionMode, Choice<PermissionMode>> = {
+export const MODE: Record<PermissionMode, Choice<PermissionMode>> = {
   plan: { value: "plan", label: "Planejamento", hint: "{a} só lê o projeto e propõe um plano, sem alterar nada" },
   default: { value: "default", label: "Pedir aprovação", hint: "Ações que precisariam da sua aprovação são negadas" },
   accept_edits: { value: "accept_edits", label: "Aceitar edições", hint: "{a} edita arquivos sem perguntar; comandos e outras ações são negados" },
@@ -15,7 +15,7 @@ const MODE: Record<PermissionMode, Choice<PermissionMode>> = {
   bypass_permissions: { value: "bypass_permissions", label: "Acesso total", hint: "{a} executa qualquer ação sem perguntar, com acesso total ao seu computador" },
 };
 
-const EFFORT: Choice<Effort>[] = [
+export const EFFORT: Choice<Effort>[] = [
   { value: "low", label: "Baixo" },
   { value: "medium", label: "Médio" },
   { value: "high", label: "Alto" },
@@ -35,7 +35,7 @@ interface AgentCaps {
   defaults: RunOptions;
 }
 
-/** O que cada CLI suporta — mantenha em sincronia com `crates/asaf-agents/src/adapters.rs`. */
+/** O que cada CLI suporta — mantenha em sincronia com `crates/apex-agents/src/adapters.rs`. */
 export const AGENT_CAPS: Record<AgentKind, AgentCaps> = {
   claude: {
     modes: [MODE.plan, MODE.accept_edits, MODE.auto, MODE.bypass_permissions],
@@ -132,7 +132,7 @@ const CLAUDE_ALIASES: Record<string, string> = {
   opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5", fable: "claude-fable-5-2",
 };
 
-const key = (threadId: string) => `asaf.runOptions.${threadId}`;
+const key = (threadId: string) => `apex.runOptions.${threadId}`;
 
 /** Opções salvas da thread, descartando o que o agente não suporta. */
 export function loadRunOptions(threadId: string, agent: AgentKind): RunOptions {

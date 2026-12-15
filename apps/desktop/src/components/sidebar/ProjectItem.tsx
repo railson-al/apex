@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "../../lib/api";
-import { M, type Project, type Thread, type Worktree } from "../../lib/protocol";
+import { M, ERR_WORKTREE_DIRTY, rpcErrorCode, rpcErrorMessage, type Project, type Thread, type Worktree } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
 import { pressable } from "../../lib/a11y";
 import { aggregateStatus, useActivityVersion } from "../../lib/activity";
 import { confirmAction } from "../../lib/confirm";
 import { useAsync } from "../../hooks/useAsync";
 import { Icon } from "../common/Icon";
+import { Modal } from "../common/Modal";
 import { ProjectIcon } from "./ProjectIcon";
 import { StatusIcon } from "./StatusIcon";
+import { ProjectPipelineDialog } from "../tasks/PipelineOverrides";
 
 export function ProjectItem({ project, selection, open, onToggle, onSelect, onRemove }: {
   project: Project; selection: Selection | null; open: boolean; onToggle: () => void;
@@ -35,6 +37,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
 
   const [branch, setBranch] = useState("");
   const [adding, setAdding] = useState(false);
+  const [configuring, setConfiguring] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const projectStatus = aggregateStatus(threads.data ?? []);
 
@@ -50,13 +53,20 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
     }
   }
 
-  async function removeWorktree(w: Worktree) {
-    if (!(await confirmAction({ title: "Remover worktree?", body: `A pasta ${w.path} será apagada do disco.`, action: "Remover" }))) return;
+  const [forceTarget, setForceTarget] = useState<Worktree | null>(null);
+
+  async function removeWorktree(w: Worktree, force = false) {
+    if (!force && !(await confirmAction({ title: "Remover worktree?", body: `A pasta ${w.path} será apagada do disco.`, action: "Remover" }))) return;
     try {
-      wts.setData(await api.call<Worktree[]>(M.WORKTREE_REMOVE, { project_id: project.id, path: w.path }));
+      wts.setData(await api.call<Worktree[]>(M.WORKTREE_REMOVE, { project_id: project.id, path: w.path, force }));
       if (selection?.worktree === w.path) onSelect({ project, worktree: project.path });
+      setForceTarget(null);
+      setErr(null);
     } catch (e) {
-      setErr(String(e));
+      // git recusa remover worktree suja: oferece remoção forçada com confirmação explícita
+      if (!force && rpcErrorCode(e) === ERR_WORKTREE_DIRTY) { setErr(null); setForceTarget(w); return; }
+      setForceTarget(null);
+      setErr(rpcErrorMessage(e));
     }
   }
 
@@ -68,6 +78,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
         <span className="label">{project.name}</span>
         {!open && <StatusIcon status={projectStatus} />}
         <span className="item-actions">
+          <button className="ghost icon-btn" onClick={(e) => { e.stopPropagation(); setConfiguring(true); }} aria-label={`Agentes do projeto ${project.name}`} title="Agentes do projeto"><Icon name="settings" size={14} /></button>
           <button className="ghost icon-btn" onClick={(e) => { e.stopPropagation(); setAdding((a) => !a); }} aria-label={`Nova worktree em ${project.name}`} title="Nova worktree">
             <Icon name="branch" size={14} />
           </button>
@@ -111,6 +122,17 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
           {(err || wts.error) && <li><div className="error" role="alert">{err ?? wts.error}</div></li>}
         </ul>
       )}
+      {forceTarget && (
+        <Modal title="Remover worktree com alterações" onClose={() => setForceTarget(null)}>
+          <p>A worktree <code>{forceTarget.branch ?? forceTarget.path}</code> tem alterações não commitadas ou arquivos novos. Removê-la apaga esses arquivos de forma definitiva.</p>
+          <p className="muted">Commits já feitos continuam na branch.</p>
+          <div className="row end">
+            <button type="button" className="ghost" onClick={() => setForceTarget(null)}>Cancelar</button>
+            <button type="button" className="danger" onClick={() => void removeWorktree(forceTarget, true)}>Remover mesmo assim</button>
+          </div>
+        </Modal>
+      )}
+      {configuring && <ProjectPipelineDialog project={project} onClose={() => setConfiguring(false)} />}
     </li>
   );
 }

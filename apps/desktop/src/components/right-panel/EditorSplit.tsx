@@ -4,7 +4,7 @@ import { useOpenFile } from "../../lib/openFile";
 // CodeMirror só é baixado quando um arquivo é aberto
 const Editor = lazy(() => import("./Editor").then((m) => ({ default: m.Editor })));
 
-const KEY = "asaf.editorSplit";
+const KEY = "apex.editorSplit";
 const MIN = 0.25, MAX = 0.8;
 const clamp = (r: number) => Math.min(MAX, Math.max(MIN, r));
 function save(r: number) {

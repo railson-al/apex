@@ -1,21 +1,21 @@
 [workspace]
 resolver = "2"
 members = [
-  "crates/asaf-protocol",
-  "crates/asaf-platform",
-  "crates/asaf-core",
-  "crates/asaf-git",
-  "crates/asaf-agents",
-  "crates/asafd",
+  "crates/apex-protocol",
+  "crates/apex-platform",
+  "crates/apex-core",
+  "crates/apex-git",
+  "crates/apex-agents",
+  "crates/apexd",
   "apps/desktop/src-tauri",
 ]
 default-members = [
-  "crates/asaf-protocol",
-  "crates/asaf-platform",
-  "crates/asaf-core",
-  "crates/asaf-git",
-  "crates/asaf-agents",
-  "crates/asafd",
+  "crates/apex-protocol",
+  "crates/apex-platform",
+  "crates/apex-core",
+  "crates/apex-git",
+  "crates/apex-agents",
+  "crates/apexd",
 ]
 
 [workspace.package]
@@ -35,8 +35,8 @@ dirs = "5"
 tracing = "0.1"
 portable-pty = "0.9"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-asaf-protocol = { path = "crates/asaf-protocol" }
-asaf-platform = { path = "crates/asaf-platform" }
-asaf-core = { path = "crates/asaf-core" }
-asaf-git = { path = "crates/asaf-git" }
-asaf-agents = { path = "crates/asaf-agents" }
+apex-protocol = { path = "crates/apex-protocol" }
+apex-platform = { path = "crates/apex-platform" }
+apex-core = { path = "crates/apex-core" }
+apex-git = { path = "crates/apex-git" }
+apex-agents = { path = "crates/apex-agents" }

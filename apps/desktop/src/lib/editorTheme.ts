@@ -36,7 +36,7 @@ const highlight = HighlightStyle.define([
   { tag: [t.operator, t.punctuation], color: c.muted },
 ]);
 
-export const asafEditorTheme = {
+export const apexEditorTheme = {
   dark: [view(true), syntaxHighlighting(highlight)],
   light: [view(false), syntaxHighlighting(highlight)],
 };

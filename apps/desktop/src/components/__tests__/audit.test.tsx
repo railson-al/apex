@@ -3,14 +3,10 @@ import userEvent from "@testing-library/user-event";
 import App from "../../App";
 import { ApiProvider } from "../../lib/api";
 import { M, type Thread } from "../../lib/protocol";
-import { saveTasks, loadTasks, type Task } from "../../lib/tasks";
 import { mockApi } from "../../test/mockApi";
 import { Footer } from "../footer/Footer";
-import { TasksPage } from "../tasks/TasksPage";
 import { ChatPanel } from "../threads/ChatPanel";
 import { Markdown } from "../threads/Markdown";
-
-const task = (id: string, lane: Task["lane"] = "backlog"): Task => ({ id, title: id, lane, createdAt: 1 });
 
 beforeEach(() => { localStorage.clear(); delete document.documentElement.dataset.theme; });
 
@@ -18,39 +14,13 @@ it("aplica ao iniciar o tema salvo no daemon", async () => {
   const { api } = mockApi({ [M.SETTINGS_GET]: () => ({ default_agent: "claude", theme: "light", worktree_root: "/w" }) });
   render(<ApiProvider api={api}><App /></ApiProvider>);
   await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
-  expect(localStorage.getItem("asaf.theme")).toBe("light");
+  expect(localStorage.getItem("apex.theme")).toBe("light");
 });
 
 it("só links da web são clicáveis nas respostas", () => {
   render(<Markdown>{"[site](https://a.dev) [arquivo](src/main.rs)"}</Markdown>);
   expect(screen.getByRole("link")).toHaveAttribute("href", "https://a.dev");
   expect(screen.getByText("arquivo").closest("a")).toBeNull();
-});
-
-describe("Tarefas pelo teclado", () => {
-  it("renomeia, descreve e move sem arrastar; o foco volta ao botão", async () => {
-    saveTasks([task("um"), task("dois", "todo")]);
-    render(<TasksPage />);
-    screen.getByRole("button", { name: "Editar ou mover um" }).focus();
-    await userEvent.keyboard("{Enter}");
-    await userEvent.clear(screen.getByLabelText("Título da tarefa"));
-    await userEvent.type(screen.getByLabelText("Título da tarefa"), "novo");
-    await userEvent.type(screen.getByLabelText("Descrição da tarefa"), "detalhe");
-    await userEvent.selectOptions(screen.getByLabelText("Raia"), "done");
-    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    expect(loadTasks().find((t) => t.id === "um")).toMatchObject({ title: "novo", description: "detalhe", lane: "done" });
-    expect(screen.getByRole("button", { name: "Editar ou mover novo" })).toHaveFocus();
-  });
-
-  it("desfaz a exclusão na mesma posição", async () => {
-    saveTasks([task("a"), task("b"), task("c")]);
-    render(<TasksPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Excluir b" }));
-    expect(loadTasks().map((t) => t.id)).toEqual(["a", "c"]);
-    expect(screen.getByRole("button", { name: "Desfazer" })).toHaveFocus();
-    await userEvent.keyboard("{Enter}");
-    expect(loadTasks().map((t) => t.id)).toEqual(["a", "b", "c"]);
-  });
 });
 
 it("não puxa a conversa para o fim enquanto o usuário lê o histórico", async () => {

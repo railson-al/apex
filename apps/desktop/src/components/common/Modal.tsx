@@ -6,7 +6,9 @@ import { tabEdge, tabbables } from "../../lib/focus";
  * Diálogo modal: recebe o foco ao abrir, prende o Tab dentro dele, fecha com
  * Esc ou clique no fundo e devolve o foco a quem o abriu.
  */
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, className }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean; className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // onClose costuma ser uma arrow nova a cada render: guardada em ref para o
   // efeito rodar só na montagem (senão roubaria o foco do campo a cada render)
@@ -47,7 +49,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       onClick={(e) => { if (downOnBackdrop.current && e.target === e.currentTarget) close.current(); downOnBackdrop.current = false; }}
     >
       <div
-        className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}
+        className={`modal ${wide ? "wide" : ""} ${className ?? ""}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}
         onKeyDown={onKeyDown}
       >
         <h3>{title}</h3>

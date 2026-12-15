@@ -94,7 +94,7 @@ describe("aviso ao fechar a janela", () => {
 
   it("mantém a janela aberta se o usuário recusar", async () => {
     const { confirmFn, preventDefault } = await setup(false);
-    expect(confirmFn).toHaveBeenCalledWith(expect.objectContaining({ title: "Fechar o Asaf?" }));
+    expect(confirmFn).toHaveBeenCalledWith(expect.objectContaining({ title: "Fechar o Apex?" }));
     expect(preventDefault).toHaveBeenCalled();
   });
 

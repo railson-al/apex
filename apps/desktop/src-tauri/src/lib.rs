@@ -1,8 +1,9 @@
-//! Shell Tauri: ponte fina entre a webview e o daemon `asafd`.
+//! Shell Tauri: ponte fina entre a webview e o daemon `apexd`.
 //! Toda lógica vive no daemon — a UI do macOS (SwiftUI) fala o mesmo protocolo.
 
 mod client;
 mod memory;
+mod open_url;
 
 use std::sync::{Arc, Mutex};
 
@@ -39,6 +40,13 @@ fn app_memory(probe: tauri::State<'_, memory::MemoryProbe>) -> Value {
 #[tauri::command]
 fn connection_state(conn: tauri::State<'_, Connection>) -> Value {
     conn.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+#[tauri::command]
+async fn open_external_url(url: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || open_url::open(&url))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Endereços do próprio app. Todo o resto é externo.
@@ -89,7 +97,7 @@ pub fn run() {
                 DaemonClient::start(
                     LocalDaemon::new(),
                     move |note| {
-                        let _ = notes.emit("asaf://notification", note);
+                        let _ = notes.emit("apex://notification", note);
                     },
                     move |s| {
                         let v = state_json(&s);
@@ -98,7 +106,7 @@ pub fn run() {
                         if *cur != v {
                             *cur = v.clone();
                             drop(cur);
-                            let _ = states.emit("asaf://connection", v);
+                            let _ = states.emit("apex://connection", v);
                         }
                     },
                 )
@@ -106,7 +114,12 @@ pub fn run() {
             app.manage(client);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![rpc, connection_state, app_memory])
+        .invoke_handler(tauri::generate_handler![
+            rpc,
+            connection_state,
+            app_memory,
+            open_external_url
+        ])
         .run(tauri::generate_context!())
         .expect("erro ao executar o app");
 }

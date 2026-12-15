@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-const KEY = "asaf.theme";
+const KEY = "apex.theme";
 const listeners = new Set<() => void>();
 
 const current = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");

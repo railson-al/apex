@@ -111,8 +111,8 @@ export default function App() {
   );
 }
 
-const PANES_KEY = "asaf.panes";
-const VIEW_KEY = "asaf.view";
+const PANES_KEY = "apex.panes";
+const VIEW_KEY = "apex.view";
 
 function loadView(): View {
   try {
@@ -140,7 +140,7 @@ function loadPanes(): { left: boolean; right: boolean } {
 function Empty() {
   return (
     <div className="empty">
-      <h2>Asaf</h2>
+      <h2>Apex</h2>
       <p>Adicione um projeto e selecione uma worktree para começar.</p>
     </div>
   );

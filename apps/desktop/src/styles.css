@@ -5,7 +5,7 @@
 @font-face { font-family: "Acid Grotesk"; src: url("/fonts/AcidGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 /* ==========================================================================
-   Asaf Design System — "Atmospheric Dark / Editorial"
+   Apex Design System — "Atmospheric Dark / Editorial"
    Quieto, editorial, escuro e calmo. Paleta Night · Indigo · Glow · Mist
    (proporção 50 · 22 · 16 · 12). Base de espaçamento 4px.
    ========================================================================== */
@@ -401,6 +401,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--focus); out
 .menu-check { flex: none; color: var(--glow); opacity: 0; }
 .menu-item[aria-checked="true"] .menu-check { opacity: 1; }
 .menu-pop:has(.menu-search) { padding: 0; width: 380px; max-width: 380px; max-height: none; overflow: hidden; display: flex; flex-direction: column; }
+.menu-tabs { display: flex; gap: 2px; padding: 8px 8px 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.menu-tab { display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; padding: 6px 10px; border-radius: 8px 8px 0 0; box-shadow: none; white-space: nowrap; }
+.menu-tab:hover { color: var(--text); background: var(--frosted); }
+.menu-tab[aria-selected="true"] { color: var(--text); background: var(--panel-3); }
 .menu-search { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); color: var(--muted); }
 .menu-search input { flex: 1; border: 0; background: transparent; padding: 0; font-size: var(--fs-md); }
 .menu-search input:focus { outline: none; }

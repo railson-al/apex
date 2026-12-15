@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi } from "../../lib/api";
 import { M, type Project } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
@@ -15,6 +15,9 @@ export function Sidebar({ selection, onSelect }: {
 }) {
   const api = useApi();
   const projects = useAsync(() => api.call<Project[]>(M.PROJECT_LIST), [api]);
+  useEffect(() => api.onNotification((n) => {
+    if (n.method === M.EV_PROJECT_UPDATED) void projects.reload();
+  }), [api, projects.reload]);
   const [err, setErr] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"project" | "thread" | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -29,7 +32,7 @@ export function Sidebar({ selection, onSelect }: {
   }
 
   async function removeProject(p: Project) {
-    if (!(await confirmAction({ title: "Remover projeto?", body: `"${p.name}" sai do Asaf e as conversas dele são apagadas. Os arquivos no disco não são apagados.`, action: "Remover" }))) return;
+    if (!(await confirmAction({ title: "Remover projeto?", body: `"${p.name}" sai do Apex e as conversas dele são apagadas. Os arquivos no disco não são apagados.`, action: "Remover" }))) return;
     try {
       await api.call(M.PROJECT_REMOVE, { id: p.id });
       if (selection?.project.id === p.id) onSelect(null);
