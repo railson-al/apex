@@ -245,6 +245,8 @@ pub mod methods {
     pub const EV_TERM_OUTPUT: &str = "term.output";
     /// O shell terminou: `{id}`.
     pub const EV_TERM_EXIT: &str = "term.exit";
+    /// O cliente ficou para trás e o daemon descartou notificações: recarregue o estado.
+    pub const EV_RESYNC: &str = "daemon.resync";
 }
 
 // ---------- Domínio ----------

@@ -102,10 +102,21 @@ struct Env {
 
 /// Projeto + daemon com o scheduler iniciado. Worktrees vão para `data/wt`.
 async fn env(max: u32, hook: impl Fn(CommandSpec) -> CommandSpec + Send + Sync + 'static) -> Env {
+    env_with_timeout(max, hook, None).await
+}
+
+async fn env_with_timeout(
+    max: u32,
+    hook: impl Fn(CommandSpec) -> CommandSpec + Send + Sync + 'static,
+    stage_timeout: Option<Duration>,
+) -> Env {
     let repo = repo();
     let data = tempfile::tempdir().unwrap();
-    let d = new_daemon(data.path(), hook)
-        .with_github(support::publication_fixture(repo.path(), data.path()));
+    let mut d = new_daemon(data.path(), hook);
+    if let Some(limit) = stage_timeout {
+        d = d.with_stage_timeout(limit);
+    }
+    let d = d.with_github(support::publication_fixture(repo.path(), data.path()));
     let proj: Project = call(&d, m::PROJECT_ADD, json!({"path": repo.path()})).await;
     set_max(&d, data.path(), max).await;
     d.start_pipeline();
@@ -463,6 +474,18 @@ async fn agent_failure_sets_error_and_retry_restarts_the_stage() {
         "pesquisa falha + pesquisa + planejamento"
     );
     assert_eq!(artifacts(d, &t.id).len(), 2);
+}
+
+#[tokio::test]
+async fn hung_agent_is_cancelled_after_the_stage_timeout_and_frees_the_slot() {
+    let e = env_with_timeout(1, slow(60.0), Some(Duration::from_millis(400))).await;
+    let d = &e.d;
+    let t = create_todo(&e, "Travado").await;
+    wait_error(d, &t.id).await;
+    let failed = task(d, &t.id);
+    let msg = failed.error.expect("mensagem de erro");
+    assert!(msg.contains("limite"), "{msg}");
+    wait_idle(d).await; // a vaga volta para o scheduler
 }
 
 #[tokio::test]

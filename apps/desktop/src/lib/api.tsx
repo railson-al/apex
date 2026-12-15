@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { DaemonNotification } from "./protocol";
+import { M, type DaemonNotification } from "./protocol";
 
 export interface Api {
   call<T = unknown>(method: string, params?: unknown): Promise<T>;
@@ -37,7 +37,17 @@ export const tauriApi: Api = {
       .then(({ invoke }) => invoke<ConnectionState>("connection_state"))
       .then(cb)
       .catch((e) => console.error("falha ao ler estado da conexão", e));
-    return stop;
+    // O daemon descartou notificações (cliente lento): simula queda + volta para
+    // que todo consumidor recarregue o estado pelo mesmo caminho da reconexão.
+    const stopResync = listenTauri<DaemonNotification>("apex://notification", (n) => {
+      if (n.method !== M.EV_RESYNC) return;
+      cb({ connected: false, error: null });
+      cb({ connected: true, error: null });
+    });
+    return () => {
+      stop();
+      stopResync();
+    };
   },
   onNotification(cb) {
     let unlisten: (() => void) | undefined;

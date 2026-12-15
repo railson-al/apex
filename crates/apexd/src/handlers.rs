@@ -222,7 +222,17 @@ impl Daemon {
 
     /// Intervalo do tick de segurança do scheduler (testes usam valores curtos).
     pub fn with_pipeline_tick(mut self, tick: std::time::Duration) -> Self {
-        self.pipeline = Arc::new(Pipeline::new(tick));
+        let mut pipeline = Pipeline::new(tick);
+        pipeline.stage_timeout = self.pipeline.stage_timeout;
+        self.pipeline = Arc::new(pipeline);
+        self
+    }
+
+    /// Tempo máximo de uma etapa com agente (testes usam valores curtos).
+    pub fn with_stage_timeout(mut self, limit: std::time::Duration) -> Self {
+        let mut pipeline = Pipeline::new(self.pipeline.tick);
+        pipeline.stage_timeout = limit;
+        self.pipeline = Arc::new(pipeline);
         self
     }
 
@@ -728,12 +738,14 @@ impl Daemon {
                     }
                     _ => {}
                 }
-                apex_git::remove_worktree(repo, Path::new(&a.path), a.force).map_err(|e| match e {
-                    apex_git::GitError::Dirty(_) => {
-                        RpcError::new(RpcError::WORKTREE_DIRTY, e.to_string())
-                    }
-                    e => internal(e),
-                })?;
+                apex_git::remove_worktree(repo, Path::new(&a.path), a.force).map_err(
+                    |e| match e {
+                        apex_git::GitError::Dirty(_) => {
+                            RpcError::new(RpcError::WORKTREE_DIRTY, e.to_string())
+                        }
+                        e => internal(e),
+                    },
+                )?;
                 to_value(apex_git::list_worktrees(repo).map_err(internal)?)
             }
 

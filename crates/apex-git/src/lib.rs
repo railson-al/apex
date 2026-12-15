@@ -31,13 +31,89 @@ pub type Result<T> = std::result::Result<T, GitError>;
 
 pub const MAX_READ_BYTES: u64 = 5 * 1024 * 1024;
 
+/// Limite de tempo de qualquer `git`/`gh`: sem ele, uma rede travada (fetch, push, PR)
+/// prenderia a vaga da pipeline e o acompanhamento de PRs para sempre.
+pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+
+/// Roda `cmd` (com `stdin` opcional) e espera a saída por no máximo `timeout`.
+/// Passado o prazo, mata o grupo de processos inteiro (`git` abre `ssh`,
+/// `git-remote-https`, etc. que segurariam os pipes) e devolve erro.
+pub(crate) fn output_with_timeout(
+    cmd: &mut Command,
+    stdin: Option<&str>,
+    timeout: std::time::Duration,
+) -> std::io::Result<std::process::Output> {
+    use std::io::Write;
+    use std::process::Stdio;
+    use std::sync::mpsc::{channel, RecvTimeoutError};
+    cmd.stdin(if stdin.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    })
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(cmd, 0);
+    let mut child = cmd.spawn()?;
+    let pid = child.id();
+    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+        let text = text.to_string();
+        // fora da thread atual: um filho que não lê o stdin não pode travar a espera
+        std::thread::spawn(move || {
+            let _ = pipe.write_all(text.as_bytes());
+        });
+    }
+    let (done, wait) = channel::<()>();
+    let watchdog = std::thread::spawn(move || {
+        if wait.recv_timeout(timeout) == Err(RecvTimeoutError::Timeout) {
+            kill_tree(pid);
+            return true;
+        }
+        false
+    });
+    let out = child.wait_with_output();
+    drop(done);
+    let timed_out = watchdog.join().unwrap_or(false);
+    if timed_out {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            format!("tempo esgotado após {}s", timeout.as_secs()),
+        ));
+    }
+    out
+}
+
+#[cfg(unix)]
+fn kill_tree(pid: u32) {
+    if let Ok(pid) = i32::try_from(pid) {
+        // SAFETY: sinaliza só o grupo criado para este comando (`process_group(0)`).
+        unsafe { libc::kill(-pid, libc::SIGKILL) };
+    }
+}
+
+#[cfg(not(unix))]
+fn kill_tree(pid: u32) {
+    let _ = Command::new("taskkill")
+        .args(["/T", "/F", "/PID", &pid.to_string()])
+        .output();
+}
+
 fn run(program: &str, cwd: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new(program)
-        .args(args)
+    let mut cmd = Command::new(program);
+    cmd.args(args)
         .current_dir(cwd)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .output()
-        .map_err(|e| GitError::Spawn(program.into(), e))?;
+        .env("GIT_TERMINAL_PROMPT", "0");
+    let out = output_with_timeout(&mut cmd, None, COMMAND_TIMEOUT).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::TimedOut {
+            GitError::Command {
+                cmd: format!("{program} {}", args.join(" ")),
+                stderr: e.to_string(),
+            }
+        } else {
+            GitError::Spawn(program.into(), e)
+        }
+    })?;
     if !out.status.success() {
         return Err(GitError::Command {
             cmd: format!("{program} {}", args.join(" ")),
@@ -832,5 +908,23 @@ mod tests {
         git(p, &["checkout", "-q", "--detach"]).unwrap();
         assert_eq!(current_branch(p).unwrap(), None);
         assert_eq!(branches(p).unwrap(), ["main"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn command_timeout_kills_the_whole_process_group() {
+        let started = std::time::Instant::now();
+        // o `sleep` neto segura os pipes: sem matar o grupo, a espera não terminaria
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", "sleep 30 & wait"]);
+        let err =
+            output_with_timeout(&mut cmd, None, std::time::Duration::from_millis(300)).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
+        // comando rápido não é afetado
+        let mut ok = Command::new("echo");
+        ok.arg("oi");
+        let out = output_with_timeout(&mut ok, None, std::time::Duration::from_secs(10)).unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "oi");
     }
 }

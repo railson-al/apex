@@ -147,13 +147,25 @@ impl Daemon {
             .await?;
         let id = task.id.clone();
         let thread_id = plan.thread_id.clone();
-        let rx = self
+        let mut rx = self
             .blocking(move |d| d.start_stage_turn(&id, token, &plan))
             .await?;
-        let outcome = rx.await.unwrap_or(TurnOutcome {
-            failed: true,
-            text: String::new(),
-        });
+        let limit = self.pipeline.stage_timeout;
+        let outcome = match tokio::time::timeout(limit, &mut rx).await {
+            Ok(r) => r.unwrap_or(TurnOutcome {
+                failed: true,
+                text: String::new(),
+            }),
+            Err(_) => {
+                // agente travado: cancela o turno (mata o processo) e falha a etapa
+                self.cancel(&thread_id);
+                let _ = tokio::time::timeout(std::time::Duration::from_secs(10), rx).await;
+                return Err(Halt::Failed(format!(
+                    "a etapa excedeu o limite de {} min e foi cancelada",
+                    limit.as_secs().div_ceil(60)
+                )));
+            }
+        };
         let id = task.id.clone();
         let keep_running = self
             .blocking(move |d| d.finish_stage(&id, token, stage, &thread_id, outcome))

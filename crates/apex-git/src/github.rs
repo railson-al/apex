@@ -88,43 +88,36 @@ impl Github {
         title: &str,
         body: &str,
     ) -> Result<PrDetail> {
-        use std::io::Write;
-        use std::process::{Command, Stdio};
+        use std::process::Command;
         validate_ref(head)?;
         validate_ref(base)?;
-        let mut child = Command::new(&self.program)
-            .current_dir(repo)
-            .env("GH_PROMPT_DISABLED", "1")
-            .args([
-                "pr",
-                "create",
-                "--head",
-                head,
-                "--base",
-                base,
-                "--title",
-                title,
-                "--body-file",
-                "-",
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| GitError::Spawn("gh".into(), e))?;
-        let written = child
-            .stdin
-            .take()
-            .expect("stdin da CLI")
-            .write_all(body.as_bytes());
-        let out = child.wait_with_output().map_err(GitError::Io)?;
+        let mut cmd = Command::new(&self.program);
+        cmd.current_dir(repo).env("GH_PROMPT_DISABLED", "1").args([
+            "pr",
+            "create",
+            "--head",
+            head,
+            "--base",
+            base,
+            "--title",
+            title,
+            "--body-file",
+            "-",
+        ]);
+        let out = crate::output_with_timeout(&mut cmd, Some(body), crate::COMMAND_TIMEOUT)
+            .map_err(|e| match e.kind() {
+                std::io::ErrorKind::TimedOut => GitError::Command {
+                    cmd: "gh pr create".into(),
+                    stderr: e.to_string(),
+                },
+                _ => GitError::Spawn("gh".into(), e),
+            })?;
         if !out.status.success() {
             return Err(GitError::Command {
                 cmd: "gh pr create".into(),
                 stderr: String::from_utf8_lossy(&out.stderr).trim().into(),
             });
         }
-        written.map_err(GitError::Io)?;
         let url = String::from_utf8_lossy(&out.stdout).trim().to_string();
         self.snapshot(repo, &url)
     }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use apex_protocol::{Request, Response, RpcError};
+use apex_protocol::{Notification, Request, Response, RpcError};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, Semaphore};
 
@@ -29,7 +29,17 @@ where
                 msg = out_rx.recv() => match msg { Some(l) => l, None => break },
                 n = notes.recv() => match n {
                     Ok(l) => l,
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                        // Notificações foram descartadas: avisa o cliente para recarregar o estado.
+                        tracing::warn!("cliente lento: {n} notificações descartadas");
+                        match serde_json::to_string(&Notification::new(
+                            apex_protocol::methods::EV_RESYNC,
+                            serde_json::json!({ "dropped": n }),
+                        )) {
+                            Ok(l) => l,
+                            Err(_) => continue,
+                        }
+                    }
                     Err(_) => break,
                 },
                 else => break,
