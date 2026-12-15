@@ -106,7 +106,7 @@ export function TerminalPane({ root, active }: { root: string; active: boolean }
           </button>
         }
       />
-      {err && <div className="error">{err}</div>}
+      {err && <div className="error" role="alert">{err}</div>}
       <div className="term-host" ref={host} onClick={() => termRef.current?.term.focus()} />
     </div>
   );

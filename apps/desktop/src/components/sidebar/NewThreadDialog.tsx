@@ -3,6 +3,7 @@ import { useApi } from "../../lib/api";
 import { AGENTS, M, type AgentKind, type Project, type Thread, type Worktree } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
 import { useAsync } from "../../hooks/useAsync";
+import { AGENT_META } from "../common/AgentIcon";
 import { Modal } from "../common/Modal";
 
 /** Cria rapidamente uma thread em qualquer projeto/worktree. */
@@ -33,7 +34,7 @@ export function NewThreadDialog({ projects, initial, onClose, onCreated }: {
 
   return (
     <Modal title="Nova thread" onClose={onClose}>
-      {(err || wts.error) && <div className="error">{err ?? wts.error}</div>}
+      {(err || wts.error) && <div className="error" role="alert">{err ?? wts.error}</div>}
       {projects.length === 0 ? (
         <p className="muted">Importe um projeto primeiro.</p>
       ) : (
@@ -45,13 +46,13 @@ export function NewThreadDialog({ projects, initial, onClose, onCreated }: {
           </label>
           <label>Worktree
             <select value={wt} onChange={(e) => setWorktree(e.target.value)} disabled={!wts.data?.length}>
-              {wts.data?.map((w) => <option key={w.path} value={w.path}>{w.branch ?? "(detached)"}{w.is_main ? " · principal" : ""}</option>)}
+              {wts.data?.map((w) => <option key={w.path} value={w.path}>{w.branch ?? "HEAD destacado"}{w.is_main ? " · principal" : ""}</option>)}
             </select>
           </label>
           <label>Modelo de IA
             <select value={agent} onChange={(e) => setAgent(e.target.value as AgentKind | "")}>
-              <option value="">{project?.default_agent ? `padrão do projeto (${project.default_agent})` : "padrão do app"}</option>
-              {AGENTS.map((a) => <option key={a}>{a}</option>)}
+              <option value="">{project?.default_agent ? `padrão do projeto (${AGENT_META[project.default_agent].name})` : "padrão do app"}</option>
+              {AGENTS.map((a) => <option key={a} value={a}>{AGENT_META[a].name}</option>)}
             </select>
           </label>
         </>

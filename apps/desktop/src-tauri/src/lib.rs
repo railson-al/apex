@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use client::{ConnState, DaemonClient, LocalDaemon};
 use serde_json::{json, Value};
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, Url};
 
 /// Último estado da conexão (a UI consulta ao iniciar, pois pode perder o 1º evento).
 #[derive(Default, Clone)]
@@ -49,8 +49,40 @@ async fn open_external_url(url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
+/// Endereços do próprio app. Todo o resto é externo.
+fn is_app_url(url: &Url) -> bool {
+    match url.scheme() {
+        "tauri" | "about" => true,
+        // `tauri.localhost` é a origem do app no Windows; a porta 1420 é o Vite em dev
+        "http" | "https" => {
+            url.host_str() == Some("tauri.localhost")
+                || (cfg!(dev) && url.host_str() == Some("localhost") && url.port() == Some(1420))
+        }
+        _ => false,
+    }
+}
+
+/// A janela nunca sai do app: links externos (respostas dos agentes, PRs) abrem
+/// no navegador do sistema e outros esquemas são ignorados.
+fn external_links<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("external-links")
+        .on_navigation(|_, url| {
+            if is_app_url(url) {
+                return true;
+            }
+            if matches!(url.scheme(), "http" | "https" | "mailto") {
+                if let Err(e) = open::that_detached(url.as_str()) {
+                    eprintln!("falha ao abrir {url}: {e}");
+                }
+            }
+            false
+        })
+        .build()
+}
+
 pub fn run() {
     tauri::Builder::default()
+        .plugin(external_links())
         .plugin(tauri_plugin_dialog::init())
         .manage(memory::MemoryProbe::default())
         .setup(|app| {
@@ -90,4 +122,21 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("erro ao executar o app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_app_urls_stay_in_the_window() {
+        let app = |u: &str| is_app_url(&Url::parse(u).unwrap());
+        assert!(app("tauri://localhost/"));
+        assert!(app("http://tauri.localhost/"));
+        assert!(!app("https://github.com/a/b/pull/5"));
+        assert!(!app("http://localhost:3000/"));
+        assert!(!app("https://tauri.localhost.evil.com/"));
+        assert!(!app("file:///etc/passwd"));
+        assert!(!app("mailto:a@b.c"));
+    }
 }

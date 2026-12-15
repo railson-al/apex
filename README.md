@@ -1,5 +1,7 @@
 # Apex — ADE desktop para agentes de código
 
+> **English summary.** Apex is a desktop environment for coding agents. It runs your locally authenticated Claude Code, Codex, Gemini CLI and OpenCode from one interface: projects and git worktrees on the left, agent chat threads in the center, git, PRs, files and an editor on the right. A Rust daemon (apexd) holds all the logic: SQLite storage, git/gh integration, adapters that parse each agent CLI's streamed JSON, and per-OS IPC over JSON-RPC 2.0 (Unix socket on Linux, named pipe on Windows). The UI is Tauri 2 + React + TypeScript and only renders. Apex never stores credentials. Status: Linux MVP; Windows untested; macOS (SwiftUI) planned. Quick start: `make setup && make install && make dev`.
+
 Use suas assinaturas locais do **Claude Code, Codex, Gemini CLI e OpenCode** numa única interface:
 projetos e worktrees à esquerda, threads de chat com agentes no centro, git/PRs/arquivos/editor à direita.
 

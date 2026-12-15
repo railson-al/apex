@@ -1,3 +1,5 @@
+import { confirmAction, type Question } from "./confirm";
+
 /**
  * Registro global de edições não salvas. O editor marca/desmarca; qualquer ação
  * que desmontaria um editor sujo (trocar de arquivo ou de worktree) pede confirmação.
@@ -14,9 +16,12 @@ export function hasUnsaved(): boolean {
 }
 
 /** `true` se pode prosseguir (não há alterações ou o usuário aceitou descartar). */
-export function confirmDiscard(what = "Há alterações não salvas no editor. Descartar?"): boolean {
+export async function confirmDiscard(q: Partial<Question> = {}): Promise<boolean> {
   if (!hasUnsaved()) return true;
-  if (!confirm(what)) return false;
+  const ok = await confirmAction({
+    title: "Descartar alterações?", body: "Há alterações não salvas no editor. Elas serão perdidas.", action: "Descartar", ...q,
+  });
+  if (!ok) return false;
   dirty.clear();
   return true;
 }

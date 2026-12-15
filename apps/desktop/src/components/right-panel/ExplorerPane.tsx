@@ -15,11 +15,11 @@ export function ExplorerPane({ root }: { root: string }) {
   return (
     <div className="pane explorer">
       <PaneHeader
-        title="Explorer"
+        title="Arquivos"
         subtitle={name}
         actions={<button className="pane-btn" onClick={() => tree.reload()} aria-label="Atualizar arquivos" data-tip="Atualizar"><Icon name="refresh" size={15} /></button>}
       />
-      {tree.error && <div className="error">{tree.error}</div>}
+      {tree.error && <div className="error" role="alert">{tree.error}</div>}
       <div className="files-tree">
         {tree.data && <FileTree nodes={tree.data} onOpen={(p) => open(root, p)} selected={file?.root === root ? file.path : null} />}
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { Markdown } from "../threads/Markdown";
 import { useApi } from "../../lib/api";
+import { confirmAction } from "../../lib/confirm";
 import {
   M,
   type Project,
@@ -132,8 +133,8 @@ export function TaskDetail({ task, project, actions, onClose }: {
     }
   }
 
-  function cancel() {
-    if (!confirm(`Cancelar a task #${task.number} "${task.title}"? A worktree é preservada.`)) return;
+  async function cancel() {
+    if (!(await confirmAction({ title: "Cancelar task?", body: `#${task.number} "${task.title}". A worktree é preservada.`, action: "Cancelar task" }))) return;
     void act("cancel", () => actions.cancel(task.id));
   }
 
@@ -174,7 +175,7 @@ export function TaskDetail({ task, project, actions, onClose }: {
   }
 
   async function removeTask() {
-    if (!confirm(`Excluir a task #${task.number} "${task.title}"? Os anexos também serão apagados.`)) return;
+    if (!(await confirmAction({ title: "Excluir task?", body: `#${task.number} "${task.title}". Os anexos também serão apagados.`, action: "Excluir" }))) return;
     try {
       await actions.remove(task.id);
       onClose();
@@ -412,7 +413,7 @@ function ResearchPanel({ artifacts, loading, error, running }: {
   return (
     <section className="task-section">
       <p className="muted small task-artifact-meta">Versão {latest.version} · {timeFmt(latest.created_at)}</p>
-      <div className="msg assistant task-markdown"><ReactMarkdown>{latest.content}</ReactMarkdown></div>
+      <div className="msg assistant task-markdown"><Markdown>{latest.content}</Markdown></div>
     </section>
   );
 }
@@ -454,7 +455,7 @@ function PlanPanel({ artifacts, loading, error, running }: {
           ))}
         </details>
       )}
-      <div className="msg assistant task-markdown"><ReactMarkdown>{current.content}</ReactMarkdown></div>
+      <div className="msg assistant task-markdown"><Markdown>{current.content}</Markdown></div>
     </section>
   );
 }
@@ -495,7 +496,7 @@ function ResultsPanel({ artifacts, attempts, loading, error }: {
               <p>{review.summary}</p>
               {review.findings.length > 0 && <ul>{review.findings.map((f, i) => <li key={i}>{f}</li>)}</ul>}
             </>}
-            {markdown && <div className="msg assistant task-markdown"><ReactMarkdown>{markdown}</ReactMarkdown></div>}
+            {markdown && <div className="msg assistant task-markdown"><Markdown>{markdown}</Markdown></div>}
           </article>
         );
       })}

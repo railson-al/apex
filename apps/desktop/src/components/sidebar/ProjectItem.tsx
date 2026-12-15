@@ -4,6 +4,7 @@ import { M, ERR_WORKTREE_DIRTY, rpcErrorCode, rpcErrorMessage, type Project, typ
 import type { Selection } from "../../lib/selection";
 import { pressable } from "../../lib/a11y";
 import { aggregateStatus, useActivityVersion } from "../../lib/activity";
+import { confirmAction } from "../../lib/confirm";
 import { useAsync } from "../../hooks/useAsync";
 import { Icon } from "../common/Icon";
 import { Modal } from "../common/Modal";
@@ -55,7 +56,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
   const [forceTarget, setForceTarget] = useState<Worktree | null>(null);
 
   async function removeWorktree(w: Worktree, force = false) {
-    if (!force && !confirm(`Remover a worktree ${w.path}?`)) return;
+    if (!force && !(await confirmAction({ title: "Remover worktree?", body: `A pasta ${w.path} será apagada do disco.`, action: "Remover" }))) return;
     try {
       wts.setData(await api.call<Worktree[]>(M.WORKTREE_REMOVE, { project_id: project.id, path: w.path, force }));
       if (selection?.worktree === w.path) onSelect({ project, worktree: project.path });
@@ -98,7 +99,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
                   title={w.path}
                 >
                   <Icon name="branch" size={13} className="wt-icon" />
-                  <span className="label">{w.branch ?? "(detached)"}{w.is_main ? <span className="muted"> · principal</span> : null}</span>
+                  <span className="label">{w.branch ?? "HEAD destacado"}{w.is_main ? <span className="muted"> · principal</span> : null}</span>
                   <StatusIcon status={status} />
                   {!w.is_main && (
                     <span className="item-actions">
@@ -118,7 +119,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
                 onKeyDown={(e) => { if (e.key === "Enter") void addWorktree(); if (e.key === "Escape") setAdding(false); }} />
             </li>
           )}
-          {(err || wts.error) && <li className="error">{err ?? wts.error}</li>}
+          {(err || wts.error) && <li><div className="error" role="alert">{err ?? wts.error}</div></li>}
         </ul>
       )}
       {forceTarget && (

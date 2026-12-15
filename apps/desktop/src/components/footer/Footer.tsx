@@ -3,6 +3,7 @@ import { useApi } from "../../lib/api";
 import { INSTALL_METHOD_LABEL, M, type AgentKind, type AgentUpdate, type AgentUpdateProgress } from "../../lib/protocol";
 import { formatBytes, readAppMemory } from "../../lib/appMemory";
 import { useAsync } from "../../hooks/useAsync";
+import { AGENT_META } from "../common/AgentIcon";
 import { Icon } from "../common/Icon";
 
 const MEMORY_EVERY_MS = 5_000;
@@ -55,12 +56,18 @@ export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Prom
     return () => clearInterval(id);
   }, [updates.reload]);
 
-  // fecha o painel ao clicar fora
+  // fecha o painel com Esc (o foco volta ao botão) ou ao clicar fora
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      setOpen(false);
+      box.current?.querySelector("button")?.focus();
+    };
     window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
   }, [open]);
 
   const installed = updates.data?.filter((u) => u.installed_version) ?? [];
@@ -69,10 +76,10 @@ export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Prom
 
   const running = Object.values(runs).filter((r) => r?.state === "running").map((r) => r!.agent);
   let summary: string;
-  if (running.length) summary = `Atualizando ${running.join(", ")}…`;
+  if (running.length) summary = `Atualizando ${running.map((a) => AGENT_META[a].name).join(", ")}…`;
   else if (updates.loading && !updates.data) summary = "Verificando CLIs…";
   else if (updates.error || failed) summary = "Não foi possível verificar as CLIs";
-  else if (pending.length === 1) summary = `${pending[0].agent} ${pending[0].latest_version} disponível`;
+  else if (pending.length === 1) summary = `${AGENT_META[pending[0].agent].name} ${pending[0].latest_version} disponível`;
   else if (pending.length > 1) summary = `${pending.length} atualizações de CLI`;
   else summary = "CLIs atualizadas";
 
@@ -102,7 +109,7 @@ export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Prom
                 {updates.loading ? "verificando…" : "verificar agora"}
               </button>
             </div>
-            {updates.error && <div className="error">{updates.error}</div>}
+            {updates.error && <div className="error" role="alert">{updates.error}</div>}
             <ul className="update-list">
               {updates.data?.map((u) => {
                 const run = runs[u.agent];
@@ -110,7 +117,7 @@ export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Prom
                 <li key={u.agent}>
                   <div className="update-row">
                   <span className="agent-name">
-                    {u.agent}
+                    {AGENT_META[u.agent].name}
                     {u.install_method && <span className="faint method">{INSTALL_METHOD_LABEL[u.install_method]}</span>}
                   </span>
                   {run?.state === "running" ? (

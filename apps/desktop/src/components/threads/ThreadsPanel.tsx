@@ -3,10 +3,14 @@ import { useApi } from "../../lib/api";
 import { Icon } from "../common/Icon";
 import { AGENTS, M, type AgentKind, type Thread, type ThreadState } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
+import { confirmAction } from "../../lib/confirm";
 import { useAsync } from "../../hooks/useAsync";
 import { ChatPanel } from "./ChatPanel";
 import { AgentIcon, AGENT_META } from "../common/AgentIcon";
 import { Menu } from "../common/Menu";
+
+/** O estado não tem ícone próprio na aba: vai no nome acessível e na dica. */
+const STATE_NOTE: Record<ThreadState, string> = { idle: "", running: ", trabalhando", error: ", com erro" };
 
 export function ThreadsPanel({ selection, focus }: { selection: Selection; focus?: { id: string } | null }) {
   const api = useApi();
@@ -15,7 +19,7 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
     [api, selection.project.id, selection.worktree],
   );
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [agent, setAgent] = useState<AgentKind | "">("");
+  const preset = selection.project.default_agent;
 
   useEffect(() => {
     if (!activeId && threads.data?.length) setActiveId(threads.data[0].id);
@@ -43,7 +47,7 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
 
   const [err, setErr] = useState<string | null>(null);
 
-  async function create() {
+  async function create(agent: AgentKind | "") {
     try {
       const t = await api.call<Thread>(M.THREAD_CREATE, {
         project_id: selection.project.id,
@@ -59,7 +63,7 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
   }
 
   async function remove(t: Thread) {
-    if (!confirm(`Apagar a thread "${t.title}"?`)) return;
+    if (!(await confirmAction({ title: "Apagar thread?", body: `A conversa "${t.title}" será apagada. Não dá para desfazer.`, action: "Apagar" }))) return;
     try {
       await api.call(M.THREAD_DELETE, { id: t.id });
       if (activeId === t.id) setActiveId(null);
@@ -74,36 +78,36 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
   return (
     <div className="threads">
       <div className="thread-tabs">
-        <div className="thread-tabs-scroll" role="tablist">
+        <div className="thread-tabs-scroll" role="group" aria-label="Threads">
         {threads.data?.map((t) => (
-          <div key={t.id} className={`thread-tab ${t.id === activeId ? "active" : ""}`}>
-            <button role="tab" aria-selected={t.id === activeId} className="tab-select" onClick={() => setActiveId(t.id)}>
-            <span className={`dot ${t.state === "running" ? "busy" : t.state === "error" ? "warn" : "on"}`} />
-            <span className="agent-badge" title={AGENT_META[t.agent].name}><AgentIcon agent={t.agent} size={13} /><span className="sr-only">{t.agent}</span></span>
-            <span className="label">{t.title}</span>
+          <div key={t.id} className={`thread-tab ${t.id === activeId ? "active" : ""} ${t.state === "running" ? "is-running" : ""}`}>
+            <button aria-current={t.id === activeId || undefined} className="tab-select" title={`${AGENT_META[t.agent].name}${STATE_NOTE[t.state]}`} onClick={() => setActiveId(t.id)}>
+              <span className="agent-badge"><AgentIcon agent={t.agent} size={14} /><span className="sr-only">{AGENT_META[t.agent].name}{STATE_NOTE[t.state]}</span></span>
+              <span className="label">{t.title}</span>
             </button>
-            <button className="ghost" onClick={() => void remove(t)} aria-label={`Apagar thread ${t.title}`}>×</button>
+            <button className="ghost tab-close" onClick={() => void remove(t)} aria-label={`Apagar thread ${t.title}`}><Icon name="close" size={12} /></button>
           </div>
         ))}
         </div>
         <div className="new-thread">
           <Menu
-            label="Agente da nova thread"
+            action
+            label="Nova thread"
+            title="Nova thread"
             side="down"
             align="end"
-            value={agent}
-            onChange={(v) => setAgent(v as AgentKind | "")}
+            value={undefined}
+            onChange={(v) => void create(v as AgentKind | "")}
             options={[
-              { value: "", label: "Padrão do projeto", hint: "Usa o agente padrão da worktree", icon: <Icon name="folder" size={14} /> },
-              ...AGENTS.map((a) => ({ value: a, label: AGENT_META[a].name, icon: <AgentIcon agent={a} size={14} /> })),
+              { value: "", label: "Padrão do projeto", hint: preset ? AGENT_META[preset].name : "Agente padrão do app", icon: preset ? <AgentIcon agent={preset} size={16} /> : <Icon name="folder" size={16} /> },
+              ...AGENTS.map((a) => ({ value: a, label: AGENT_META[a].name, icon: <AgentIcon agent={a} size={16} /> })),
             ]}
-            trigger={agent ? <><AgentIcon agent={agent} size={14} /><span>{AGENT_META[agent].name}</span></> : <span>Padrão</span>}
+            trigger={<Icon name="plus" size={16} />}
           />
-          <button className="frosted" onClick={create}>+ Thread</button>
         </div>
       </div>
-      {(err || threads.error) && <div className="error">{err ?? threads.error}</div>}
-      {active ? <ChatPanel key={active.id} thread={active} /> : <div className="empty"><p>Crie uma thread para conversar com um agente nesta worktree.</p></div>}
+      {(err || threads.error) && <div className="error" role="alert">{err ?? threads.error}</div>}
+      {active ? <ChatPanel key={active.id} thread={active} /> : <div className="empty"><p>Clique em + para conversar com um agente nesta worktree.</p></div>}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApi } from "../../lib/api";
 import { M, type Project } from "../../lib/protocol";
 import type { Selection } from "../../lib/selection";
+import { confirmAction } from "../../lib/confirm";
 import { useAsync } from "../../hooks/useAsync";
 import { Icon } from "../common/Icon";
 import { ProjectItem } from "./ProjectItem";
@@ -31,7 +32,7 @@ export function Sidebar({ selection, onSelect }: {
   }
 
   async function removeProject(p: Project) {
-    if (!confirm(`Remover o projeto "${p.name}" do Apex? (os arquivos não são apagados)`)) return;
+    if (!(await confirmAction({ title: "Remover projeto?", body: `"${p.name}" sai do Apex e as conversas dele são apagadas. Os arquivos no disco não são apagados.`, action: "Remover" }))) return;
     try {
       await api.call(M.PROJECT_REMOVE, { id: p.id });
       if (selection?.project.id === p.id) onSelect(null);
@@ -66,7 +67,7 @@ export function Sidebar({ selection, onSelect }: {
             </button>
           )}
         </header>
-        {(err || projects.error) && <div className="error">{err ?? projects.error}</div>}
+        {(err || projects.error) && <div className="error" role="alert">{err ?? projects.error}</div>}
         {projects.data?.length === 0 && <p className="muted small hint">Nenhum projeto ainda. Use “Novo projeto” para importar uma pasta.</p>}
         <ul className="tree">
           {projects.data?.map((p) => (

@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import { forwardRef, memo, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { Markdown } from "./Markdown";
 import { useApi } from "../../lib/api";
 import { M, type AgentEvent, type AgentKind, type Message } from "../../lib/protocol";
 import { useAsync } from "../../hooks/useAsync";
@@ -10,6 +10,8 @@ interface LiveItem { kind: "text" | "tool" | "error"; content: string }
 export interface ThreadLogHandle {
   /** Acrescenta uma mensagem ao histórico já carregado (ex.: a que o usuário acabou de enviar). */
   append: (m: Message) => void;
+  /** Vai para o fim da conversa e volta a acompanhá-la. */
+  jump: () => void;
 }
 
 /**
@@ -25,15 +27,31 @@ export const ThreadLog = forwardRef<ThreadLogHandle, {
   empty?: ReactNode;
   /** Classe extra no contêiner (ex.: altura limitada no detalhe da task). */
   className?: string;
-}>(function ThreadLog({ threadId, agent, running, empty, className }, ref) {
+  /** Há mensagens novas abaixo do ponto que o usuário está lendo? */
+  onUnread?: (unread: boolean) => void;
+}>(function ThreadLog({ threadId, agent, running, empty, className, onUnread }, ref) {
   const api = useApi();
   const msgs = useAsync(() => api.call<Message[]>(M.THREAD_MESSAGES, { id: threadId }), [api, threadId]);
   const [live, setLive] = useState<LiveItem[]>([]);
   const bottom = useRef<HTMLDivElement>(null);
 
+  // acompanha o fim da conversa só se o usuário já estiver nele
+  const stick = useRef(true);
+  const jump = () => {
+    stick.current = true;
+    onUnread?.(false);
+    bottom.current?.scrollIntoView?.({ block: "end" });
+  };
+  const onScroll = (e: UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (stick.current) onUnread?.(false);
+  };
+
   useImperativeHandle(ref, () => ({
-    append: (m: Message) => msgs.setData((d) => [...(d ?? []), m]),
-  }), [msgs.setData]);
+    append: (m: Message) => { stick.current = true; msgs.setData((d) => [...(d ?? []), m]); },
+    jump,
+  }));
 
   useEffect(
     () =>
@@ -56,7 +74,8 @@ export const ThreadLog = forwardRef<ThreadLogHandle, {
   useEffect(() => api.onConnection((c) => { if (!c.connected) setLive([]); }), [api]);
 
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: "end" });
+    if (stick.current) jump();
+    else if (live.length) onUnread?.(true);
   }, [msgs.data, live]);
 
   const items = [
@@ -65,7 +84,7 @@ export const ThreadLog = forwardRef<ThreadLogHandle, {
   ];
 
   return (
-    <div className={`messages ${className ?? ""}`.trim()} aria-live="polite">
+    <div className={`messages ${className ?? ""}`.trim()} aria-live="polite" onScroll={onScroll}>
       <div className="chat-column">
         {msgs.data && !items.length && !running && empty}
         {groupTools(items).map((g, i) =>
@@ -110,10 +129,10 @@ function ToolGroup({ items }: { items: Item[] }) {
   );
 }
 
-function MessageView({ role, content }: { role: string; content: string }) {
+const MessageView = memo(function MessageView({ role, content }: { role: string; content: string }) {
   return (
     <div className={`msg ${role}`}>
-      {role === "assistant" ? <ReactMarkdown>{content}</ReactMarkdown> : <p>{content}</p>}
+      {role === "assistant" ? <Markdown>{content}</Markdown> : <p>{content}</p>}
     </div>
   );
-}
+});

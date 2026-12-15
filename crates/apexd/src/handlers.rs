@@ -1084,6 +1084,59 @@ impl Daemon {
                 self.emit_task(&task);
                 Ok(Value::Null)
             }
+            m::GIT_STAGE | m::GIT_UNSTAGE => {
+                #[derive(Deserialize)]
+                struct P {
+                    root: String,
+                    paths: Option<Vec<String>>,
+                }
+                let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
+                if method == m::GIT_STAGE {
+                    apex_git::stage(&root, a.paths.as_deref())
+                } else {
+                    apex_git::unstage(&root, a.paths.as_deref())
+                }
+                .map_err(internal)?;
+                to_value(apex_git::status(&root).map_err(internal)?)
+            }
+            m::GIT_DISCARD => {
+                #[derive(Deserialize)]
+                struct P {
+                    root: String,
+                    paths: Vec<String>,
+                }
+                let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
+                apex_git::discard(&root, &a.paths).map_err(internal)?;
+                to_value(apex_git::status(&root).map_err(internal)?)
+            }
+            m::GIT_COMMIT => {
+                #[derive(Deserialize)]
+                struct P {
+                    root: String,
+                    message: String,
+                    #[serde(default)]
+                    all: bool,
+                    #[serde(default)]
+                    amend: bool,
+                }
+                let a: P = p(params)?;
+                let root = self.known_root(&a.root)?;
+                apex_git::commit(&root, &a.message, a.all, a.amend).map_err(internal)?;
+                to_value(apex_git::status(&root).map_err(internal)?)
+            }
+            m::GIT_FETCH | m::GIT_PULL | m::GIT_PUSH => {
+                let a: RootP = p(params)?;
+                let root = self.known_root(&a.root)?;
+                match method {
+                    m::GIT_FETCH => apex_git::fetch_all(&root),
+                    m::GIT_PULL => apex_git::pull(&root),
+                    _ => apex_git::push(&root),
+                }
+                .map_err(internal)?;
+                to_value(apex_git::status(&root).map_err(internal)?)
+            }
 
             m::TERM_OPEN => {
                 #[derive(Deserialize)]

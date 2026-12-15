@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useApi } from "../../lib/api";
 import { AGENTS, M, type AgentKind, type Project } from "../../lib/protocol";
 import { pickFolder } from "../../lib/pickFolder";
+import { AGENT_META } from "../common/AgentIcon";
 import { Modal } from "../common/Modal";
-import { Icon, PROJECT_COLORS, PROJECT_ICONS, type IconName } from "../common/Icon";
+import { Icon, PROJECT_COLORS, PROJECT_ICONS, projectInk, type IconName } from "../common/Icon";
 
 export function folderName(path: string): string {
   return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
@@ -52,7 +53,7 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
 
   return (
     <Modal title="Novo projeto" onClose={onClose} wide>
-      {err && <div className="error">{err}</div>}
+      {err && <div className="error" role="alert">{err}</div>}
       <label>Pasta
         <div className="row">
           <input value={path} onChange={(e) => changePath(e.target.value)} placeholder="Escolha a pasta do repositório" aria-label="Pasta do projeto" />
@@ -67,7 +68,7 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
         <div className="icon-grid">
           {PROJECT_ICONS.map((i) => (
             <button key={i} type="button" className={`icon-choice ${icon === i ? "active" : ""}`} aria-pressed={icon === i} aria-label={`Ícone ${i}`} onClick={() => setIcon(i)}>
-              <Icon name={i} color={color} size={18} />
+              <Icon name={i} color={projectInk(color)} size={18} />
             </button>
           ))}
         </div>
@@ -83,7 +84,7 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
       <label>Modelo de IA padrão
         <select value={agent} onChange={(e) => setAgent(e.target.value as AgentKind | "")}>
           <option value="">padrão do app</option>
-          {AGENTS.map((a) => <option key={a}>{a}</option>)}
+          {AGENTS.map((a) => <option key={a} value={a}>{AGENT_META[a].name}</option>)}
         </select>
       </label>
       <div className="row end">

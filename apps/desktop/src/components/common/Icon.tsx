@@ -39,6 +39,16 @@ const PATHS = {
   home: "M4 10.5L12 4l8 6.5V19.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z",
   tasks: "M4 4.5h16v15H4zM8 9l1.5 1.5L12 8M14.5 9.5H17M8 15l1.5 1.5L12 14M14.5 15.5H17",
   paperclip: "M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48",
+  pencil: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+  image: "M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5L20 18M15.5 9v.01",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  more: "M4.5 12a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M11.2 12a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M17.9 12a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
+  undo: "M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H9",
+  "open-file": "M13 4H6v16h12v-6M14 4h6v6M20 4l-9 9",
+  fetch: "M12 4v1.5M12 9v1.5M7 11.5l5 5 5-5M12 13.5v3M5 20h14",
+  pull: "M12 4v12M7 11l5 5 5-5M5 20h14",
+  push: "M12 20V8M7 13l5-5 5 5M5 4h14",
+  sync: "M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5",
   trash: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5.5M14 11v5.5",
 } as const;
 
@@ -51,6 +61,9 @@ export const PROJECT_ICONS: IconName[] = [
 
 /** Cores de ícone de projeto (derivadas da paleta). */
 export const PROJECT_COLORS = ["#9cb4e8", "#5266eb", "#a78bfa", "#7fd1a8", "#5ec8c8", "#e8c27c", "#ef8a95", "#ededf3"];
+
+/** Cor de projeto com contraste nos dois temas (no claro, `--tint` a escurece). */
+export const projectInk = (color: string) => `color-mix(in srgb, ${color} var(--tint), var(--text))`;
 
 export function Icon({ name, size = 16, color, className, label }: {
   name: IconName; size?: number; color?: string; className?: string; label?: string;

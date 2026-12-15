@@ -1,6 +1,6 @@
 // Espelho de crates/apex-protocol/src/lib.rs — manter em sincronia.
 /** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 /** Erro de aplicação do daemon: o texto chega como "[código] mensagem". */
 export const ERR_WORKTREE_DIRTY = -32010;
@@ -41,6 +41,13 @@ export const M = {
   GIT_PRS: "git.prs",
   TASK_PR: "task.pr",
   TASK_PR_REVIEW: "task.pr_review",
+  GIT_STAGE: "git.stage",
+  GIT_UNSTAGE: "git.unstage",
+  GIT_DISCARD: "git.discard",
+  GIT_COMMIT: "git.commit",
+  GIT_FETCH: "git.fetch",
+  GIT_PULL: "git.pull",
+  GIT_PUSH: "git.push",
   FS_TREE: "fs.tree",
   FS_READ: "fs.read",
   FS_WRITE: "fs.write",
@@ -138,9 +145,11 @@ export interface AgentUpdate {
   update_command: string | null; self_update: boolean; can_run: boolean; error: string | null;
 }
 export interface AgentUpdateProgress { agent: AgentKind; state: "running" | "done" | "error"; output?: string; update?: AgentUpdate | null }
-export interface FileChange { path: string; code: string }
+export interface FileChange { path: string; code: string; orig_path?: string }
 export interface RepoStatus { branch: string | null; upstream: string | null; ahead: number; behind: number; changes: FileChange[] }
-export interface Commit { hash: string; author: string; date: string; subject: string }
+/** `head` = branch atual (ou HEAD destacado). */
+export interface CommitRef { name: string; kind: "head" | "branch" | "remote" | "tag" }
+export interface Commit { hash: string; author: string; date: string; subject: string; parents: string[]; refs: CommitRef[] }
 export interface PullRequest { number: number; title: string; state: string; author: string; head_ref: string; url: string; is_draft: boolean }
 export interface PrDetail extends PullRequest {
   head_oid: string;
