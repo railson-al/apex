@@ -151,7 +151,10 @@ async fn removing_dirty_worktree_returns_structured_error_until_forced() {
     std::fs::write(Path::new(&wt).join("novo.txt"), "x").unwrap();
 
     let err = d
-        .handle(m::WORKTREE_REMOVE, json!({"project_id": proj.id, "path": wt}))
+        .handle(
+            m::WORKTREE_REMOVE,
+            json!({"project_id": proj.id, "path": wt}),
+        )
         .await
         .unwrap_err();
     assert_eq!(err.code, RpcError::WORKTREE_DIRTY);
@@ -1031,4 +1034,29 @@ async fn project_pipeline_config_via_project_add_and_protocol_version() {
     assert_eq!(cfg.len(), 1);
     let listed: Vec<Project> = call(&d, m::PROJECT_LIST, json!(null)).await;
     assert_eq!(listed[0].pipeline_config, Some(cfg));
+}
+
+#[tokio::test]
+async fn slow_client_gets_resync_after_dropped_notifications() {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let d = fixture_daemon();
+    // buffer minúsculo e ninguém lendo: o escritor trava e o canal de notificações estoura
+    let (client, server) = tokio::io::duplex(64);
+    tokio::spawn(apexd::handle_conn(d.clone(), server));
+    let st: Value = call(&d, m::SETTINGS_GET, Value::Null).await;
+    for _ in 0..1500 {
+        let _: Value = call(&d, m::SETTINGS_SET, st.clone()).await;
+    }
+    let mut lines = BufReader::new(client).lines();
+    let found = tokio::time::timeout(Duration::from_secs(10), async {
+        while let Ok(Some(l)) = lines.next_line().await {
+            if l.contains(m::EV_RESYNC) {
+                return true;
+            }
+        }
+        false
+    })
+    .await
+    .expect("sem resync");
+    assert!(found, "cliente lento deve receber daemon.resync");
 }

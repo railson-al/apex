@@ -35,6 +35,10 @@ pub(crate) use worktree::worktree_root;
 /// Intervalo do tick de segurança do scheduler (além das notificações de `wake`).
 pub(crate) const DEFAULT_TICK: Duration = Duration::from_secs(15);
 
+/// Tempo máximo de uma etapa com agente; passado isso o turno é cancelado e a task vai
+/// para `error` (senão um agente travado ocuparia uma vaga para sempre).
+pub(crate) const DEFAULT_STAGE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
+
 /// Por que uma etapa parou antes do fim.
 #[derive(Debug)]
 pub(crate) enum Halt {
@@ -66,6 +70,7 @@ pub(crate) struct Pipeline {
     pub(crate) active: Mutex<Active>,
     pub(crate) wake: tokio::sync::Notify,
     pub(crate) tick: Duration,
+    pub(crate) stage_timeout: Duration,
     pub(crate) started: AtomicBool,
     pub(crate) tokens: AtomicU64,
 }
@@ -76,6 +81,7 @@ impl Pipeline {
             active: Mutex::new(HashMap::new()),
             wake: tokio::sync::Notify::new(),
             tick,
+            stage_timeout: DEFAULT_STAGE_TIMEOUT,
             started: AtomicBool::new(false),
             tokens: AtomicU64::new(1),
         }

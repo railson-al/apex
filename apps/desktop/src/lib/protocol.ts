@@ -76,6 +76,7 @@ export const M = {
   EV_AGENT_UPDATE: "agent.update",
   EV_TERM_OUTPUT: "term.output",
   EV_TERM_EXIT: "term.exit",
+  EV_RESYNC: "daemon.resync",
   EV_TASK_UPDATED: "task.updated",
   EV_TASK_DELETED: "task.deleted",
   EV_PIPELINE_STATUS: "pipeline.status",
