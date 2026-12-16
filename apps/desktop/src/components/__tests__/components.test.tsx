@@ -6,7 +6,7 @@ import { M, type Message, type Thread } from "../../lib/protocol";
 import { FileTree } from "../right-panel/FileTree";
 import { ChatPanel, WorkspaceChip } from "../threads/ChatPanel";
 import { TitleBar } from "../common/TitleBar";
-import { resetModelCache } from "../threads/RunOptionsBar";
+import { resetModelCache } from "../../lib/agentCaps";
 import { AgentsStatus, dur, pace, tokens } from "../sidebar/AgentsStatus";
 
 const thread: Thread = {
@@ -38,6 +38,13 @@ async function pick(label: string, value: string) {
   await userEvent.click(opt);
 }
 
+/** O modo de operação fica no rodapé do seletor de modelo. */
+async function pickMode(value: string) {
+  await userEvent.click(screen.getByLabelText("Modelo"));
+  await pick("Modo de operação", value);
+  await userEvent.keyboard("{Escape}");
+}
+
 /** Abre o seletor de modelo e escolhe o esforço. */
 async function pickEffort(label: string) {
   await userEvent.click(screen.getByLabelText("Modelo"));
@@ -53,7 +60,7 @@ describe("ChatPanel", () => {
       [M.THREAD_SEND]: (p) => ({ id: "m1", thread_id: "t1", role: "user", content: p.text, created_at: 1 }),
     });
     render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, agent: "claude" }} /></ApiProvider>);
-    await pick("Modo de operação", "plan");
+    await pickMode("plan");
     await pick("Modelo", "claude-opus-5-5");
     await pickEffort("Máximo");
     await userEvent.type(screen.getByLabelText("Mensagem"), "oi");
@@ -85,11 +92,10 @@ describe("ChatPanel", () => {
     render(<ApiProvider api={api}><ChatPanel thread={{ ...thread, id: "t2", agent: "opencode" }} /></ApiProvider>);
     await userEvent.click(screen.getByLabelText("Modelo"));
     expect(screen.queryByRole("radiogroup", { name: "Esforço" })).toBeNull();
-    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByLabelText("Modo de operação"));
     expect(screen.queryByRole("menuitemradio", { name: "Aprovar por mim" })).toBeNull();
-    await userEvent.keyboard("{Escape}");
-    await pick("Modo de operação", "plan");
+    await userEvent.keyboard("{Escape}{Escape}");
+    await pickMode("plan");
     await userEvent.click(screen.getByLabelText("Modelo"));
     await userEvent.type(screen.getByLabelText("Buscar modelos…"), "opencode/big-pickle{Enter}");
     await userEvent.type(screen.getByLabelText("Mensagem"), "b");

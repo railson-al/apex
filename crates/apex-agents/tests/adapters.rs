@@ -101,6 +101,7 @@ fn claude_options_become_flags_before_prompt() {
             model: Some("opus".into()),
             effort: Some(Effort::Max),
             permission_mode: Some(PermissionMode::BypassPermissions),
+            fast: true,
         },
     );
     let sep = c.args.iter().position(|x| x == "--").unwrap();
@@ -109,6 +110,7 @@ fn claude_options_become_flags_before_prompt() {
         ["--model", "opus"],
         ["--effort", "max"],
         ["--permission-mode", "bypassPermissions"],
+        ["--settings", r#"{"fastMode":true}"#],
     ] {
         assert!(flags.windows(2).any(|w| w == pair), "faltou {pair:?}");
     }
@@ -153,6 +155,7 @@ fn codex_options_use_config_overrides_also_on_resume() {
                 model: Some("gpt-6.2-sol".into()),
                 effort: Some(Effort::High),
                 permission_mode: Some(PermissionMode::Auto),
+                fast: true,
             },
         );
         let sep = a.iter().position(|x| x == "--").unwrap();
@@ -161,6 +164,7 @@ fn codex_options_use_config_overrides_also_on_resume() {
         assert!(has(flags, ["-c", "model_reasoning_effort=\"high\""]));
         assert!(has(flags, ["-c", "approvals_reviewer=\"auto_review\""]));
         assert!(has(flags, ["-c", "sandbox_mode=\"workspace-write\""]));
+        assert!(has(flags, ["-c", "service_tier=\"fast\""]));
     }
     let plan = with_opts(
         AgentKind::Codex,
@@ -191,6 +195,7 @@ fn gemini_options_come_before_prompt_flag() {
             model: Some("gemini-2.5-pro".into()),
             effort: Some(Effort::Max),
             permission_mode: Some(PermissionMode::BypassPermissions),
+            ..Default::default()
         },
     );
     let p = a.iter().position(|x| x == "-p").unwrap();
@@ -211,6 +216,7 @@ fn opencode_options_map_to_model_agent_and_auto() {
             model: Some("opencode/big-pickle".into()),
             effort: Some(Effort::Low),
             permission_mode: Some(PermissionMode::Plan),
+            ..Default::default()
         },
     );
     assert!(has(&plan, ["--model", "opencode/big-pickle"]));

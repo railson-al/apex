@@ -285,8 +285,7 @@ button.small-btn { padding: 4px 10px; font-size: var(--fs-sm); display: inline-f
   gap: var(--s-4);
   align-items: start;
 }
-.task-form-grid > label,
-.settings-section > label {
+.task-form-grid > label {
   display: flex; flex-direction: column; gap: var(--s-1);
   min-width: 0; color: var(--muted); font-size: var(--fs-sm);
 }
@@ -489,25 +488,7 @@ button.small-btn { padding: 4px 10px; font-size: var(--fs-sm); display: inline-f
 .task-log { padding: var(--s-3); overflow-y: auto; }
 .task-log .chat-column { gap: var(--s-4); }
 
-/* ---- Configurações: diálogo com corpo rolável e rodapé fixo ---- */
-.modal.settings-modal {
-  width: 640px; max-width: calc(100vw - 32px);
-  max-height: min(86vh, 760px); min-height: 0;
-}
-.settings-modal > h3, .settings-modal > .row { flex-shrink: 0; }
-.settings-body {
-  flex: 1 1 auto; min-height: 0;
-  display: flex; flex-direction: column; gap: var(--s-6);
-  overflow-y: auto; padding-right: var(--s-2);
-}
-.settings-section { display: flex; flex-direction: column; gap: var(--s-3); }
-.settings-hint { margin: 0; }
-/* separa a seção de pipeline da anterior (sem isso ela cola no último campo) */
-.pipeline-section {
-  margin-top: var(--s-4);
-  padding-top: var(--s-6);
-  border-top: 1px solid var(--border);
-}
+/* ---- Configuração da pipeline ---- */
 .pipeline-settings { display: flex; flex-direction: column; gap: var(--s-3); }
 .pipeline-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); }
 .pipeline-numbers > label { display: flex; flex-direction: column; gap: var(--s-1); color: var(--muted); font-size: var(--fs-sm); min-width: 0; }
@@ -529,5 +510,5 @@ button.small-btn { padding: 4px 10px; font-size: var(--fs-sm); display: inline-f
 .pipeline-field select { width: 100%; min-width: 0; font-size: var(--fs-sm); }
 .pipeline-na { font-size: var(--fs-xs); padding: 6px 0; }
 .pipeline-field .stage-model-menu { width: 100%; }
-.pipeline-field .stage-model-menu .menu-trigger { width: 100%; justify-content: flex-start; }
-.pipeline-field .stage-model-menu .model-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pipeline-field .stage-model-menu .menu-trigger { width: 100%; justify-content: flex-start; min-height: 34px; padding: 5px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--r-input); }
+.pipeline-field .stage-model-menu .model-name { flex: 1; max-width: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

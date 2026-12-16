@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { apexEditorTheme } from "../../lib/editorTheme";
+import { usePrefs } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
 import { EditorView } from "@codemirror/view";
 import { languages } from "@codemirror/language-data";
@@ -38,9 +39,10 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
   useEffect(() => setDirty(dirtyKey, dirty), [dirtyKey, dirty]);
   useEffect(() => () => setDirty(dirtyKey, false), [dirtyKey]);
   const theme = useTheme();
+  const { editorFontSize, editorWrap, editorLineNumbers } = usePrefs();
   const extensions = useMemo(
-    () => [EditorView.contentAttributes.of({ "aria-label": `Editor: ${path}` }), ...(lang ? [lang] : [])],
-    [lang, path],
+    () => [EditorView.contentAttributes.of({ "aria-label": `Editor: ${path}` }), ...(lang ? [lang] : []), ...(editorWrap ? [EditorView.lineWrapping] : [])],
+    [lang, path, editorWrap],
   );
 
   async function save() {
@@ -74,7 +76,10 @@ export function Editor({ root, path, onClose }: { root: string; path: string; on
       </div>
       {err && <div className="error" role="alert">{err}</div>}
       {original !== null && (
-        <CodeMirror value={value} onChange={setValue} theme={apexEditorTheme[theme]} extensions={extensions} height="100%" className="cm" />
+        <CodeMirror
+          value={value} onChange={setValue} theme={apexEditorTheme[theme]} extensions={extensions} height="100%" className="cm"
+          style={{ fontSize: editorFontSize }} basicSetup={{ lineNumbers: editorLineNumbers }}
+        />
       )}
     </div>
   );

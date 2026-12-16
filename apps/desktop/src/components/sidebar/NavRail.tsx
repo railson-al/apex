@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { Icon, type IconName } from "../common/Icon";
-import { SettingsDialog } from "../common/SettingsDialog";
 import { useSideTips } from "../common/SideTip";
 import { AgentsStatus } from "./AgentsStatus";
 
-export type View = "home" | "tasks";
+export type View = "home" | "tasks" | "settings";
 
 const NAV: { view: View; label: string; icon: IconName }[] = [
   { view: "home", label: "Início", icon: "home" },
@@ -17,7 +15,6 @@ const NAV: { view: View; label: string; icon: IconName }[] = [
  * de projetos, que pode ser recolhido (Ctrl+B) sem afetar o trilho.
  */
 export function NavRail({ view, onView }: { view: View; onView: (v: View) => void }) {
-  const [settings, setSettings] = useState(false);
   const sideTips = useSideTips();
 
   return (
@@ -45,16 +42,16 @@ export function NavRail({ view, onView }: { view: View; onView: (v: View) => voi
         <AgentsStatus compact />
         <button
           type="button"
-          className="rail-icon"
+          className={`rail-icon ${view === "settings" ? "active" : ""}`}
           aria-label="Configurações"
           title="Configurações"
-          onClick={() => setSettings(true)}
+          aria-current={view === "settings" ? "page" : undefined}
+          onClick={() => onView("settings")}
         >
           <Icon name="settings" size={17} />
         </button>
       </div>
 
-      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
       {sideTips.tip}
     </nav>
   );

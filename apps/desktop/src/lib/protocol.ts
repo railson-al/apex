@@ -1,6 +1,6 @@
 // Espelho de crates/apex-protocol/src/lib.rs — manter em sincronia.
 /** Deve ser igual a `PROTOCOL_VERSION` do daemon. */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 /** Erro de aplicação do daemon: o texto chega como "[código] mensagem". */
 export const ERR_WORKTREE_DIRTY = -32010;
@@ -108,7 +108,7 @@ export interface ModelInfo { id: string; label: string; efforts: Effort[]; descr
 /** Resposta de `agent.models`; `models` vazio = usar a lista fixa do app. */
 export interface AgentModels { agent: AgentKind; models: ModelInfo[]; error?: string }
 /** Opções de um turno (`thread.send`). Ausente = padrão da CLI. */
-export interface RunOptions { model?: string; effort?: Effort; permission_mode?: PermissionMode }
+export interface RunOptions { model?: string; effort?: Effort; permission_mode?: PermissionMode; /** Modo rápido (Claude e Codex). */ fast?: boolean }
 export type Role = "user" | "assistant" | "tool" | "system";
 export interface Message { id: string; thread_id: string; role: Role; content: string; created_at: number }
 export type AgentEvent =

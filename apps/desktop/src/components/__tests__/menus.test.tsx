@@ -7,12 +7,11 @@ import { isToggleLeftKey } from "../../App";
 
 const opts = ["a", "b", "c", "d"].map((v) => ({ value: v, label: v.toUpperCase() }));
 
-function Harness({ search = false, onChange = () => {} }: { search?: boolean; onChange?: (v: string) => void }) {
+function Harness({ onChange = () => {} }: { onChange?: (v: string) => void }) {
   return (
     <>
       <Menu
         label="Modelo" value="b" options={opts} onChange={onChange} trigger="Modelo"
-        search={search ? { placeholder: "Buscar", onSubmit: () => {} } : undefined}
       />
       <button>depois</button>
     </>
@@ -43,21 +42,6 @@ describe("Menu", () => {
     await userEvent.tab();
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("button", { name: "Modelo" })).toHaveFocus();
-  });
-
-  it("setas a partir da busca: ↑ vai ao último, ↑ no primeiro volta à busca", async () => {
-    render(<Harness search />);
-    await userEvent.click(screen.getByRole("button", { name: "Modelo" }));
-    const input = screen.getByRole("textbox", { name: "Buscar" });
-    expect(input).toHaveFocus();
-    await userEvent.keyboard("{ArrowUp}");
-    expect(screen.getByRole("menuitemradio", { name: "D" })).toHaveFocus();
-    await userEvent.keyboard("{Home}");
-    expect(screen.getByRole("menuitemradio", { name: "A" })).toHaveFocus();
-    await userEvent.keyboard("{ArrowUp}");
-    expect(input).toHaveFocus();
-    await userEvent.keyboard("{End}");
-    expect(screen.getByRole("menuitemradio", { name: "D" })).toHaveFocus();
   });
 });
 
