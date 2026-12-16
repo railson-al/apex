@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "../../lib/api";
 import { M, type Message, type Thread, type Worktree } from "../../lib/protocol";
-import { RunOptionsBar, loadRunOptions, saveRunOptions } from "./RunOptionsBar";
+import { loadRunOptions, saveRunOptions } from "../../lib/agentCaps";
+import { usePrefs } from "../../lib/prefs";
+import { RunOptionsBar } from "./RunOptionsBar";
 import { ThreadLog, type ThreadLogHandle } from "./ThreadLog";
 import { useAsync } from "../../hooks/useAsync";
 import { setViewing } from "../../lib/activity";
@@ -13,6 +15,7 @@ export function ChatPanel({ thread }: { thread: Thread }) {
   const [sendError, setSendError] = useState<string | null>(null);
   const [unread, setUnread] = useState(false);
   const running = thread.state === "running";
+  const { sendKey } = usePrefs();
 
   // thread visível: status "concluído"/"precisa de resposta" conta como visto
   useEffect(() => {
@@ -32,7 +35,7 @@ export function ChatPanel({ thread }: { thread: Thread }) {
           <div className="chat-empty">
             <span className="chat-empty-mark"><AgentIcon agent={thread.agent} size={28} /></span>
             <h2>{thread.title}</h2>
-            <p>Converse com o {AGENT_META[thread.agent].name}. Enter envia, Shift+Enter quebra a linha.</p>
+            <p>Converse com o {AGENT_META[thread.agent].name}. {sendKey === "enter" ? "Enter envia, Shift+Enter quebra a linha." : "Ctrl+Enter envia, Enter quebra a linha."}</p>
           </div>
         }
       />
@@ -55,7 +58,8 @@ function Composer({ thread, unread, onJump, onSend, onSent, onError }: {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [opts, setOpts] = useState(() => loadRunOptions(thread.id, thread.agent));
-  useEffect(() => setOpts(loadRunOptions(thread.id, thread.agent)), [thread.id, thread.agent]);
+  const { agentDefaults, sendKey } = usePrefs();
+  useEffect(() => setOpts(loadRunOptions(thread.id, thread.agent)), [thread.id, thread.agent, agentDefaults]);
   const running = thread.state === "running";
 
   async function send() {
@@ -85,7 +89,7 @@ function Composer({ thread, unread, onJump, onSend, onSent, onError }: {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
+            if (e.key === "Enter" && !e.shiftKey && (sendKey === "enter" || e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); }
           }}
         />
         {running ? (
@@ -93,7 +97,7 @@ function Composer({ thread, unread, onJump, onSend, onSent, onError }: {
             <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" /></svg><span className="sr-only">Parar</span>
           </button>
         ) : (
-          <button className="send-btn" title="Enviar (Enter)" onClick={send} disabled={!text.trim() || sending}>
+          <button className="send-btn" title={sendKey === "enter" ? "Enviar (Enter)" : "Enviar (Ctrl+Enter)"} onClick={send} disabled={!text.trim() || sending}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg><span className="sr-only">Enviar</span>
           </button>
         )}

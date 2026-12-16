@@ -19,7 +19,8 @@ use serde_json::Value;
 /// 10: publicação automática, acompanhamento e limpeza de PRs.
 /// 11: overrides/preview, consumo por task e resumo de PR nos cards.
 /// 12: escrita no git (`git.stage` … `git.push`), refs e pais em `git.log`.
-pub const PROTOCOL_VERSION: u32 = 12;
+/// 13: modo rápido em `thread.send` (`RunOptions.fast`).
+pub const PROTOCOL_VERSION: u32 = 13;
 
 /// Tamanho máximo de uma mensagem (uma linha NDJSON), em bytes, sem o `\n`.
 /// Cobre `fs.write` de arquivos até 5 MiB com folga para o escape JSON.
@@ -445,6 +446,9 @@ pub struct RunOptions {
     pub effort: Option<Effort>,
     #[serde(default)]
     pub permission_mode: Option<PermissionMode>,
+    /// Modo rápido (Claude e Codex): responde antes e consome mais da assinatura.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fast: bool,
 }
 
 /// Evento normalizado emitido por qualquer adapter de agente.
@@ -1057,6 +1061,7 @@ pub fn resolve_stage(
             model,
             effort,
             permission_mode: Some(permission_mode),
+            fast: false,
         },
     }
 }
@@ -1514,7 +1519,8 @@ mod tests {
             RunOptions {
                 model: None,
                 effort: None,
-                permission_mode: Some(PermissionMode::Plan)
+                permission_mode: Some(PermissionMode::Plan),
+                fast: false,
             }
         );
 

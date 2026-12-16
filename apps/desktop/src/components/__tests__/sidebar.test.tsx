@@ -131,11 +131,12 @@ describe("NavRail", () => {
 
   it("mostra os limites das assinaturas e abre as configurações", async () => {
     const { api } = subs();
-    render(<ApiProvider api={api}><NavRail view="tasks" onView={() => {}} /></ApiProvider>);
+    const onView = vi.fn();
+    render(<ApiProvider api={api}><NavRail view="tasks" onView={onView} /></ApiProvider>);
     expect(screen.getByRole("button", { name: "Tarefas" })).toHaveAttribute("aria-current", "page");
     const rings = await screen.findByRole("button", { name: "Limites de Claude" });
     expect(rings).toHaveAttribute("data-side-tip", "Claude · 5h 80%");
     await userEvent.click(screen.getByRole("button", { name: "Configurações" }));
-    expect(await screen.findByRole("dialog", { name: "Configurações" })).toBeInTheDocument();
+    expect(onView).toHaveBeenCalledWith("settings");
   });
 });

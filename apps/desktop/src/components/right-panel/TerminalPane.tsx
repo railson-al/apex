@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { useApi } from "../../lib/api";
+import { getPrefs, usePrefs } from "../../lib/prefs";
 import { M } from "../../lib/protocol";
 import { Icon } from "../common/Icon";
 import { PaneHeader } from "./PaneHeader";
@@ -26,9 +27,10 @@ export function TerminalPane({ root, active }: { root: string; active: boolean }
   useEffect(() => {
     const el = host.current;
     if (!el) return;
+    const { termFontSize, termCursorBlink, termScrollback } = getPrefs();
     const term = new Terminal({
-      fontFamily: '"JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace', fontSize: 12.5, lineHeight: 1.25,
-      cursorBlink: true, theme: THEME, scrollback: 5000, allowTransparency: true,
+      fontFamily: '"JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace', fontSize: termFontSize, lineHeight: 1.25,
+      cursorBlink: termCursorBlink, theme: THEME, scrollback: termScrollback, allowTransparency: true,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -86,6 +88,13 @@ export function TerminalPane({ root, active }: { root: string; active: boolean }
       termRef.current = null;
     };
   }, [api, root, session]);
+
+  // Preferências mudam com o terminal escondido pela página de configurações;
+  // o ResizeObserver reajusta as colunas quando ele volta a aparecer.
+  const { termFontSize, termCursorBlink, termScrollback } = usePrefs();
+  useEffect(() => {
+    if (termRef.current) Object.assign(termRef.current.term.options, { fontSize: termFontSize, cursorBlink: termCursorBlink, scrollback: termScrollback });
+  }, [termFontSize, termCursorBlink, termScrollback]);
 
   // ao voltar para a aba: reajusta e foca
   useEffect(() => {

@@ -115,6 +115,10 @@ impl AgentAdapter for Claude {
             };
             extra.extend(["--permission-mode".into(), p.into()]);
         }
+        if opts.fast {
+            // fora do modo interativo a CLI só liga o modo rápido se pedido assim
+            extra.extend(["--settings".into(), r#"{"fastMode":true}"#.into()]);
+        }
         insert_flags(spec, extra);
     }
     fn parse_line(&self, line: &str) -> Vec<AgentEvent> {
@@ -198,6 +202,9 @@ impl AgentAdapter for Codex {
         let mut cfg = |k: &str, v: &str| extra.extend(["-c".into(), format!("{k}=\"{v}\"")]);
         if let Some(e) = opts.effort {
             cfg("model_reasoning_effort", effort_str(e));
+        }
+        if opts.fast {
+            cfg("service_tier", "fast");
         }
         match opts.permission_mode {
             // Edita dentro da worktree; pedidos de escalonamento passam pela revisão automática.

@@ -7,7 +7,7 @@ import { StageCard } from "./PipelineSettings";
 import { AGENT_META } from "../common/AgentIcon";
 import { Modal } from "../common/Modal";
 import type { TaskActions } from "./TaskDetail";
-import { EFFORT, MODE } from "../threads/RunOptionsBar";
+import { EFFORT, MODE } from "../../lib/agentCaps";
 
 export function cleanConfigs(value: StageConfigs): StageConfigs {
   return Object.fromEntries(Object.entries(value).map(([stage, cfg]) => [stage, cleanStageConfig(cfg)])

@@ -1,9 +1,8 @@
-import { AGENTS, type AgentKind, type PermissionMode, type PipelineSettings, type PipelineStage, type StageConfig } from "../../lib/protocol";
+import { type AgentKind, type PermissionMode, type PipelineSettings, type PipelineStage, type StageConfig } from "../../lib/protocol";
 import { PIPELINE_STAGES } from "../../lib/tasks";
-import { useEffect, useState } from "react";
 import { AgentIcon, AGENT_META } from "../common/AgentIcon";
-import { Menu } from "../common/Menu";
-import { AGENT_CAPS, EFFORT, effortsFor, useAgentModels } from "../threads/RunOptionsBar";
+import { ModelPicker } from "../threads/ModelPicker";
+import { AGENT_CAPS, EFFORT, effortsFor, useAgentModels } from "../../lib/agentCaps";
 
 /** Mensagem de erro dos campos numéricos, ou `null` se válidos. */
 export function pipelineError(p: PipelineSettings): string | null {
@@ -61,69 +60,42 @@ export function PipelineSettingsForm({ value, defaultAgent, onChange }: {
   );
 }
 
-/**
- * Seletor único de agente + modelo + esforço: o mesmo menu do chat, com abas
- * por assinatura acima da busca. Escolher um modelo numa aba define o agente.
- */
+/** Seletor único de agente, modelo e esforço: escolher um modelo numa aba define o agente. */
 function AgentModelPicker({ label, cfg, defaultAgent, inherited, onChange }: {
   label: string; cfg: StageConfig; defaultAgent: AgentKind; inherited: boolean; onChange: (patch: StageConfig) => void;
 }) {
   const agent = cfg.agent ?? defaultAgent;
-  const [tab, setTab] = useState<AgentKind>(agent);
-  useEffect(() => setTab(agent), [agent]);
-  const tabModels = useAgentModels(tab);
-  const models = useAgentModels(agent);
-  const model = models.find((m) => m.id === cfg.model);
+  const model = useAgentModels(agent).find((m) => m.id === cfg.model);
   const efforts = effortsFor(agent, model);
-  const caps = AGENT_CAPS[tab];
-  const defaultLabel = inherited ? "Herdar agente e modelo" : "Modelo padrão";
 
   /** Define agente (+ modelo); trocar de agente zera modelo/esforço e mantém o modo se o novo agente o aceita. */
-  function pick(model: string | null) {
-    if (inherited && !model && !cfg.agent && tab === defaultAgent) return onChange({ agent: null, model: null, effort: null });
-    if (tab === agent) return onChange({ agent: cfg.agent ?? (tab === defaultAgent ? null : tab), model, effort: null });
+  function pick(picked: AgentKind, model: string | null) {
+    if (inherited && !model && !cfg.agent && picked === defaultAgent) return onChange({ agent: null, model: null, effort: null });
+    if (picked === agent) return onChange({ agent: cfg.agent ?? null, model, effort: null });
     const mode = cfg.permission_mode;
     onChange({
-      agent: tab === defaultAgent && !inherited ? null : tab, model, effort: null,
-      permission_mode: mode && AGENT_CAPS[tab].modes.some((m) => m.value === mode) ? mode : null,
+      agent: picked === defaultAgent && !inherited ? null : picked, model, effort: null,
+      permission_mode: mode && AGENT_CAPS[picked].modes.some((m) => m.value === mode) ? mode : null,
     });
   }
 
-  const options = [
-    { value: "", label: defaultLabel, hint: inherited ? "Usa o próximo nível da configuração" : "O que a CLI usa por padrão" },
-    ...tabModels.map((m) => ({ value: m.id, label: m.label, hint: m.description ?? (m.label !== m.id ? m.id : undefined) })),
-    ...(cfg.model && tab === agent && !model ? [{ value: cfg.model, label: cfg.model }] : []),
-  ];
-
   return (
-    <Menu
+    <ModelPicker
       label={`Modelo da etapa ${label}`}
-      className="model-menu stage-model-menu"
-      side="down"
-      value={tab === agent ? cfg.model ?? "" : "\u0000"}
-      options={options}
-      onChange={(v) => pick(v || null)}
-      search={{ placeholder: "Buscar modelos…", onSubmit: caps.freeModel ? (t) => pick(t) : undefined }}
-      tabs={{
-        value: tab, onChange: (v) => setTab(v as AgentKind),
-        items: AGENTS.map((a) => ({ value: a, label: AGENT_META[a].name, icon: <AgentIcon agent={a} size={13} /> })),
-      }}
+      className="stage-model-menu"
+      agent={agent} model={cfg.model} effort={cfg.effort}
+      defaultOption={inherited
+        ? { label: "Herdar agente e modelo", hint: "Usa o próximo nível da configuração" }
+        : { label: "Modelo padrão", hint: "O que a CLI usa por padrão" }}
+      onPick={pick}
+      onEffort={(effort) => onChange({ effort })}
+      effortLabel={`Esforço da etapa ${label}`}
+      effortDefault={inherited ? "Herdar" : "Padrão"}
       trigger={<>
         <AgentIcon agent={agent} size={14} />
         <span className="model-name">{AGENT_META[agent].name} · {model?.label ?? cfg.model ?? (cfg.agent || !inherited ? "Modelo padrão" : "Herdar")}</span>
         {efforts.length > 0 && cfg.effort && <span className="model-effort">{EFFORT.find((e) => e.value === cfg.effort)?.label}</span>}
       </>}
-      footer={efforts.length > 0 ? () => (
-        <div className="menu-section">
-          <div className="menu-section-title">Esforço</div>
-          <div className="segmented" role="radiogroup" aria-label={`Esforço da etapa ${label}`}>
-            <button type="button" role="radio" aria-checked={!cfg.effort} onClick={() => onChange({ effort: null })}>{inherited ? "Herdar" : "Padrão"}</button>
-            {efforts.map((e) => (
-              <button key={e.value} type="button" role="radio" aria-checked={e.value === cfg.effort} onClick={() => onChange({ effort: e.value })}>{e.label}</button>
-            ))}
-          </div>
-        </div>
-      ) : undefined}
     />
   );
 }
