@@ -140,12 +140,13 @@ describe("layoutGraph", () => {
 });
 
 describe("RightPanel", () => {
-  it("abas são ícones com nome acessível, na ordem Git, Explorer, Terminal, PRs", () => {
+  it("abas têm nome acessível e só a aberta mostra o texto, na ordem Git, Explorer, Terminal, PRs", () => {
     const { api } = mockApi({});
     render(<ApiProvider api={api}><RightPanel root={null} /></ApiProvider>);
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Git", "Arquivos", "Terminal", "Pull requests"]);
-    expect(tabs.every((t) => t.textContent === "")).toBe(true);
-    expect(tabs.map((t) => t.getAttribute("data-tip"))).toEqual(["Git", "Arquivos", "Terminal", "Pull requests"]);
+    // só a aba aberta mostra o nome; nas outras ele vem na dica
+    expect(tabs.map((t) => t.textContent)).toEqual(["Git", "", "", ""]);
+    expect(tabs.map((t) => t.getAttribute("data-tip"))).toEqual([null, "Arquivos", "Terminal", "Pull requests"]);
   });
 });

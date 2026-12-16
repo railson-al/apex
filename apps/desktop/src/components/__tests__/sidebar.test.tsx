@@ -85,6 +85,16 @@ describe("Sidebar", () => {
     expect(screen.getByText("feat")).toBeInTheDocument();
     m.off();
   });
+
+  it("menu do projeto executa a ação sem recolher a linha", async () => {
+    const m = setup();
+    await screen.findByText("feat");
+    await userEvent.click(screen.getByRole("button", { name: "Ações do projeto app" }));
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog", { name: "Agentes do projeto app" })).toBeInTheDocument();
+    expect(screen.getByText("feat")).toBeInTheDocument();
+    m.off();
+  });
 });
 
 describe("NewProjectDialog", () => {
@@ -96,11 +106,11 @@ describe("NewProjectDialog", () => {
     await userEvent.type(screen.getByLabelText("Pasta do projeto"), "/home/eu/meu-app");
     expect(screen.getByLabelText("Nome")).toHaveValue("meu-app");
     await userEvent.click(screen.getByRole("button", { name: "Ícone code" }));
-    await userEvent.click(screen.getByRole("button", { name: "Cor #ef8a95" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cor #e56458" }));
     await userEvent.selectOptions(screen.getByLabelText("Modelo de IA padrão"), "codex");
     await userEvent.click(screen.getByRole("button", { name: "Importar projeto" }));
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
-    expect(sent).toEqual({ path: "/home/eu/meu-app", name: "meu-app", icon: "code", color: "#ef8a95", default_agent: "codex" });
+    expect(sent).toEqual({ path: "/home/eu/meu-app", name: "meu-app", icon: "code", color: "#e56458", default_agent: "codex" });
   });
 
   it("extrai o nome da pasta", () => {

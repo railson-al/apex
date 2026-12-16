@@ -166,7 +166,7 @@ function LimitsPopover({ anchor, status, limits, onClose }: {
   const [histErr, setHistErr] = useState<string | null>(null);
   const now = Date.now() / 1000;
 
-  // ao lado do trilho de navegação (não do botão, que fica dentro dele). Abre
+  // ao lado da sidebar (não do botão, que fica dentro dela). Abre
   // para baixo a partir do gatilho; perto do rodapé, alinha a base do popover
   // à base do gatilho para subir. Nunca sai da janela.
   useLayoutEffect(() => {
@@ -174,7 +174,7 @@ function LimitsPopover({ anchor, status, limits, onClose }: {
       const a = anchor.current?.getBoundingClientRect();
       const h = pop.current?.offsetHeight ?? 0;
       if (!a) return;
-      const side = anchor.current?.closest(".nav-rail")?.getBoundingClientRect().right ?? a.right;
+      const side = anchor.current?.closest(".side")?.getBoundingClientRect().right ?? a.right;
       const fitsBelow = a.top + h <= window.innerHeight - 8;
       const top = fitsBelow ? Math.max(8, a.top - 8) : Math.max(8, a.bottom - h);
       setPos({ left: side + 10, top });

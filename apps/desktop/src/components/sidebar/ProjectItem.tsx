@@ -6,6 +6,7 @@ import { pressable } from "../../lib/a11y";
 import { aggregateStatus, useActivityVersion } from "../../lib/activity";
 import { confirmAction } from "../../lib/confirm";
 import { useAsync } from "../../hooks/useAsync";
+import { ActionMenu } from "../common/ActionMenu";
 import { Icon } from "../common/Icon";
 import { Modal } from "../common/Modal";
 import { ProjectIcon } from "./ProjectIcon";
@@ -73,17 +74,28 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
   return (
     <li className="project-node">
       <div className="item project" {...pressable(onToggle)} aria-expanded={open} title={project.path}>
-        <Icon name="chevron" size={12} className={`chev ${open ? "open" : ""}`} />
-        <ProjectIcon project={project} />
+        <span className="item-lead">
+          <ProjectIcon project={project} size={18} />
+          <Icon name="chevron" size={14} className={`chev ${open ? "open" : ""}`} />
+        </span>
         <span className="label">{project.name}</span>
         {!open && <StatusIcon status={projectStatus} />}
-        <span className="item-actions">
-          <button className="ghost icon-btn" onClick={(e) => { e.stopPropagation(); setConfiguring(true); }} aria-label={`Agentes do projeto ${project.name}`} title="Agentes do projeto"><Icon name="settings" size={14} /></button>
-          <button className="ghost icon-btn" onClick={(e) => { e.stopPropagation(); setAdding((a) => !a); }} aria-label={`Nova worktree em ${project.name}`} title="Nova worktree">
-            <Icon name="branch" size={14} />
-          </button>
-          <button className="ghost icon-btn" onClick={(e) => { e.stopPropagation(); onRemove(); }} aria-label={`Remover projeto ${project.name}`} title="Remover projeto">
-            <Icon name="close" size={14} />
+        {/* o menu é um portal, mas no React seus eventos ainda subiriam até a linha */}
+        <span className="item-actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <ActionMenu
+            className="ghost icon-btn" label={`Ações do projeto ${project.name}`}
+            actions={[
+              [{ label: "Agentes do projeto", icon: "settings", onSelect: () => setConfiguring(true) }],
+              [{ label: "Remover projeto", icon: "trash", danger: true, onSelect: onRemove }],
+            ]}
+          >
+            <Icon name="more" size={16} />
+          </ActionMenu>
+          <button
+            className="ghost icon-btn" aria-label={`Nova worktree em ${project.name}`} title="Nova worktree"
+            onClick={() => { setAdding((a) => !a); if (!open) onToggle(); }}
+          >
+            <Icon name="plus" size={16} />
           </button>
         </span>
       </div>
@@ -98,7 +110,7 @@ export function ProjectItem({ project, selection, open, onToggle, onSelect, onRe
                   {...pressable(() => onSelect({ project, worktree: w.path }))}
                   title={w.path}
                 >
-                  <Icon name="branch" size={13} className="wt-icon" />
+                  <Icon name="branch" size={14} className="wt-icon" />
                   <span className="label">{w.branch ?? "HEAD destacado"}{w.is_main ? <span className="muted"> · principal</span> : null}</span>
                   <StatusIcon status={status} />
                   {!w.is_main && (

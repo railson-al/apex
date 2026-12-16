@@ -99,9 +99,10 @@ export function NewTaskDialog({ projects, initialProjectId, create, attach, move
         {error && <div className="error">{error}</div>}
         {projects.length === 0 && <p className="muted small">Importe um projeto primeiro.</p>}
 
-        <label>Título
+        <label className="task-title-field"><span>Título</span>
           <input
             aria-label="Título"
+            placeholder="Título da task"
             autoFocus
             required
             value={title}
@@ -110,19 +111,7 @@ export function NewTaskDialog({ projects, initialProjectId, create, attach, move
           />
         </label>
 
-        <label>Descrição
-          <textarea
-            aria-label="Descrição"
-            className="task-desc-input"
-            rows={8}
-            placeholder="Markdown. Descreva o objetivo, o contexto e critérios de aceite."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            disabled={!!created}
-          />
-        </label>
-
-        <div className="task-form-grid">
+        <div className="task-props">
           <label>Projeto
             <select
               aria-label="Projeto"
@@ -155,6 +144,16 @@ export function NewTaskDialog({ projects, initialProjectId, create, attach, move
             </select>
           </label>
         </div>
+
+        <label className="task-desc-field"><span>Descrição</span>
+          <textarea
+            aria-label="Descrição"
+            placeholder="Markdown. Descreva o objetivo, o contexto e critérios de aceite."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={!!created}
+          />
+        </label>
 
         <button type="button" className="frosted" aria-expanded={configuring} disabled={!!created} onClick={() => setConfiguring(!configuring)}>Agentes desta task</button>
         {configuring && project && <PipelineOverrides scope="task" projectId={project.id} value={agentConfig} onChange={setAgentConfig} disabled={!!created || saving} />}

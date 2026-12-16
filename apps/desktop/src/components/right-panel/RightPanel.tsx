@@ -37,10 +37,11 @@ export function RightPanel({ root }: { root: string | null }) {
       <div className="rail" role="tablist" aria-label="Painel lateral" onKeyDown={onTabKey}>
         {TABS.map((t) => (
           <button
-            key={t.id} id={`right-tab-${t.id}`} role="tab" aria-selected={tab === t.id} aria-controls="right-tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-label={t.label} data-tip={t.label}
+            key={t.id} id={`right-tab-${t.id}`} role="tab" aria-selected={tab === t.id} aria-controls="right-tabpanel" tabIndex={tab === t.id ? 0 : -1} aria-label={t.label} data-tip={tab === t.id ? undefined : t.label}
             className={`rail-btn ${tab === t.id ? "active" : ""}`} onClick={() => setTab(t.id)}
           >
-            <Icon name={t.icon} size={17} />
+            <Icon name={t.icon} size={18} />
+            {tab === t.id && <span>{t.label}</span>}
           </button>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon, type IconName } from "../common/Icon";
 import { useSideTips } from "../common/SideTip";
 import { AgentsStatus } from "./AgentsStatus";
@@ -10,49 +11,58 @@ const NAV: { view: View; label: string; icon: IconName }[] = [
 ];
 
 /**
- * Trilho de ícones à esquerda, sempre visível: seções de navegação no topo e
- * assinaturas (anéis de limite) + configurações embaixo. Independe do painel
- * de projetos, que pode ser recolhido (Ctrl+B) sem afetar o trilho.
+ * Sidebar única, presente em todas as telas: abas de seção no topo (só a aberta
+ * mostra o nome), a árvore de projetos no meio (`children`) e, no pé, limites
+ * das assinaturas, configurações e o que vier em `foot`.
+ * `hidden` a recolhe sem desmontar (Ctrl+B).
  */
-export function NavRail({ view, onView }: { view: View; onView: (v: View) => void }) {
+export function NavRail({ view, onView, hidden, children, foot }: {
+  view: View; onView: (v: View) => void; hidden?: boolean; children?: ReactNode; foot?: ReactNode;
+}) {
   const sideTips = useSideTips();
 
   return (
-    <nav className="nav-rail" aria-label="Navegação principal" {...sideTips.handlers}>
-      <div className="nav-rail-top">
+    <div className={`side ${view === "home" ? "" : "away"}`} hidden={hidden} {...sideTips.handlers}>
+      <nav className="side-tabs" aria-label="Navegação principal">
         {NAV.map((item) => {
           const active = view === item.view;
           return (
             <button
               key={item.view}
               type="button"
-              className={`rail-icon ${active ? "active" : ""}`}
+              className={`side-tab ${active ? "active" : ""}`}
               aria-label={item.label}
-              title={item.label}
+              data-side-tip={active ? undefined : item.label}
               aria-current={active ? "page" : undefined}
               onClick={() => onView(item.view)}
             >
               <Icon name={item.icon} size={18} />
+              {active && <span>{item.label}</span>}
             </button>
           );
         })}
-      </div>
+      </nav>
 
-      <div className="nav-rail-bottom">
-        <AgentsStatus compact />
-        <button
-          type="button"
-          className={`rail-icon ${view === "settings" ? "active" : ""}`}
-          aria-label="Configurações"
-          title="Configurações"
-          aria-current={view === "settings" ? "page" : undefined}
-          onClick={() => onView("settings")}
-        >
-          <Icon name="settings" size={17} />
-        </button>
+      {children}
+
+      <div className="side-foot">
+        <div className="side-foot-row">
+          <AgentsStatus compact />
+          <button
+            type="button"
+            className="rail-icon"
+            aria-label="Configurações"
+            data-side-tip="Configurações"
+            aria-haspopup="dialog"
+            onClick={() => onView("settings")}
+          >
+            <Icon name="settings" size={18} />
+          </button>
+        </div>
+        {foot}
       </div>
 
       {sideTips.tip}
-    </nav>
+    </div>
   );
 }

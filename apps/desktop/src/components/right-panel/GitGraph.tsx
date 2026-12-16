@@ -42,7 +42,7 @@ function Row({ row, width, open, onToggle }: { row: GraphRow; width: number; ope
         <svg width={width} height={ROW} aria-hidden>
           {row.top.map((e, i) => <path key={`t${i}`} d={path(e, 0, ROW / 2)} stroke={color(e.lane)} />)}
           {row.bottom.map((e, i) => <path key={`b${i}`} d={path(e, ROW / 2, ROW)} stroke={color(e.lane)} />)}
-          <circle cx={x(col)} cy={ROW / 2} r={head ? 4.5 : 3.5} stroke={color(col)} fill={head ? "var(--bg)" : color(col)} />
+          <circle cx={x(col)} cy={ROW / 2} r={head ? 4.5 : 3.5} stroke={color(col)} fill={head ? "var(--bg-base)" : color(col)} />
         </svg>
         <span className="graph-subject">{c.subject}</span>
         <span className="graph-author">{c.author}</span>

@@ -2,7 +2,7 @@ import { Icon, projectInk, type IconName } from "./Icon";
 
 type Kind = { text: string; color: string } | { icon: IconName; color: string };
 
-const C = { blue: "#6ea8fe", yellow: "#e8c27c", orange: "#f08a4b", red: "#ef8a95", green: "#7fd1a8", cyan: "#5ec8c8", violet: "#a78bfa", gray: "#a6a6ba" };
+const C = { blue: "#2783de", yellow: "#d8a32f", orange: "#d5803b", red: "#e56458", green: "#46a171", cyan: "#37a4b4", violet: "#b577d6", gray: "#8e8b86" };
 
 const BY_EXT: Record<string, Kind> = {
   ts: { text: "TS", color: C.blue }, tsx: { text: "TS", color: C.cyan }, js: { text: "JS", color: C.yellow }, jsx: { text: "JS", color: C.cyan },

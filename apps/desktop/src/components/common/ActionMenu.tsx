@@ -14,7 +14,7 @@ export function ActionMenu({ label, className, disabled, actions, children }: {
   actions: Action[][];
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const close = (refocus: boolean) => { setOpen(false); if (refocus) trigger.current?.focus(); };
@@ -22,10 +22,14 @@ export function ActionMenu({ label, className, disabled, actions, children }: {
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     const t = trigger.current?.getBoundingClientRect();
-    const h = pop.current?.offsetHeight ?? 0;
+    const { offsetHeight: h, offsetWidth: w } = pop.current ?? { offsetHeight: 0, offsetWidth: 0 };
     if (!t) return;
     const below = t.bottom + 4;
-    setPos({ top: below + h > window.innerHeight - 8 ? Math.max(8, t.top - h - 4) : below, right: window.innerWidth - t.right });
+    setPos({
+      top: below + h > window.innerHeight - 8 ? Math.max(8, t.top - h - 4) : below, 
+      // alinhado à direita do gatilho; sem espaço (ex.: na sidebar), à esquerda
+      left: t.right - w < 8 ? t.left : t.right - w,
+    });
   }, [open]);
   useEffect(() => { if (pos) items()[0]?.focus(); }, [pos]);
   useEffect(() => {
@@ -69,7 +73,7 @@ export function ActionMenu({ label, className, disabled, actions, children }: {
                   key={a.label} type="button" role="menuitem" tabIndex={-1} disabled={a.disabled}
                   className={`action-item ${a.danger ? "danger" : ""}`} onClick={() => { close(true); a.onSelect(); }}
                 >
-                  <span className="action-icon">{a.icon && <Icon name={a.icon} size={14} />}</span>
+                  <span className="action-icon">{a.icon && <Icon name={a.icon} size={16} />}</span>
                   {a.label}
                 </button>
               ))}
