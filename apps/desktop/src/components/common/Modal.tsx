@@ -4,10 +4,11 @@ import { tabEdge, tabbables } from "../../lib/focus";
 
 /**
  * Diálogo modal: recebe o foco ao abrir, prende o Tab dentro dele, fecha com
- * Esc ou clique no fundo e devolve o foco a quem o abriu.
+ * Esc ou clique no fundo e devolve o foco a quem o abriu. `bare` deixa o
+ * cabeçalho por conta do conteúdo (o título continua no nome acessível).
  */
-export function Modal({ title, onClose, children, wide, className }: {
-  title: string; onClose: () => void; children: ReactNode; wide?: boolean; className?: string;
+export function Modal({ title, onClose, children, wide, className, bare }: {
+  title: string; onClose: () => void; children: ReactNode; wide?: boolean; className?: string; bare?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // onClose costuma ser uma arrow nova a cada render: guardada em ref para o
@@ -22,7 +23,10 @@ export function Modal({ title, onClose, children, wide, className }: {
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       // Esc já tratado por algo dentro (ex.: um menu aberto) não fecha o diálogo
-      if (e.key === "Escape" && !e.defaultPrevented) close.current();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // com diálogos empilhados (ex.: confirmação sobre as configurações), só o de cima
+      const open = document.querySelectorAll(".modal-backdrop");
+      if (open[open.length - 1]?.contains(ref.current)) close.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -52,7 +56,7 @@ export function Modal({ title, onClose, children, wide, className }: {
         className={`modal ${wide ? "wide" : ""} ${className ?? ""}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}
         onKeyDown={onKeyDown}
       >
-        <h3>{title}</h3>
+        {!bare && <h3>{title}</h3>}
         {children}
       </div>
     </div>,

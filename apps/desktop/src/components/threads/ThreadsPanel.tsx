@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useApi } from "../../lib/api";
 import { Icon } from "../common/Icon";
 import { AGENTS, M, type AgentKind, type Thread, type ThreadState } from "../../lib/protocol";
@@ -8,6 +9,8 @@ import { useAsync } from "../../hooks/useAsync";
 import { ChatPanel } from "./ChatPanel";
 import { AgentIcon, AGENT_META } from "../common/AgentIcon";
 import { Menu } from "../common/Menu";
+import { TABS_SLOT_ID } from "../common/TitleBar";
+import { ProjectIcon } from "../sidebar/ProjectIcon";
 
 /** O estado não tem ícone próprio na aba: vai no nome acessível e na dica. */
 const STATE_NOTE: Record<ThreadState, string> = { idle: "", running: ", trabalhando", error: ", com erro" };
@@ -75,14 +78,17 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
 
   const active = threads.data?.find((t) => t.id === activeId) ?? null;
 
-  return (
-    <div className="threads">
-      <div className="thread-tabs">
+  // as abas moram na faixa do topo da janela; sem ela (painel usado sozinho), ficam aqui mesmo
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setSlot(document.getElementById(TABS_SLOT_ID)), []);
+
+  const tabs = (
+      <div className="thread-tabs" data-tauri-drag-region>
         <div className="thread-tabs-scroll" role="group" aria-label="Threads">
         {threads.data?.map((t) => (
-          <div key={t.id} className={`thread-tab ${t.id === activeId ? "active" : ""} ${t.state === "running" ? "is-running" : ""}`}>
+          <div key={t.id} className={`win-tab ${t.id === activeId ? "active" : ""} ${t.state === "running" ? "is-running" : ""}`}>
             <button aria-current={t.id === activeId || undefined} className="tab-select" title={`${AGENT_META[t.agent].name}${STATE_NOTE[t.state]}`} onClick={() => setActiveId(t.id)}>
-              <span className="agent-badge"><AgentIcon agent={t.agent} size={14} /><span className="sr-only">{AGENT_META[t.agent].name}{STATE_NOTE[t.state]}</span></span>
+              <span className="agent-badge"><AgentIcon agent={t.agent} size={16} /><span className="sr-only">{AGENT_META[t.agent].name}{STATE_NOTE[t.state]}</span></span>
               <span className="label">{t.title}</span>
             </button>
             <button className="ghost tab-close" onClick={() => void remove(t)} aria-label={`Apagar thread ${t.title}`}><Icon name="close" size={12} /></button>
@@ -95,7 +101,6 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
             label="Nova thread"
             title="Nova thread"
             side="down"
-            align="end"
             value={undefined}
             onChange={(v) => void create(v as AgentKind | "")}
             options={[
@@ -105,6 +110,18 @@ export function ThreadsPanel({ selection, focus }: { selection: Selection; focus
             trigger={<Icon name="plus" size={16} />}
           />
         </div>
+      </div>
+  );
+
+  const { project, worktree } = selection;
+  const folder = worktree === project.path ? "principal" : worktree.split(/[\\/]/).filter(Boolean).pop();
+  return (
+    <div className="threads">
+      {slot ? createPortal(tabs, slot) : tabs}
+      <div className="topbar" title={worktree}>
+        <span className="crumb"><ProjectIcon project={project} size={18} /><span>{project.name}</span></span>
+        <span className="crumb-sep" aria-hidden>/</span>
+        <span className="crumb"><span>{folder}</span></span>
       </div>
       {(err || threads.error) && <div className="error" role="alert">{err ?? threads.error}</div>}
       {active ? <ChatPanel key={active.id} thread={active} /> : <div className="empty"><p>Clique em + para conversar com um agente nesta worktree.</p></div>}

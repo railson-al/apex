@@ -5,7 +5,6 @@ import { M, type Project, type Task, type TaskStage } from "../../lib/protocol";
 import { useAsync } from "../../hooks/useAsync";
 import { usePipelineStatus, useTasks } from "../../lib/useTasks";
 import {
-  CANCELED_LANE,
   STATUS_LABEL,
   activeTaskCount,
   boardLanes,
@@ -25,6 +24,12 @@ import { ProjectPipelineDialog } from "./PipelineOverrides";
 import { TaskCost, TaskPrBadge } from "./TaskMetrics";
 
 const TOAST_MS = 6000;
+
+/** Cor da raia (etiqueta e fundo), como as opções de status de um banco de dados. Sem entrada: cinza. */
+const LANE_TONE: Partial<Record<TaskStage, string>> = {
+  research: "purple", planning: "blue", awaiting_approval: "yellow", implementing: "orange",
+  review: "pink", pull_request: "brown", done: "green", canceled: "red",
+};
 
 export function TasksPage() {
   const api = useApi();
@@ -102,9 +107,12 @@ export function TasksPage() {
 
   return (
     <div className="kanban">
+      <div className="kanban-page">
       <header className="kanban-header">
-        <Icon name="tasks" size={20} className="kanban-header-icon" />
-        <h1 className="kanban-title">Tasks</h1>
+        <Icon name="tasks" size={30} className="kanban-header-icon" />
+        <h1 className="kanban-title">Tarefas</h1>
+      </header>
+      <div className="kanban-viewbar">
         <span className="kanban-subtitle" aria-live="polite">
           {board.loading && board.tasks.length === 0 ? "Carregando…" : `${total} ${total === 1 ? "task" : "tasks"}`}
         </span>
@@ -125,17 +133,16 @@ export function TasksPage() {
             <input type="checkbox" checked={showCanceled} onChange={(e) => setShowCanceled(e.target.checked)} />
             Mostrar canceladas
           </label>
+          <button type="button" className="ghost" disabled={!projectFilter} title={projectFilter ? "Configurar agentes do projeto" : "Selecione um projeto no filtro"} onClick={() => setProjectConfig(true)}>Agentes do projeto</button>
           <button type="button" className="kanban-new-btn" onClick={() => setCreating(true)} disabled={!projects.data?.length}>
             <Icon name="plus" size={14} /> Nova task
           </button>
-          <button type="button" className="frosted small-btn" disabled={!projectFilter} title={projectFilter ? "Configurar agentes do projeto" : "Selecione um projeto no filtro"} onClick={() => setProjectConfig(true)}>Agentes do projeto</button>
         </div>
-      </header>
+      </div>
 
       <LegacyImportBanner projects={projects.data ?? []} create={board.create} />
       {error && <div className="error">{error}</div>}
 
-      <div className="kanban-main">
         <div className="kanban-board">
           {lanes.map((lane) => (
             <KanbanLane
@@ -156,6 +163,7 @@ export function TasksPage() {
             />
           ))}
         </div>
+      </div>
 
         {selected && (
           <TaskDetail
@@ -166,7 +174,6 @@ export function TasksPage() {
             onClose={() => setSelectedId(null)}
           />
         )}
-      </div>
 
       {toast && (
         <div className="kanban-toast" role="alert">
@@ -216,8 +223,7 @@ function KanbanLane({
     "kanban-lane",
     isOver && "is-over",
     locked && "is-locked",
-    human && "is-human",
-    lane.id === CANCELED_LANE.id && "is-canceled",
+    LANE_TONE[lane.id] && `tone-${LANE_TONE[lane.id]}`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -233,10 +239,11 @@ function KanbanLane({
     >
       <header className="kanban-lane-head">
         <h2 className="kanban-lane-title">
-          {human && <span className="kanban-human-dot" title="Aguarda ação humana" aria-hidden="true" />}
+          <span className="kanban-lane-dot" aria-hidden="true" />
           {lane.title}
         </h2>
         <span className="kanban-count" aria-label={`${tasks.length} tasks`}>{tasks.length}</span>
+        {human && <span className="kanban-human" title="A pipeline para aqui e espera por você">Sua vez</span>}
       </header>
 
       <div className="kanban-cards">
@@ -261,6 +268,9 @@ function KanbanLane({
               onDrop={(e) => onDrop(lane.id, task.id, e)}
               onClick={() => onOpen(task.id)}
             >
+              <h3 className="kanban-card-title">
+                <button type="button" className="kanban-card-open">{task.title}</button>
+              </h3>
               <div className="kanban-card-top">
                 <span className="kanban-card-number">#{task.number}</span>
                 <span className="kanban-card-project" title={project?.name ?? "Projeto removido"}>
@@ -269,9 +279,6 @@ function KanbanLane({
                 </span>
                 <span className={`kanban-prio kanban-prio-${task.priority}`}>{priorityLabel(task.priority)}</span>
               </div>
-              <h3 className="kanban-card-title">
-                <button type="button" className="kanban-card-open">{task.title}</button>
-              </h3>
               <div className="kanban-card-foot">
                 <span className="kanban-card-branch" title={`Branch base: ${task.base_branch}`}>
                   <Icon name="git-branch" size={12} />

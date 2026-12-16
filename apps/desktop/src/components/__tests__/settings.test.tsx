@@ -58,18 +58,60 @@ describe("Configurações", () => {
     expect(getPrefs().editorFontSize).toBe(16);
   });
 
-  it("abre sobre a tela atual e volta sem desmontá-la", async () => {
+  it("abre num diálogo sobre a tela atual, que continua montada", async () => {
     const { api } = mockApi({ [M.SETTINGS_GET]: () => settings, [M.PROJECT_LIST]: () => [] });
     render(<ApiProvider api={api}><App /></ApiProvider>);
     const home = screen.getByRole("heading", { name: "Apex" });
     await userEvent.click(screen.getByRole("button", { name: "Configurações" }));
     expect(screen.getByRole("heading", { name: "Geral" })).toBeInTheDocument();
-    expect(home).not.toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Configurações" })).toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(screen.getByRole("button", { name: "Aparência" }));
     expect(screen.getByRole("heading", { name: "Aparência" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Voltar" }));
-    expect(home).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Fechar configurações" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(home).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Configurações" })).toHaveFocus();
+  });
+});
+
+describe("sidebar e abas do topo", () => {
+  it("a árvore de projetos e o Ctrl+B valem também em Tarefas", async () => {
+    const { api } = mockApi({ [M.SETTINGS_GET]: () => settings, [M.PROJECT_LIST]: () => [] });
+    render(<ApiProvider api={api}><App /></ApiProvider>);
+    await userEvent.click(screen.getByRole("button", { name: "Tarefas" }));
+    const tree = screen.getByRole("complementary", { name: "Projetos" });
+    expect(tree).toBeInTheDocument();
+    fireEvent.keyDown(window, { ctrlKey: true, code: "KeyB" });
+    expect(screen.queryByRole("complementary", { name: "Projetos" })).toBeNull();
+    expect(tree).toBeInTheDocument(); // escondida, não desmontada
+    fireEvent.keyDown(window, { ctrlKey: true, code: "KeyB" });
+  });
+
+  it("Esc fecha só o diálogo de cima", async () => {
+    const { api } = mockApi({ [M.SETTINGS_GET]: () => settings, [M.PROJECT_LIST]: () => [] });
+    setPrefs({ editorWrap: !DEFAULT_PREFS.editorWrap });
+    render(<ApiProvider api={api}><App /></ApiProvider>);
+    await userEvent.click(screen.getByRole("button", { name: "Configurações" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sistema" }));
+    await userEvent.click(screen.getByRole("button", { name: "Restaurar padrões" }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Configurações" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("as abas das threads moram na faixa do topo", async () => {
+    const project = { id: "p1", name: "app", path: "/r/app", created_at: 0, icon: null, color: null, default_agent: null };
+    const { api } = mockApi({
+      [M.SETTINGS_GET]: () => settings, [M.PROJECT_LIST]: () => [project],
+      [M.WORKTREE_LIST]: () => [{ path: "/r/app", branch: "main", head: null, is_main: true, locked: false }],
+      [M.THREAD_LIST]: () => [{ id: "t1", project_id: "p1", worktree_path: "/r/app", agent: "claude", title: "Olá", agent_session_id: null, state: "idle", created_at: 0 }],
+    });
+    render(<ApiProvider api={api}><App /></ApiProvider>);
+    await userEvent.click(await screen.findByText("main"));
+    const tab = await screen.findByRole("button", { name: /Olá$/, current: true });
+    expect(document.getElementById("titlebar-tabs")).toContainElement(tab);
   });
 });
 

@@ -1,4 +1,4 @@
-/** Ícones de traço (24×24, stroke 1.75) no estilo do design system. */
+/** Ícones de traço (24×24, stroke 1.6) no estilo do design system. */
 const PATHS = {
   folder: "M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z",
   "folder-plus": "M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM12 11v5M9.5 13.5h5",
@@ -64,11 +64,11 @@ export const PROJECT_ICONS: IconName[] = [
   "folder", "code", "terminal", "rocket", "box", "globe", "book", "flask", "database", "star", "heart", "zap",
 ];
 
-/** Cores de ícone de projeto (derivadas da paleta). */
-export const PROJECT_COLORS = ["#9cb4e8", "#5266eb", "#a78bfa", "#7fd1a8", "#5ec8c8", "#e8c27c", "#ef8a95", "#ededf3"];
+/** Cores de ícone de projeto: um tom por matiz da paleta (cinza é o padrão). */
+export const PROJECT_COLORS = ["#8e8b86", "#b68965", "#d5803b", "#d8a32f", "#46a171", "#37a4b4", "#2783de", "#b577d6", "#db6999", "#e56458"];
 
 /** Cor de projeto com contraste nos dois temas (no claro, `--tint` a escurece). */
-export const projectInk = (color: string) => `color-mix(in srgb, ${color} var(--tint), var(--text))`;
+export const projectInk = (color: string) => `color-mix(in srgb, ${color} var(--tint), var(--content-primary))`;
 
 export function Icon({ name, size = 16, color, className, label }: {
   name: IconName; size?: number; color?: string; className?: string; label?: string;
@@ -76,7 +76,7 @@ export function Icon({ name, size = 16, color, className, label }: {
   return (
     <svg
       className={`icon ${className ?? ""}`} width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke={color ?? "currentColor"} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round"
+      stroke={color ?? "currentColor"} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"
       role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
     >
       <path d={PATHS[name]} />

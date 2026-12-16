@@ -1,20 +1,23 @@
 import { useEffect, useState } from "react";
 import type { Window } from "@tauri-apps/api/window";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
+
+/** Onde o painel de threads encaixa as próprias abas (portal). */
+export const TABS_SLOT_ID = "titlebar-tabs";
 
 const inTauri = () => "__TAURI_INTERNALS__" in window;
 
 /**
- * Barra de título própria (a janela não tem decoração do sistema): arrasta a
- * janela, maximiza com duplo clique, traz os botões da janela e os que
- * recolhem as barras laterais.
+ * Faixa do topo (a janela não tem decoração do sistema): botões da janela sobre
+ * a sidebar, abas no meio e o botão do painel direito no fim. As partes vazias
+ * arrastam a janela e maximizam com duplo clique.
  */
-export function TitleBar({ left, right, onToggleLeft, onToggleRight, leftDisabled = false, rightDisabled = false }: {
+export function TitleBar({ left, right, onToggleLeft, onToggleRight, rightDisabled = false, tab }: {
   left: boolean; right: boolean; onToggleLeft: () => void; onToggleRight: () => void;
-  /** painel esquerdo indisponível na view atual (ex.: Tasks): botão desabilitado */
-  leftDisabled?: boolean;
   /** painel direito indisponível na view atual (ex.: Tasks): botão desabilitado */
   rightDisabled?: boolean;
+  /** aba fixa da tela atual; sem ela, a faixa fica livre para as abas das threads */
+  tab?: { icon: IconName; label: string };
 }) {
   const [win, setWin] = useState<Window | null>(null);
   const [maximized, setMaximized] = useState(false);
@@ -37,35 +40,36 @@ export function TitleBar({ left, right, onToggleLeft, onToggleRight, leftDisable
 
   return (
     <header className="titlebar" data-tauri-drag-region>
-      <div className="titlebar-side" data-tauri-drag-region>
+      <div className={`titlebar-side ${left ? "open" : ""}`} data-tauri-drag-region>
         {win && (
           <div className="win-controls">
             {/* close() passa pelo aviso de alterações não salvas (onCloseRequested) */}
             <button type="button" className="win-btn close" aria-label="Fechar" onClick={() => void win.close()}>
-              <Icon name="close" size={11} />
+              <Icon name="close" size={9} />
             </button>
             <button type="button" className="win-btn" aria-label="Minimizar" onClick={() => void win.minimize()}>
-              <Icon name="minus" size={11} />
+              <Icon name="minus" size={9} />
             </button>
             <button
               type="button" className="win-btn" aria-label={maximized ? "Restaurar" : "Maximizar"}
               onClick={() => void win.toggleMaximize()}
             >
-              <Icon name={maximized ? "restore" : "maximize"} size={11} />
+              <Icon name={maximized ? "restore" : "maximize"} size={9} />
             </button>
           </div>
         )}
         <button
           type="button" className={`title-toggle ${left ? "on" : ""}`} aria-pressed={left}
           aria-label={left ? "Recolher barra lateral esquerda" : "Expandir barra lateral esquerda"} aria-keyshortcuts="Control+B"
-          disabled={leftDisabled} title={leftDisabled ? "Painel de projetos disponível no Início" : undefined}
-          data-tip={leftDisabled ? "Painel de projetos disponível no Início" : left ? "Recolher barra esquerda (Ctrl+B)" : "Expandir barra esquerda (Ctrl+B)"}
+          data-tip={left ? "Recolher barra esquerda (Ctrl+B)" : "Expandir barra esquerda (Ctrl+B)"}
           onClick={onToggleLeft}
         >
-          <Icon name="sidebar-left" size={15} />
+          <Icon name="sidebar-left" size={18} />
         </button>
       </div>
-      <span className="titlebar-title" data-tauri-drag-region>Apex</span>
+      <div className="titlebar-tabs" id={TABS_SLOT_ID} data-tauri-drag-region>
+        {tab && <div className="win-tab static active" aria-hidden><Icon name={tab.icon} size={16} /><span className="label">{tab.label}</span></div>}
+      </div>
       <div className="titlebar-side end" data-tauri-drag-region>
         <button
           type="button" className={`title-toggle tip-end ${right ? "on" : ""}`} aria-pressed={right}
@@ -74,7 +78,7 @@ export function TitleBar({ left, right, onToggleLeft, onToggleRight, leftDisable
           data-tip={rightDisabled ? "Painel lateral disponível no Início" : right ? "Recolher barra direita" : "Mostrar barra direita"}
           onClick={onToggleRight}
         >
-          <Icon name="sidebar-right" size={15} />
+          <Icon name="sidebar-right" size={18} />
         </button>
       </div>
     </header>

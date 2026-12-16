@@ -7,7 +7,7 @@ import { Icon } from "../common/Icon";
 const MEMORY_EVERY_MS = 5_000;
 const UPDATES_EVERY_MS = 60 * 60 * 1000; // o daemon guarda em cache por 6h
 
-/** Rodapé discreto: atualizações das CLIs e RAM do app, no canto direito. */
+/** Última linha da sidebar: atualizações das CLIs e RAM do app. */
 export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Promise<number | null> }) {
   const [mem, setMem] = useState<number | null>(null);
   const { updates, runs, runUpdate, check } = useAgentUpdates();
@@ -61,7 +61,7 @@ export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Prom
           className={`footer-item ${pending.length ? "has-update" : ""}`}
           onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Atualizações das CLIs: ${summary}`}
         >
-          <Icon name={pending.length ? "zap" : "check"} size={12} />
+          <Icon name={pending.length ? "zap" : "check"} size={14} />
           <span>{summary}</span>
         </button>
         {open && (
@@ -78,7 +78,7 @@ export function Footer({ readMemory = readAppMemory }: { readMemory?: () => Prom
         )}
         {mem !== null && (
           <span className="footer-item" title="Memória usada pelo app, webview e daemon">
-            <span className="mono">RAM {formatBytes(mem)}</span>
+            <span>RAM {formatBytes(mem)}</span>
           </span>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useApi } from "../../lib/api";
 import { useAsync } from "../../hooks/useAsync";
 import { AGENT_CAPS, sanitizeRunOptions } from "../../lib/agentCaps";
@@ -10,6 +10,7 @@ import type { SettingsSection } from "../../lib/settingsNav";
 import { applyTheme } from "../../lib/theme";
 import { AgentIcon, AGENT_META } from "../common/AgentIcon";
 import { Icon, type IconName } from "../common/Icon";
+import { Modal } from "../common/Modal";
 import { UpdateList, useAgentUpdates } from "../footer/agentUpdates";
 import { PipelineSettingsForm } from "../tasks/PipelineSettings";
 import { RunOptionsPicker } from "../threads/RunOptionsBar";
@@ -18,15 +19,15 @@ import { settingsError, useSettings, type SaveState } from "./useSettings";
 import "../tasks/tasks.css";
 import "./settings.css";
 
-const SECTIONS: { id: SettingsSection; label: string; icon: IconName; hint: string }[] = [
-  { id: "general", label: "Geral", icon: "settings", hint: "Como o Apex abre, cria threads e envia mensagens." },
-  { id: "appearance", label: "Aparência", icon: "palette", hint: "Tema, tamanho do texto e movimento." },
-  { id: "agents", label: "Agentes e modelos", icon: "zap", hint: "Com que modelo, esforço e modo cada agente começa." },
-  { id: "pipeline", label: "Pipeline de Tasks", icon: "tasks", hint: "Execução automática das tasks, etapa por etapa." },
-  { id: "editor", label: "Editor e terminal", icon: "code", hint: "Leitura e edição de código." },
-  { id: "subscriptions", label: "Assinaturas e CLIs", icon: "terminal", hint: "O que está instalado e conectado nesta máquina." },
-  { id: "shortcuts", label: "Atalhos", icon: "keyboard", hint: "Teclas disponíveis no app." },
-  { id: "about", label: "Sistema", icon: "info", hint: "Versão, memória e restauração dos padrões." },
+const SECTIONS: { id: SettingsSection; label: string; icon: IconName; hint: string; group: string }[] = [
+  { group: "Preferências", id: "general", label: "Geral", icon: "settings", hint: "Como o Apex abre, cria threads e envia mensagens." },
+  { group: "Preferências", id: "appearance", label: "Aparência", icon: "palette", hint: "Tema, tamanho do texto e movimento." },
+  { group: "Preferências", id: "editor", label: "Editor e terminal", icon: "code", hint: "Leitura e edição de código." },
+  { group: "Preferências", id: "shortcuts", label: "Atalhos", icon: "keyboard", hint: "Teclas disponíveis no app." },
+  { group: "Agentes", id: "agents", label: "Agentes e modelos", icon: "zap", hint: "Com que modelo, esforço e modo cada agente começa." },
+  { group: "Agentes", id: "pipeline", label: "Pipeline de Tasks", icon: "tasks", hint: "Execução automática das tasks, etapa por etapa." },
+  { group: "Agentes", id: "subscriptions", label: "Assinaturas e CLIs", icon: "terminal", hint: "O que está instalado e conectado nesta máquina." },
+  { group: "Apex", id: "about", label: "Sistema", icon: "info", hint: "Versão, memória e restauração dos padrões." },
 ];
 
 export function SettingsPage({ section, onSection, onClose }: {
@@ -39,16 +40,20 @@ export function SettingsPage({ section, onSection, onClose }: {
   useEffect(() => { if (body.current) body.current.scrollTop = 0; }, [section]);
 
   return (
-    <div className="settings-page">
+    <Modal title="Configurações" bare className="settings-page" onClose={onClose}>
       <nav className="set-nav" aria-label="Seções das configurações">
-        <button type="button" className="set-back" onClick={onClose}><Icon name="back" size={15} />Voltar</button>
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id} type="button" className="set-nav-item" aria-current={s.id === section ? "page" : undefined}
-            onClick={() => onSection(s.id)}
-          ><Icon name={s.icon} size={16} /><span>{s.label}</span></button>
+        {SECTIONS.map((s, i) => (
+          <Fragment key={s.id}>
+            {s.group !== SECTIONS[i - 1]?.group && <span className="set-nav-title">{s.group}</span>}
+            <button type="button" aria-current={s.id === section ? "page" : undefined} onClick={() => onSection(s.id)}>
+              <Icon name={s.icon} size={18} /><span>{s.label}</span>
+            </button>
+          </Fragment>
         ))}
       </nav>
+      <button type="button" className="ghost icon-btn set-close" aria-label="Fechar configurações" title="Fechar" onClick={onClose}>
+        <Icon name="close" size={16} />
+      </button>
       <div className="set-body" ref={body}>
         <div className="set-column">
           <header className="set-head">
@@ -69,7 +74,7 @@ export function SettingsPage({ section, onSection, onClose }: {
           <Section id={section} settings={settings} update={update} />
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -252,7 +257,7 @@ function Subscriptions() {
 function Shortcuts() {
   const { sendKey } = usePrefs();
   const groups: [string, [string, string][]][] = [
-    ["Geral", [["Mostrar ou recolher o painel de projetos", "Ctrl+B"], ["Fechar diálogo ou menu", "Esc"]]],
+    ["Geral", [["Mostrar ou recolher a barra lateral", "Ctrl+B"], ["Fechar diálogo ou menu", "Esc"]]],
     ["Conversa", [["Enviar mensagem", sendKey === "enter" ? "Enter" : "Ctrl+Enter"], ["Quebrar linha", sendKey === "enter" ? "Shift+Enter" : "Enter"]]],
     ["Seletor de modelo", [["Escolher um dos nove primeiros modelos", "Ctrl+1 … 9"], ["Percorrer a lista", "↑ ↓"], ["Ir para a estrela de favorito", "→"]]],
     ["Editor", [["Salvar arquivo", "Ctrl+S"]]],

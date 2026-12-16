@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { tabEdge } from "../../lib/focus";
 
 export interface MenuOption { value: string; label: string; hint?: string; icon?: ReactNode; tone?: string }
@@ -32,6 +32,14 @@ export function Menu({ label, title, value, options, onChange, trigger, disabled
     (list.current?.querySelector<HTMLElement>('.menu-item[aria-checked="true"]')
       ?? list.current?.querySelector<HTMLElement>('.menu-item'))?.focus();
     return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  // gatilho perto da borda direita: empurra o menu para dentro da janela
+  useLayoutEffect(() => {
+    const el = open && list.current;
+    if (!el) return;
+    const over = el.getBoundingClientRect().right - (window.innerWidth - 8);
+    if (over > 0) el.style.marginLeft = `${-over}px`;
   }, [open]);
 
   function onKey(e: React.KeyboardEvent) {

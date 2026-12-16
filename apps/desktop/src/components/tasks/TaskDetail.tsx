@@ -281,20 +281,10 @@ export function TaskDetail({ task, project, actions, onClose }: {
         {tab === "details" && (
           <>
             <section className="task-section">
-              <label>Título
-                <input aria-label="Título da task" value={title} onChange={(e) => setTitle(e.target.value)} disabled={saving} />
+              <label className="task-title-field"><span>Título</span>
+                <input aria-label="Título da task" placeholder="Sem título" value={title} onChange={(e) => setTitle(e.target.value)} disabled={saving} />
               </label>
-              <label>Descrição
-                <textarea
-                  aria-label="Descrição da task"
-                  className="task-desc-input"
-                  rows={8}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  disabled={saving}
-                />
-              </label>
-              <div className="task-form-grid">
+              <div className="task-props">
                 <label>Prioridade
                   <select aria-label="Prioridade da task" value={priority} onChange={(e) => setPriority(e.target.value as Task["priority"])} disabled={saving}>
                     {PRIORITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -304,6 +294,12 @@ export function TaskDetail({ task, project, actions, onClose }: {
                   <BranchPicker id="task-detail-base-branch" root={project?.path ?? null} value={baseBranch} onChange={setBaseBranch} />
                 </label>
               </div>
+              <label className="task-desc-field"><span>Descrição</span>
+                <textarea
+                  aria-label="Descrição da task" placeholder="Adicione uma descrição em Markdown…" value={description}
+                  onChange={(e) => setDescription(e.target.value)} disabled={saving}
+                />
+              </label>
               {dirty && (
                 <div className="row end">
                   <button type="button" className="ghost" onClick={reset} disabled={saving}>Desfazer</button>

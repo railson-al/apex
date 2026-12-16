@@ -9,7 +9,7 @@ import { ProjectItem } from "./ProjectItem";
 import { NewProjectDialog } from "./NewProjectDialog";
 import { NewThreadDialog } from "./NewThreadDialog";
 
-/** Painel de projetos (árvore projeto → worktree). Os atalhos globais ficam no NavRail. */
+/** Painel de projetos (árvore projeto → worktree). Seções, limites e configurações ficam no NavRail, que a envolve. */
 export function Sidebar({ selection, onSelect }: {
   selection: Selection | null; onSelect: (s: Selection | null, threadId?: string) => void;
 }) {
@@ -46,10 +46,10 @@ export function Sidebar({ selection, onSelect }: {
     <aside className="sidebar" aria-label="Projetos">
       <nav className="quick-actions">
         <button className="action" onClick={() => setDialog("thread")}>
-          <Icon name="chat" size={16} /> Nova thread
+          <Icon name="chat" size={18} /> Nova thread
         </button>
         <button className="action" onClick={() => setDialog("project")}>
-          <Icon name="folder-plus" size={16} /> Novo projeto
+          <Icon name="folder-plus" size={18} /> Novo projeto
         </button>
       </nav>
 
