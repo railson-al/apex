@@ -111,7 +111,8 @@ subscribe() -> eventos; quem ficar para trás recebe Reload
 1. **Só dois provedores na tela.** O protótipo mostra cinco; a spec diz que a v1 tem dois. “Adicionar outro provedor” não aparece, porque não faria nada.
 2. **O núcleo faz o commit no fim da Implementation**, com a mensagem escrita pelo agente. O sandbox bloqueia a pasta `.git` do projeto, que fica fora do worktree.
 3. **Merge feito no GitHub:** nada fica consultando o GitHub. O app confere quando a janela ganha foco e quando a thread ou o quadro abre.
-4. **Threads avulsas** trabalham na pasta do projeto e na branch atual. Só tarefas têm worktree.
+4. **Threads avulsas** trabalham, por padrão, na pasta do projeto e na branch atual. Ao começar, o usuário pode escolher outra branch da pasta ou uma nova worktree (branch `apex/<nome>`). Tarefas sempre têm worktree.
+   - A worktree parte, por padrão, da branch padrão do `origin`, atualizada antes com `git fetch`; se o fetch falhar, nada é criado. Sem remoto, parte da branch padrão local. As Configurações escolhem o padrão (vale também para tarefas) e cada thread pode trocar a base.
 5. **Telas que o protótipo não tem** e o app precisa: adicionar projeto, confiar no projeto, pedido de permissão e primeira abertura. Seguem os mesmos estilos do cartão de plano e dos diálogos.
 6. **Conta que já existe:** na primeira abertura, se o `claude` ou o `codex` da pasta padrão já estiver logado, ele entra como conta. Contas novas ganham pasta própria.
 7. **`gh` é exigido** para PR, como está na tabela de bibliotecas da spec.

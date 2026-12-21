@@ -148,7 +148,7 @@ Uma tarefa avança sozinha, mas para em dois pontos: a aprovação do plano e o 
 2. **Fila:** a ordem é a do To do. A tarefa entra quando há vaga na conta escolhida para Searching.
 3. **Limite atingido:** a tarefa usa a reserva da etapa, se a conta for permitida no projeto. Senão, espera.
 4. **Voltas:** depois de 3 idas e voltas entre Review e Implementation, a tarefa para e espera o usuário.
-5. **Cópia de trabalho:** cada tarefa tem um worktree e uma branch `apex/<nome>`, criados ao sair do To do.
+5. **Cópia de trabalho:** cada tarefa tem um worktree e uma branch `apex/<nome>`, criados ao sair do To do, a partir da branch padrão do `origin` (atualizada antes) ou da local, conforme as Configurações.
 6. **Merge:** quando o PR é mesclado, no app ou no GitHub, a tarefa sai do quadro e o worktree é removido. Mudança fora de commit impede a remoção e gera aviso.
 7. **Mover à mão:** pular etapas é permitido. Voltar descarta a saída das etapas seguintes, com confirmação.
 
