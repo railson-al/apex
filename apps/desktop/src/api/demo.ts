@@ -1,6 +1,6 @@
 import { readDemoParams } from "../demoParams";
 import type {
-  Account, AgentStage, BoardConfig, CoreEvent, DirEntry, FileDiff, GitStatus, Item, ItemBody, ModelInfo, Note, Project, Provider,
+  Account, AgentStage, BoardConfig, CoreEvent, DirEntry, FileDiff, GitStatus, Item, ItemBody, ModelInfo, Note, ProgramStatus, Project, Provider,
   Settings, Snapshot, Stage, Thread, ThreadId,
 } from "../types";
 import type { Backend } from "./backend";
@@ -13,7 +13,12 @@ export type DemoOptions = {
   now?: number;
   /** Delay before the simulated agent answers. The prototype waits 1.6 s. */
   replyDelayMs?: number;
+  /** How long reading usage, refreshing models and updating a program take. Default 600 ms. */
+  actionDelayMs?: number;
 };
+
+/** The version the demo's updater installs. */
+const NEWEST: Record<string, string> = { claude: "2.1.353 (Claude Code)", codex: "codex-cli 0.179.0" };
 
 const SIM_REPLY = ["Entendi. ", "Vou incluir isso ", "nesta etapa."];
 const CHUNK_MS = 100;
@@ -32,6 +37,7 @@ function nextAgentStage(stage: Stage | null): AgentStage | null {
 export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
   const now = options.now ?? Date.now();
   const replyDelay = options.replyDelayMs ?? 1600;
+  const actionDelay = options.actionDelayMs ?? 600;
   const params = readDemoParams(options.search ?? (typeof location === "undefined" ? "" : location.search));
 
   let projects = d.projects();
@@ -43,6 +49,7 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
   let defaultBoard: BoardConfig | null = d.board();
   const projectBoards = new Map<string, BoardConfig>();
   let usage = { conversations: 4e8, logs: 3e8, mergedWorktrees: 1.6e9 };
+  let programs: ProgramStatus[] = d.programs();
   const committed = new Set<ThreadId>();
   let counter = 0;
 
@@ -60,6 +67,7 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
     timers.add(id);
     return id;
   };
+  const pause = (ms: number) => new Promise<void>((resolve) => later(ms, resolve));
   const thread = (id: ThreadId): Thread => {
     const t = threads.get(id);
     if (!t) throw new Error(`unknown thread ${id}`);
@@ -165,7 +173,7 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
   const backend: DemoBackend = {
     snapshot: async (): Promise<Snapshot> => ({
       projects, accounts, threads: [...threads.values()], settings, board: defaultBoard,
-      projectBoards: Object.fromEntries(projectBoards), programs: d.programs(),
+      projectBoards: Object.fromEntries(projectBoards), programs,
     }),
     threadItems: async (threadId, beforeSeq, limit) => {
       const list = (items.get(threadId) ?? []).filter((i) => beforeSeq === null || i.seq < beforeSeq);
@@ -370,6 +378,25 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
     },
     exportData: async () => {},
     openLogsDir: async () => {},
+    accountUsage: async (id) => {
+      const account = accounts.find((a) => a.id === id);
+      if (!account) throw new Error("account not found");
+      if (account.kind !== "subscription") throw new Error("usage by API key is billed by the provider");
+      await pause(actionDelay);
+      return { windows: d.usage(now)[id] ?? [], readAt: Date.now() };
+    },
+    refreshModels: async () => {
+      await pause(actionDelay);
+    },
+    updateProgram: async (provider) => {
+      const current = programs.find((p) => p.name === provider);
+      if (!current?.path) throw new Error(`program not found: ${provider}`);
+      await pause(actionDelay);
+      const after = NEWEST[provider] ?? current.version;
+      programs = programs.map((p) => (p.name === provider ? { ...p, version: after } : p));
+      reload();
+      return { before: current.version, after };
+    },
     deleteAllData: async () => {
       threads.clear();
       items.clear();

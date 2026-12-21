@@ -96,4 +96,18 @@ describe("demo backend", () => {
     await demo.setThreadSelection(loose.id, { ...picked, model: "opus" }); // a loose thread keeps only its selection
     expect(await stageModels(loose.id)).toEqual({});
   });
+
+  it("reads usage for subscriptions, refuses keys, and updates a program", async () => {
+    const demo = createDemoBackend({ now: 1_700_000_000_000, actionDelayMs: 0 });
+    expect((await demo.accountUsage("ct")).windows.map((w) => w.kind.type)).toEqual(["five_hours", "week", "week_of_model"]);
+    await expect(demo.accountUsage("gm")).rejects.toThrow(/API key/);
+    await expect(demo.accountUsage("nobody")).rejects.toThrow();
+    const events: CoreEvent[] = [];
+    demo.subscribe((e) => events.push(e));
+    expect(await demo.updateProgram("codex")).toEqual({ before: "codex-cli 0.9.0", after: "codex-cli 0.179.0" });
+    expect(events).toEqual([{ type: "reload" }]);
+    expect((await demo.snapshot()).programs.find((p) => p.name === "codex")?.version).toBe("codex-cli 0.179.0");
+    expect(await demo.updateProgram("codex")).toEqual({ before: "codex-cli 0.179.0", after: "codex-cli 0.179.0" });
+    await expect(demo.refreshModels(null)).resolves.toBeUndefined();
+  });
 });

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The settings button at the foot of the sidebar (and the board's rail) is now a gear, beside two new ones: a window with how much of each subscription is used (the last 5 hours and the week, with when each comes back), and a window that runs the official updater of Claude Code and Codex and refreshes the model list. Both ask the programs only when you open them or press a button; an update waits until no agent of that provider is working and holds back new ones while it runs.
 - Desktop app: Tauri shell with a frameless window, remembered window size, `.deb` and AppImage packages.
 - Closing the window while agents run keeps them going in the tray (the window and its browser are released); without agents the app quits. A second launch brings the window back.
 - System notifications, also while in the tray, when a plan is ready, a PR is open, a permission is needed, a task fails or review sends it back too many times.

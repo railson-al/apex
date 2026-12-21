@@ -62,6 +62,9 @@ export function createTauriBackend(): Backend {
     exportData: (path) => invoke("export_data", { path }),
     deleteAllData: () => invoke("delete_all_data"),
     openLogsDir: () => invoke("open_logs_dir"),
+    accountUsage: (id) => invoke("account_usage", { id }),
+    refreshModels: (provider) => invoke("refresh_models", { provider }),
+    updateProgram: (provider) => invoke("update_program", { provider }),
 
     subscribe(callback) {
       // `listen` is async; an unsubscribe that arrives first must still win.

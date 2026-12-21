@@ -2,6 +2,7 @@ import { type DragEvent, useEffect, useState } from "react";
 import { api } from "../../api";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { FootActions } from "../../components/FootActions";
 import { Icon } from "../../components/Icon";
 import { AccountMark, AccountTag } from "../../components/AccountMark";
 import { ModelPicker, selectionAccount, selectionSummary } from "../../components/ModelPicker";
@@ -111,7 +112,7 @@ export function BoardScreen() {
           <button type="button" className="nav rail-link" aria-label={t("common.threads")} title={t("common.threads")} onClick={() => nav.openThreads()}><Icon name="chat" size={20} /></button>
           <button type="button" className="nav rail-link" aria-label={t("common.board")} title={t("common.board")} aria-current="page"><Icon name="board" size={20} /></button>
           <span style={{ flex: 1 }} />
-          <button type="button" className="nav rail-link" aria-label={t("common.settings")} title={t("common.settings")} onClick={() => nav.openSettings()}><Icon name="settings" size={20} /></button>
+          <FootActions layout="rail" />
         </nav>
       </aside>
       <main className="main bd-main">
