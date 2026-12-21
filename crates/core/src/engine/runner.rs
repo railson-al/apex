@@ -239,10 +239,13 @@ pub(crate) async fn start_session(
         })
         .await?;
     let mut env = inner.accounts.env(&sel.account_id).await?;
-    // The board's agents never push. Codex drops variables named `*KEY*` before running a
-    // command, which would leave git a count without its keys and break every git call.
-    if access == Access::Sandboxed && account.provider == Provider::Claude {
-        let count = autoallow::inherited_config_count(&env.vars);
+    // The board's agents never push. Codex gives its commands an environment of its own, so
+    // its adapter hands these over as settings and nothing inherited may be counted.
+    if access == Access::Sandboxed {
+        let count = match account.provider {
+            Provider::Claude => autoallow::inherited_config_count(&env.vars),
+            Provider::Codex => 0,
+        };
         env.vars.extend(autoallow::git_push_guard(count));
     }
     if cx.rawlog.is_none() {

@@ -496,7 +496,7 @@ async fn read_only_stages_stay_read_only_with_full_access() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_the_claude_sandbox_stages_get_git_that_refuses_to_push() {
+async fn only_the_sandboxed_stages_get_git_that_refuses_to_push() {
     let (mut h, project, _repo, origin) = board_harness().await;
     let script = Script::new()
         .stage(
@@ -514,7 +514,10 @@ async fn only_the_claude_sandbox_stages_get_git_that_refuses_to_push() {
                 json_block(IMPL)
             ),
         )
-        .stage("review", &json_block(APPROVED));
+        .stage(
+            "review",
+            &format!("[[echo-env:GIT_CONFIG_COUNT]]{}", json_block(APPROVED)),
+        );
     let t = task(&h, &project, script).await;
     h.until_note(&t.id, Note::PlanReady).await;
     h.engine.approve_plan(t.id.clone()).await.unwrap();
@@ -528,12 +531,13 @@ async fn only_the_claude_sandbox_stages_get_git_that_refuses_to_push() {
         .filter(|t| t.starts_with("GIT_CONFIG_COUNT="))
         .collect();
     // Searching (Codex, read-only), planning (Claude, read-only), implementation (Claude,
-    // sandboxed): only the last has it.
+    // sandboxed), review (Codex, sandboxed): the last two have it.
     assert_eq!(
         counts,
         [
             "GIT_CONFIG_COUNT=",
             "GIT_CONFIG_COUNT=",
+            "GIT_CONFIG_COUNT=10",
             "GIT_CONFIG_COUNT=10"
         ]
     );

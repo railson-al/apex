@@ -11,7 +11,29 @@ use crate::error::{Error, Result};
 use crate::model::{Activity, ActivityKind, PermissionDecision, RequestId, ToolCall, ToolStatus};
 
 pub(crate) fn args(c: &SessionConfig) -> Vec<String> {
-    server_args(c.env.api_key.is_some())
+    let mut a = server_args(c.env.api_key.is_some());
+    if c.access == Access::Sandboxed {
+        a.extend(git_env_args(&c.env.vars));
+    }
+    a
+}
+
+/// Codex filters the environment of the commands it runs (by default it drops names with
+/// `KEY`, and the user may keep only a core set), so git settings meant for them would be
+/// lost or cut in half. `shell_environment_policy.set` is applied after the filters. One
+/// flag per variable adds to what the user has there instead of replacing it.
+fn git_env_args(vars: &[(String, String)]) -> Vec<String> {
+    vars.iter()
+        .filter(|(name, _)| name.starts_with("GIT_CONFIG_"))
+        .flat_map(|(name, value)| {
+            // A JSON string is also a TOML basic string.
+            let value = Value::String(value.clone());
+            [
+                "-c".to_owned(),
+                format!("shell_environment_policy.set.{name}={value}"),
+            ]
+        })
+        .collect()
 }
 
 pub(crate) fn server_args(with_key: bool) -> Vec<String> {
@@ -852,6 +874,30 @@ mod tests {
             append_system_prompt: None,
             raw_sink: None,
         }
+    }
+
+    #[test]
+    fn only_sandboxed_commands_get_the_git_settings_as_flags() {
+        let vars = vec![
+            ("OTHER".to_owned(), "x".to_owned()),
+            ("GIT_CONFIG_COUNT".to_owned(), "1".to_owned()),
+            ("GIT_CONFIG_VALUE_0".to_owned(), "a \"b\"".to_owned()),
+        ];
+        let mut sandboxed = cfg(Access::Sandboxed);
+        sandboxed.env.vars = vars.clone();
+        assert_eq!(
+            args(&sandboxed),
+            [
+                "app-server",
+                "-c",
+                r#"shell_environment_policy.set.GIT_CONFIG_COUNT="1""#,
+                "-c",
+                r#"shell_environment_policy.set.GIT_CONFIG_VALUE_0="a \"b\"""#,
+            ]
+        );
+        let mut ask = cfg(Access::Ask);
+        ask.env.vars = vars;
+        assert_eq!(args(&ask), ["app-server"]);
     }
 
     fn lines(src: &str) -> Vec<Value> {
