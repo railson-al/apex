@@ -278,9 +278,8 @@ describe("side panel", () => {
     expect(auto.title).toBe("Não perguntar mais nesta conversa");
     fireEvent.click(auto);
     expect(set).toHaveBeenCalledWith("pix", "full");
-    const select = within(panel).getByRole("combobox", { name: "Permissão" }) as HTMLSelectElement;
-    expect(select.options[0]?.textContent).toBe("Acesso total");
-    fireEvent.change(select, { target: { value: "auto_edit" } });
+    const select = within(panel).getByRole("combobox", { name: "Permissão" });
+    choose(select, "Edita sem perguntar");
     expect(set).toHaveBeenLastCalledWith("pix", "auto_edit");
   });
 

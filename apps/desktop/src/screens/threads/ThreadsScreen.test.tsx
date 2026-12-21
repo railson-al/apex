@@ -229,14 +229,14 @@ describe("composer", () => {
 
   it("offers full access first, also in a task, to switch back to asking", async () => {
     const { backend } = await mount("filtro");
-    const select = screen.getByRole("combobox", { name: "Permissão" }) as HTMLSelectElement;
-    expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
-      ["full", "Acesso total"], ["auto_edit", "Edita sem perguntar"], ["ask", "Pergunta antes de editar"], ["chat_only", "Só conversa"],
-    ]);
+    const select = screen.getByRole("combobox", { name: "Permissão" });
+    fireEvent.click(select);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Acesso total", "Edita sem perguntar", "Pergunta antes de editar", "Só conversa"]);
+    fireEvent.click(select);
     const set = vi.spyOn(backend, "setThreadPermission");
-    fireEvent.change(select, { target: { value: "full" } });
+    choose(select, "Acesso total");
     expect(set).toHaveBeenCalledWith("filtro", "full");
-    fireEvent.change(select, { target: { value: "ask" } });
+    choose(select, "Pergunta antes de editar");
     expect(set).toHaveBeenLastCalledWith("filtro", "ask");
   });
 });
@@ -294,8 +294,8 @@ describe("new thread", () => {
     await backend.updateSettings({ ...snapshot.settings, defaultPermission: "ask" });
     const create = vi.spyOn(backend, "createThread");
     fireEvent.click(screen.getByRole("button", { name: "Nova thread" }));
-    await waitFor(() => expect((screen.getByRole("combobox", { name: "Permissão" }) as HTMLSelectElement).value).toBe("ask"));
-    fireEvent.change(screen.getByRole("combobox", { name: "Permissão" }), { target: { value: "auto_edit" } });
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Permissão" }).textContent).toBe("Pergunta antes de editar"));
+    choose(screen.getByRole("combobox", { name: "Permissão" }), "Edita sem perguntar");
     type("uma tarefa");
     fireEvent.keyDown(box(), { key: "Enter" });
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));

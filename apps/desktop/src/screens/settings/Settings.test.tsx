@@ -213,10 +213,9 @@ describe("data, appearance, about", () => {
   it("chooses the permission new conversations and tasks start with", async () => {
     await open("appearance");
     const update = vi.spyOn(demo, "updateSettings");
-    const select = screen.getByRole("combobox", { name: "Permissão de novas conversas e tarefas" }) as HTMLSelectElement;
-    expect(select.value).toBe("full");
-    expect(select.options[0]?.textContent).toBe("Acesso total");
-    fireEvent.change(select, { target: { value: "ask" } });
+    const select = screen.getByRole("combobox", { name: "Permissão de novas conversas e tarefas" });
+    expect(select.textContent).toBe("Acesso total");
+    choose(select, "Pergunta antes de editar");
     expect(update.mock.calls[0]?.[0].defaultPermission).toBe("ask");
   });
 
