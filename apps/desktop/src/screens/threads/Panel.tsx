@@ -17,6 +17,7 @@ export function Panel({ column, threadId, tab, onTab }: Props) {
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const seeded = useRef(false);
+  const [selected, setSelected] = useState<string | null>(null);
   // The terminal opens the first time its tab is shown and is then kept, hidden, while other tabs are shown.
   const [terminalUsed, setTerminalUsed] = useState(tab === "terminal");
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -57,7 +58,7 @@ export function Panel({ column, threadId, tab, onTab }: Props) {
         const live = k === "terminal" ? terminalUsed : tab === k;
         return (
           <div key={k} role="tabpanel" id={`tabpanel-${k}`} aria-labelledby={`tab-${k}`} className="tabpanel" hidden={tab !== k}>
-            {live && k === "files" && <FilesTab threadId={threadId} tree={{ open, setOpen, seeded }} />}
+            {live && k === "files" && <FilesTab threadId={threadId} tree={{ open, setOpen, seeded, selected, setSelected }} />}
             {live && k === "git" && <GitTab threadId={threadId} />}
             {live && k === "pr" && <PrTab threadId={threadId} />}
             {live && k === "terminal" && <LazyTerminal threadId={threadId} />}

@@ -34,7 +34,7 @@ describe("demo backend", () => {
     expect((await demo.threadItems("pix", 3, 50)).map((i) => i.seq)).toEqual([1, 2]);
     expect((await demo.gitStatus("pix")).files).toHaveLength(4);
     expect((await demo.fileDiff("pix", "app/api/pix/route.ts")).lines[0]).toEqual({ kind: "added", text: "export async function POST(req) {" });
-    expect((await demo.listDir("pix", "")).map((e) => e.name)).toEqual(["app", "components", "lib", "package.json", "README.md"]);
+    expect((await demo.listDir("pix", "")).map((e) => e.name)).toEqual(["app", "components", "lib", "scripts", "package.json", "pnpm-lock.yaml", "tsconfig.json", "Dockerfile", ".env.example", ".gitignore", "README.md"]);
     expect((await demo.listDir("pix", "lib/pagamentos"))[0]).toMatchObject({ name: "webhook.ts", change: "modified" });
     expect((await demo.prRefresh("login"))?.title).toContain("países");
     expect(await demo.prRefresh("pix")).toBeNull();

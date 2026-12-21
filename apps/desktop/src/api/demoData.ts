@@ -282,16 +282,17 @@ export function diffLines(lines: readonly string[]): DiffLine[] {
 
 /** Folder contents, in the order the prototype draws them. */
 export const TREE: Record<string, string[]> = {
-  "": ["app/", "components/", "lib/", "package.json", "README.md"],
+  "": ["app/", "components/", "lib/", "scripts/", "package.json", "pnpm-lock.yaml", "tsconfig.json", "Dockerfile", ".env.example", ".gitignore", "README.md"],
   app: ["api/", "checkout/"],
   "app/api": ["pix/"],
   "app/api/pix": ["route.ts"],
   "app/checkout": ["page.tsx"],
   components: ["checkout/"],
-  "components/checkout": ["Resumo.tsx", "PixPayment.tsx"],
+  "components/checkout": ["Resumo.tsx", "PixPayment.tsx", "estilo.css", "qr.svg"],
   lib: ["pagamentos/", "pedidos/"],
   "lib/pagamentos": ["webhook.ts"],
   "lib/pedidos": ["expiracao.ts"],
+  scripts: ["seed.py", "deploy.sh", "schema.sql", "limpar.go", "Exportar.kt", "config.toml", "notas.txt"],
 };
 
 export const TERMINAL: Record<string, readonly (readonly [string, boolean])[]> = {

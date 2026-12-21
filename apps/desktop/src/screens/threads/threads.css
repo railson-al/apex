@@ -91,11 +91,38 @@
 .tabpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tabpanel[hidden] { display: none; }
 .panel-body { flex: 1; min-height: 0; padding: 8px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
-.panel-body.files { padding: 4px 14px 20px; gap: 0; }
-.panel-body.pr { gap: 20px; }
-.fx .file-row { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 32px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding-right: 10px; flex: none; }
-.row-chev { display: inline-flex; color: var(--mute); }
+.panel-body.files { padding: 0; gap: 0; }
+.files-tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.files-tree[hidden] { display: none; }
+.tree-bar { display: flex; justify-content: flex-end; gap: 2px; padding: 0 10px 2px; flex: none; }
+.tree-bar .ibtn { width: 28px; height: 28px; border-radius: 8px; color: var(--mute); }
+.tree-bar .ibtn:disabled { opacity: .4; }
+.tree-list { flex: 1; min-height: 0; padding: 0 14px 20px; }
+/* Fixed row height: rows out of view skip layout and paint (the same trick the conversation uses). */
+.tree-row { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 6px; min-height: 30px; border-radius: 8px; padding-right: 10px; cursor: default; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 30px; }
+.tree-row:hover { background: var(--hover); background: color-mix(in srgb, var(--sel) 50%, transparent); }
+.tree-row[aria-selected="true"] { background: var(--sel); }
+.fx .tree-row:focus-visible, .fx .files-diff-head .ibtn:focus-visible { outline-offset: -2px; }
+.tree-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); pointer-events: none; }
+.tree-guide.lit { background: var(--c3); }
+.row-chev { display: inline-flex; color: var(--mute); transition: transform .12s; }
 .row-mark { font-size: 13px; color: var(--acc); }
+.files-diff { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.files-diff-head { display: flex; align-items: center; gap: 8px; padding: 0 14px 8px 10px; font-size: 13px; font-weight: 500; border-bottom: 1px solid var(--line); flex: none; }
+.files-diff-body { flex: 1; min-height: 0; }
+/* File icons: one colour per family, from the account palette (it has a light and a dark value each). */
+.ficon { color: var(--c2); }
+.fk-folder { color: var(--c1); }
+.fk-markdown, .fk-typescript { color: var(--ac-blue); }
+.fk-javascript, .fk-json { color: var(--ac-yellow); }
+.fk-python, .fk-shell { color: var(--ac-green); }
+.fk-rust, .fk-html { color: var(--ac-orange); }
+.fk-css, .fk-kotlin { color: var(--ac-purple); }
+.fk-yaml, .fk-image { color: var(--ac-pink); }
+.fk-java { color: var(--ac-red); }
+.fk-go, .fk-sql { color: var(--ac-teal); }
+.fk-lock, .fk-config, .fk-text, .fk-file { color: var(--c2); }
+.ficon text { font-family: var(--font); font-weight: 700; letter-spacing: -.02em; }
 .git-branch { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); }
 .git-none { margin: 0; color: var(--mute); text-wrap: pretty; }
 .git-files { display: flex; flex-direction: column; margin: 0 -8px; }
