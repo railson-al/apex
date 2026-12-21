@@ -216,6 +216,7 @@ impl Engine {
             position: inner.end_of_column(&project.id, stage),
             branch: None,
             worktree: None,
+            base: None,
             stage_models: task.stage_models,
             review_rounds: 0,
             plan: None,
@@ -551,6 +552,7 @@ impl Engine {
             branch,
             merged,
             None,
+            thread.base.as_ref(),
         )
         .await
         {
@@ -696,24 +698,27 @@ async fn ensure_worktree(inner: &Inner, project: &Project, tid: &ThreadId) -> Re
             )))
         };
     }
-    let wt = git::create(&project.path, &inner.data_dir, &thread.title, tid).await?;
+    // From the base the settings say (`origin/<default>`, fetched first, or the local branch).
+    let made = inner
+        .make_worktree(project, &thread.title, tid, None)
+        .await?;
+    let wt = made.worktree;
     inner.mutate(tid, |t| {
         t.worktree = Some(wt.path.clone());
         t.branch = Some(wt.branch.clone());
+        t.base = Some(made.base.clone());
     });
-    inner.save(tid).await?;
+    if let Err(e) = inner.save(tid).await {
+        // The task does not know about the worktree: take it back rather than leave it.
+        let _ = git::discard(&project.path, &wt).await;
+        inner.mutate(tid, |t| {
+            t.worktree = None;
+            t.branch = None;
+            t.base = None;
+        });
+        return Err(e);
+    }
     Ok(wt.path)
-}
-
-async fn commits_ahead(dir: &std::path::Path, base: &str) -> Result<u64> {
-    let range = format!("{base}..HEAD");
-    let out = git::git_try(dir, &["rev-list", "--count", &range]).await?;
-    String::from_utf8_lossy(&out.stdout)
-        .trim()
-        .parse()
-        .map_err(|_| Error::Git {
-            message: "could not count the commits of the branch".into(),
-        })
 }
 
 fn stage_text(parsed: &Parsed) -> String {
@@ -814,7 +819,7 @@ async fn build_prompt(
     stage: AgentStage,
     feedback: Option<&str>,
     wt: &std::path::Path,
-    default_branch: &str,
+    compare: &str,
 ) -> String {
     let internal = inner.internal(&thread.id);
     let out = |s: AgentStage| internal.stages.get(&s).and_then(|r| r.output.clone());
@@ -823,12 +828,9 @@ async fn build_prompt(
     let implementation = out(AgentStage::Implementation);
     let review = out(AgentStage::Review);
     let merge_base = if stage == AgentStage::Review {
-        git::git_try(wt, &["merge-base", "HEAD", default_branch])
-            .await
-            .ok()
-            .filter(git_ok)
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
-            .filter(|s| !s.is_empty())
+        // Where the task's own commits begin: its base, not the local default branch, which
+        // may be behind the remote the worktree started from.
+        git::merge_base(wt, compare).await.ok().flatten()
     } else {
         None
     };
@@ -861,10 +863,6 @@ async fn build_prompt(
     prompts::stage_prompt(stage, &input)
 }
 
-fn git_ok(out: &git::Output) -> bool {
-    out.success()
-}
-
 /// What an agent must leave alone while a stage runs: the refs of the default branch (all
 /// stages: pushing and merging are the core's job) and, in Review, the code of the task
 /// (Review may run tests, which leave untracked output, but it only reads the code). The
@@ -873,34 +871,43 @@ struct Watch {
     refs: git::BranchRefs,
     /// Only for a stage that must not change the code.
     tree: Option<git::TreeState>,
+    /// The core's own fetches when this was taken: one of them moves `origin/<default>`.
+    fetched: super::placement::FetchMark,
 }
 
 impl Watch {
     async fn take(
+        inner: &Inner,
         project: &Project,
         default_branch: &str,
         stage: AgentStage,
         wt: &std::path::Path,
     ) -> Result<Self> {
+        let fetched = inner.fetches.mark();
         let refs = git::branch_refs(&project.path, default_branch).await?;
         let tree = if stage == AgentStage::Review {
             Some(git::tree_state(wt).await?)
         } else {
             None
         };
-        Ok(Self { refs, tree })
+        Ok(Self {
+            refs,
+            tree,
+            fetched,
+        })
     }
 
     /// The failure message when something moved since this snapshot. A snapshot that cannot
     /// be read counts as a failure too: no silent skip.
     async fn broken(
         &self,
+        inner: &Inner,
         project: &Project,
         default_branch: &str,
         stage: AgentStage,
         wt: &std::path::Path,
     ) -> Option<String> {
-        let after = match Self::take(project, default_branch, stage, wt).await {
+        let after = match Self::take(inner, project, default_branch, stage, wt).await {
             Ok(after) => after,
             Err(e) => {
                 return Some(format!(
@@ -910,7 +917,11 @@ impl Watch {
             }
         };
         let mut problems = Vec::new();
-        let moves = self.refs.moves_to(&after.refs);
+        // `origin/<default>` moves when the core (this task's or another's) fetches it, and
+        // that is not the agent. While one was running, or ran, only the local branch is a
+        // witness: the agent's own pushes are refused by the git guard anyway.
+        let fetch_free = self.fetched.undisturbed_until(after.fetched);
+        let moves = self.refs.moves_to(&after.refs, fetch_free);
         if !moves.is_empty() {
             let moves: Vec<String> = moves.iter().map(ToString::to_string).collect();
             problems.push(format!(
@@ -1010,9 +1021,17 @@ async fn run_stage(cx: &mut Ctx, stage: AgentStage, mut mode: Mode) -> Flow {
         if inner.save(&tid).await.is_err() {
             return Flow::End;
         }
+        // The worktree may have just been made, with its base recorded.
+        let Some(thread) = inner.thread(&tid) else {
+            return Flow::End;
+        };
         let default_branch = git::default_branch(&project.path)
             .await
             .unwrap_or_else(|_| "main".into());
+        // What the task's commits are counted from.
+        let compare = git::compare_ref(&project.path, thread.base.as_ref())
+            .await
+            .unwrap_or_else(|_| default_branch.clone());
         let record = inner
             .internal(&tid)
             .stages
@@ -1028,18 +1047,10 @@ async fn run_stage(cx: &mut Ctx, stage: AgentStage, mut mode: Mode) -> Flow {
         let prompt = match (&mode, &resume) {
             (Mode::Continue(text), Some(_)) => prompts::continue_prompt(stage, text),
             (Mode::Continue(text), None) => {
-                build_prompt(&inner, &thread, stage, Some(text), &wt, &default_branch).await
+                build_prompt(&inner, &thread, stage, Some(text), &wt, &compare).await
             }
             (Mode::Fresh { feedback }, _) => {
-                build_prompt(
-                    &inner,
-                    &thread,
-                    stage,
-                    feedback.as_deref(),
-                    &wt,
-                    &default_branch,
-                )
-                .await
+                build_prompt(&inner, &thread, stage, feedback.as_deref(), &wt, &compare).await
             }
         };
         let feedback = match &mode {
@@ -1060,7 +1071,7 @@ async fn run_stage(cx: &mut Ctx, stage: AgentStage, mut mode: Mode) -> Flow {
         } else {
             Access::Sandboxed
         };
-        let before = match Watch::take(&project, &default_branch, stage, &wt).await {
+        let before = match Watch::take(&inner, &project, &default_branch, stage, &wt).await {
             Ok(before) => before,
             Err(e) => {
                 fail(
@@ -1090,7 +1101,9 @@ async fn run_stage(cx: &mut Ctx, stage: AgentStage, mut mode: Mode) -> Flow {
         // Whatever way the stage ended, the agent must not have touched what is not its to
         // touch. Closing the app cuts the stage short and is not the agent's doing.
         if !matches!(end, StageEnd::Closed)
-            && let Some(message) = before.broken(&project, &default_branch, stage, &wt).await
+            && let Some(message) = before
+                .broken(&inner, &project, &default_branch, stage, &wt)
+                .await
         {
             fail(&inner, &tid, message).await;
             return Flow::Held;
@@ -1116,17 +1129,7 @@ async fn run_stage(cx: &mut Ctx, stage: AgentStage, mut mode: Mode) -> Flow {
             StageEnd::Timeout => return Flow::End,
             StageEnd::Closed => return Flow::Closed,
         };
-        return finish_stage(
-            &inner,
-            &project,
-            &thread,
-            stage,
-            out,
-            last,
-            &wt,
-            &default_branch,
-        )
-        .await;
+        return finish_stage(&inner, &project, &thread, stage, out, last, &wt, &compare).await;
     }
 }
 
@@ -1139,7 +1142,7 @@ async fn finish_stage(
     out: prompts::Output,
     last: Option<Item>,
     wt: &std::path::Path,
-    default_branch: &str,
+    compare: &str,
 ) -> Flow {
     let tid = &thread.id;
     inner.mutate_internal(tid, |i| {
@@ -1189,8 +1192,7 @@ async fn finish_stage(
         Parsed::Implementation { commit_message, .. } => {
             match git::commit_all(wt, &commit_message).await {
                 Ok(CommitOutcome::Committed { .. }) => {}
-                Ok(CommitOutcome::NothingToCommit) => match commits_ahead(wt, default_branch).await
-                {
+                Ok(CommitOutcome::NothingToCommit) => match git::commits_ahead(wt, compare).await {
                     Ok(n) if n > 0 => {}
                     Ok(_) => {
                         fail(

@@ -4,6 +4,7 @@
 //! `--` and are literal (no globbing), and reads never run external diff or textconv
 //! programs. Output is `-z` wherever git offers it, so odd file names survive.
 
+mod branches;
 mod gh;
 mod guard;
 mod worktree;
@@ -21,10 +22,11 @@ use crate::error::{Error, Result};
 use crate::model::{ChangeKind, ChangedFile, DiffLine, DiffLineKind, FileDiff, GitStatus};
 use crate::platform::{self, ProcessTree};
 
+pub use branches::{list_branches, switch_branch};
 pub(crate) use gh::parse_time;
 pub use gh::{create_pr, merge_pr, pr_file_diff, pr_head_sha, view_pr};
 pub use guard::{BranchRefs, RefMove, TreeChange, TreeState, branch_refs, tree_state};
-pub use worktree::{RemoveOutcome, Worktree, create, dir_size, push, remove};
+pub use worktree::{RemoveOutcome, Worktree, create, dir_size, discard, fetch_base, push, remove};
 
 const LOCAL: Duration = Duration::from_secs(60);
 /// Commits run hooks and pushes cross the network.
@@ -303,6 +305,13 @@ pub async fn root(path: &Path) -> Result<PathBuf> {
     Ok(PathBuf::from(one_line(&out)))
 }
 
+/// The checked-out branch, or None on a detached head (and in a repository with no commit,
+/// where the branch has a name but nothing in it yet: that name is returned).
+pub(crate) async fn current_branch_name(dir: &Path) -> Result<Option<String>> {
+    let out = git_try(dir, &["symbolic-ref", "--short", "-q", "HEAD"]).await?;
+    Ok(out.success().then(|| one_line(&out)))
+}
+
 /// The branch, or the short hash on a detached head.
 pub async fn current_branch(dir: &Path) -> Result<String> {
     let out = git_try(dir, &["symbolic-ref", "--short", "-q", "HEAD"]).await?;
@@ -348,6 +357,53 @@ pub async fn default_branch(dir: &Path) -> Result<String> {
 pub async fn has_remote(dir: &Path) -> Result<bool> {
     let out = git_read(dir, &["remote"]).await?;
     Ok(!out.text().trim().is_empty())
+}
+
+/// The remote the core fetches from and pushes to is called `origin`.
+pub async fn has_origin(dir: &Path) -> Result<bool> {
+    let out = git_read(dir, &["remote"]).await?;
+    Ok(out.text().lines().any(|l| l.trim() == "origin"))
+}
+
+pub(crate) async fn ref_exists(dir: &Path, name: &str) -> bool {
+    git_try(dir, &["show-ref", "--verify", "--quiet", name])
+        .await
+        .is_ok_and(|o| o.success())
+}
+
+/// What a worktree's commits are counted from: the recorded base while its ref exists, else
+/// the local default branch (a worktree made before the base was recorded, or a ref that
+/// is gone). Always a full ref when there is one.
+pub async fn compare_ref(dir: &Path, base: Option<&crate::model::BaseRef>) -> Result<String> {
+    if let Some(base) = base {
+        let name = base.git_ref();
+        if ref_exists(dir, &name).await {
+            return Ok(name);
+        }
+    }
+    let default = default_branch(dir).await?;
+    let local = format!("refs/heads/{default}");
+    Ok(if ref_exists(dir, &local).await {
+        local
+    } else {
+        default
+    })
+}
+
+/// The commit the branch of `dir` (HEAD) forked from `base_ref`, if there is one.
+pub async fn merge_base(dir: &Path, base_ref: &str) -> Result<Option<String>> {
+    let out = git_try(dir, &["merge-base", "HEAD", base_ref]).await?;
+    let hash = one_line(&out);
+    Ok((out.success() && !hash.is_empty()).then_some(hash))
+}
+
+/// Commits on HEAD that `base_ref` does not have.
+pub async fn commits_ahead(dir: &Path, base_ref: &str) -> Result<u64> {
+    let range = format!("{base_ref}..HEAD");
+    let out = git_try(dir, &["rev-list", "--count", &range]).await?;
+    out.text().trim().parse().map_err(|_| Error::Git {
+        message: "could not count the commits of the branch".into(),
+    })
 }
 
 /// The full hash of HEAD, or None in a repository without a commit.

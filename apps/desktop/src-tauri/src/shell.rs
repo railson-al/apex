@@ -120,6 +120,7 @@ pub fn run() {
             commands::set_account_slots,
             commands::update_account,
             commands::disconnect_account,
+            commands::list_branches,
             commands::create_thread,
             commands::send_message,
             commands::stop_thread,

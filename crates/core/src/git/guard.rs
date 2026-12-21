@@ -83,10 +83,13 @@ pub async fn branch_refs(dir: &Path, branch: &str) -> Result<BranchRefs> {
 
 impl BranchRefs {
     /// What moved between this snapshot (the earlier one) and `later`, created or deleted
-    /// refs included.
-    pub fn moves_to(&self, later: &Self) -> Vec<RefMove> {
-        [(&self.local, &later.local), (&self.remote, &later.remote)]
+    /// refs included. The remote-tracking ref counts only when `remote_too`: the core's own
+    /// fetch moves it, and a caller that cannot rule one out leaves it out.
+    pub fn moves_to(&self, later: &Self, remote_too: bool) -> Vec<RefMove> {
+        let pairs = [(&self.local, &later.local), (&self.remote, &later.remote)];
+        pairs
             .into_iter()
+            .take(if remote_too { 2 } else { 1 })
             .filter(|(before, after)| before.1 != after.1)
             .map(|(before, after)| RefMove {
                 name: before.0.clone(),

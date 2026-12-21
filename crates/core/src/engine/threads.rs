@@ -13,6 +13,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::timeout;
 
 use super::autoallow;
+use super::placement;
 use super::prompts;
 use super::runner::{Acq, Choice, Ctx, Live, RunCmd, Turn, acquire, drive_turn, start_session};
 use super::scheduler::Class;
@@ -169,11 +170,55 @@ impl Engine {
             return Err(Error::NotTrusted);
         }
         inner.check_selection(&project, &new.selection)?;
+        let id = ThreadId::generate();
+        let title = prompts::title_from(&text);
+        // Where it works is settled before the thread exists, so a thread that cannot get its
+        // place (a busy folder, a fetch that failed) is never created.
+        let (folder, made) = match new.workspace.clone() {
+            Workspace::Current { branch } => {
+                let gate = inner.folder_gate(&project.id).lock_owned().await;
+                if let Some(branch) = branch.filter(|b| !b.is_empty()) {
+                    self.switch_folder(&project, &branch).await?;
+                }
+                (Some(gate), None)
+            }
+            Workspace::Worktree { base } => {
+                let made = inner.make_worktree(&project, &title, &id, base).await?;
+                (None, Some(made))
+            }
+        };
+        let result = self
+            .start_new_thread(id, title, &new, &project, made.as_ref(), folder)
+            .await;
+        if result.is_err()
+            && let Some(made) = &made
+        {
+            // Only what was made for this thread: its worktree and its branch.
+            if let Err(e) = git::discard(&project.path, &made.worktree).await {
+                tracing::warn!(error = %e, "could not remove the worktree of a thread that failed to start");
+            }
+        }
+        result
+    }
+
+    /// Adds the thread and gives it its first message. When that fails after the thread was
+    /// added and it has a worktree of its own, the thread goes too: nothing half made stays.
+    async fn start_new_thread(
+        &self,
+        id: ThreadId,
+        title: String,
+        new: &NewThread,
+        project: &Project,
+        made: Option<&placement::MadeWorktree>,
+        folder: Option<tokio::sync::OwnedMutexGuard<()>>,
+    ) -> Result<Thread> {
+        let inner = &self.inner;
+        let text = new.text.trim().to_owned();
         let now = super::now_ms();
         let thread = Thread {
-            id: ThreadId::generate(),
+            id,
             project_id: project.id.clone(),
-            title: prompts::title_from(&text),
+            title,
             description: String::new(),
             status: if text.is_empty() {
                 Status::NeedsYou
@@ -185,12 +230,13 @@ impl Engine {
             } else {
                 Note::Starting
             },
-            selection: new.selection,
+            selection: new.selection.clone(),
             permission: new.permission,
             stage: None,
             position: 0.0,
-            branch: None,
-            worktree: None,
+            branch: made.map(|m| m.worktree.branch.clone()),
+            worktree: made.map(|m| m.worktree.path.clone()),
+            base: made.map(|m| m.base.clone()),
             stage_models: Default::default(),
             review_rounds: 0,
             plan: None,
@@ -201,13 +247,28 @@ impl Engine {
         };
         // The gate is ours from the moment the thread exists.
         let _order = inner.add_thread(&thread).await?;
-        if !text.is_empty() {
-            inner
-                .add_item(&thread.id, ItemBody::User { text: text.clone() })
-                .await?;
-            self.dispatch_chat(&thread.id, text).await?;
+        let started = async {
+            if !text.is_empty() {
+                inner
+                    .add_item(&thread.id, ItemBody::User { text: text.clone() })
+                    .await?;
+                // The folder gate, when this thread works there, is still ours: the thread
+                // says it is starting before anyone else may look at the folder.
+                self.dispatch_chat_held(&thread.id, text).await?;
+            }
+            Ok::<(), Error>(())
         }
-        inner.require_thread(&thread.id)
+        .await;
+        drop(folder);
+        match started {
+            Ok(()) => inner.require_thread(&thread.id),
+            Err(e) => {
+                if made.is_some() {
+                    self.discard_new_thread(&thread.id).await;
+                }
+                Err(e)
+            }
+        }
     }
 
     pub async fn send_message(&self, thread_id: ThreadId, text: String) -> Result<()> {
@@ -235,8 +296,26 @@ impl Engine {
         self.dispatch_chat(&thread_id, text).await
     }
 
-    /// Gives a loose thread's message to its run, starting one when there is none.
+    /// Gives a loose thread's message to its run, starting one when there is none. A thread
+    /// that works in the project folder takes the folder's gate while it does, so the branch
+    /// is never switched between the look at who is running and the start of a turn.
     async fn dispatch_chat(&self, tid: &ThreadId, text: String) -> Result<()> {
+        let folder = {
+            let st = self.inner.st();
+            st.threads
+                .get(tid)
+                .filter(|rt| rt.thread.stage.is_none() && rt.thread.worktree.is_none())
+                .map(|rt| rt.thread.project_id.clone())
+        };
+        let _held = match folder {
+            Some(project) => Some(self.inner.folder_gate(&project).lock_owned().await),
+            None => None,
+        };
+        self.dispatch_chat_held(tid, text).await
+    }
+
+    /// `dispatch_chat` for a caller that already holds the folder gate, if the thread needs it.
+    async fn dispatch_chat_held(&self, tid: &ThreadId, text: String) -> Result<()> {
         loop {
             match self.inner.send_to_run(tid, RunCmd::Send(text.clone())) {
                 super::Handoff::Taken => return Ok(()),
@@ -695,6 +774,20 @@ async fn chat_run_turn(
     let Some(sel) = sel else {
         return Flow::End;
     };
+    // A session that is alive keeps running in a folder that may be gone by now: the thread
+    // says so instead of sending the agent on blind.
+    if let Some(wt) = &thread.worktree
+        && thread.stage.is_none()
+        && !tokio::fs::try_exists(wt).await.unwrap_or(false)
+    {
+        if let Some(old) = live.take() {
+            old.close().await;
+        }
+        inner
+            .fail_thread(&tid, Error::WorktreeGone(wt.clone()).to_string())
+            .await;
+        return Flow::End;
+    }
     let access = access_for(thread.permission);
     // A session that cannot be resumed is told the conversation so far, as text.
     let mut needs_context = false;
@@ -713,7 +806,16 @@ async fn chat_run_turn(
             .clone()
             .filter(|_| internal.chat.account.as_ref() == Some(&sel.account_id));
         needs_context = resume.is_none();
-        match start_session(cx, None, &sel, access, project.path.clone(), resume).await {
+        // Its worktree when it has one; never the project folder in its place.
+        let cwd = match inner.work_dir(thread) {
+            Ok(Some(dir)) => dir,
+            Ok(None) => project.path.clone(),
+            Err(e) => {
+                inner.fail_thread(&tid, e.to_string()).await;
+                return Flow::End;
+            }
+        };
+        match start_session(cx, None, &sel, access, cwd, resume).await {
             Ok(l) => *live = Some(l),
             Err(e) => {
                 inner.fail_thread(&tid, e.to_string()).await;

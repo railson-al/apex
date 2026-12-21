@@ -26,6 +26,7 @@
 
 mod autoallow;
 mod board;
+mod placement;
 mod project;
 mod prompts;
 mod runner;
@@ -112,6 +113,8 @@ pub(crate) struct Inner {
     pub sched: tokio::sync::Notify,
     /// Bumped when an account changes in a way that may unblock someone.
     pub accounts_gen: watch::Sender<u64>,
+    /// The fetches the core itself runs.
+    pub fetches: placement::Fetches,
 }
 
 pub(crate) struct State {
@@ -132,6 +135,8 @@ pub(crate) struct State {
     pub terminals: HashMap<TerminalId, workspace::TerminalEntry>,
     pub watcher: Option<(ThreadId, u64)>,
     pub limit_timers: HashMap<AccountId, u64>,
+    /// See `Inner::folder_gate`.
+    pub folders: HashMap<ProjectId, Arc<tokio::sync::Mutex<()>>>,
     /// Providers whose program is being updated: no agent of theirs may start.
     pub updating: HashSet<Provider>,
     pub closing: bool,
@@ -315,15 +320,28 @@ impl Inner {
     /// Hands a command to the thread's run. Checking that the run still takes commands and
     /// sending happen under one lock, so the run's last look at its queue cannot miss it.
     pub fn send_to_run(&self, id: &ThreadId, cmd: RunCmd) -> Handoff {
-        let st = self.st();
-        let Some(run) = st.threads.get(id).and_then(|rt| rt.run.as_ref()) else {
+        let mut st = self.st();
+        let Some(rt) = st.threads.get_mut(id) else {
+            return Handoff::NoRun;
+        };
+        let Some(run) = rt.run.as_ref() else {
             return Handoff::NoRun;
         };
         if run.ending {
             return Handoff::Ending(run.done.clone());
         }
+        let message = matches!(cmd, RunCmd::Send(_)) && rt.thread.stage.is_none();
         match run.cmds.try_send(cmd) {
-            Ok(()) => Handoff::Taken,
+            Ok(()) => {
+                // A turn that is on its way counts as running for whoever asks (switching the
+                // project folder's branch): the run itself says so only a moment later, after
+                // it has found a slot. Done under the lock the run needs to say it.
+                if message && !matches!(rt.thread.status, Status::Running | Status::Queued) {
+                    rt.thread.status = Status::Queued;
+                    rt.thread.note = Note::Starting;
+                }
+                Handoff::Taken
+            }
             Err(mpsc::error::TrySendError::Full(_)) => Handoff::Full,
             Err(mpsc::error::TrySendError::Closed(_)) => Handoff::Ending(run.done.clone()),
         }
@@ -502,6 +520,7 @@ impl Engine {
             terminals: HashMap::new(),
             watcher: None,
             limit_timers: HashMap::new(),
+            folders: HashMap::new(),
             updating: HashSet::new(),
             closing: false,
         };
@@ -514,6 +533,7 @@ impl Engine {
             state: Mutex::new(state),
             sched: tokio::sync::Notify::new(),
             accounts_gen: watch::channel(0).0,
+            fetches: placement::Fetches::default(),
         });
         let engine = Self { inner };
         engine.start_background().await;

@@ -39,6 +39,7 @@ fn thread(id: &str, project: &str, status: Status, updated_at: Millis) -> Thread
         position: 0.0,
         branch: None,
         worktree: None,
+        base: None,
         stage_models: Default::default(),
         review_rounds: 0,
         plan: None,

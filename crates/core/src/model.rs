@@ -306,6 +306,11 @@ wire! {
         pub position: f64,
         pub branch: Option<String>,
         pub worktree: Option<PathBuf>,
+        /// The branch the worktree started from, which is what its commits are counted from.
+        /// Null for a thread without a worktree and for a task made before this was recorded:
+        /// those are compared with the local default branch, as they always were.
+        #[serde(default)]
+        pub base: Option<BaseRef>,
         /// Models chosen only for this task; other stages use the project's.
         pub stage_models: BTreeMap<AgentStage, Selection>,
         pub review_rounds: u32,
@@ -459,6 +464,74 @@ wire! {
     #[serde(rename_all = "snake_case")]
     pub enum CheckState { Pending, Passed, Failed, Skipped }
 
+    // --------------------------------------------------------------- branches
+
+    /// A branch a worktree starts from. The name is the branch's own, without `origin/`.
+    #[derive(Eq, Hash)]
+    #[serde(tag = "type", rename_all = "snake_case")]
+    pub enum BaseRef {
+        /// `refs/heads/<name>` of the project.
+        Local { name: String },
+        /// `refs/remotes/origin/<name>`, updated from the remote before the worktree is made.
+        Remote { name: String },
+    }
+
+    /// Where a new thread works.
+    #[serde(tag = "type", rename_all = "snake_case")]
+    pub enum Workspace {
+        /// The project folder. `branch` is switched to first when it is not the checked-out
+        /// one; null leaves the folder as it is.
+        Current { branch: Option<String> },
+        /// A new worktree and branch. `base` null takes what the settings say.
+        Worktree { base: Option<BaseRef> },
+    }
+
+    /// Where new threads work unless the user picks otherwise.
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "snake_case")]
+    pub enum WorkspaceMode { Current, Worktree }
+
+    /// Which branch new worktrees (threads and board tasks) start from by default.
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "snake_case")]
+    pub enum WorktreeBase {
+        /// `origin/<default>`, fetched first. A project with no `origin` uses the local one.
+        RemoteDefault,
+        /// The local default branch, as it is.
+        LocalDefault,
+    }
+
+    /// A local branch.
+    #[serde(rename_all = "camelCase")]
+    pub struct Branch {
+        pub name: String,
+        /// The worktree that has it checked out when that is not the project folder: git cannot
+        /// switch to it.
+        pub in_use: Option<PathBuf>,
+    }
+
+    /// What the new-thread bar offers. Read from the repository only: no network.
+    #[serde(rename_all = "camelCase")]
+    pub struct Branches {
+        /// False when the project folder is not a git repository: only the folder is offered.
+        pub is_repo: bool,
+        /// False in a repository with no commit yet: no worktree can start from nothing.
+        pub has_commits: bool,
+        /// The checked-out branch. Null on a detached HEAD.
+        pub current: Option<String>,
+        pub detached: bool,
+        /// `origin/HEAD` when known, else the name found locally. Null without commits.
+        pub default: Option<String>,
+        /// The project has a remote called `origin`.
+        pub has_remote: bool,
+        /// Most recent commit first.
+        pub local: Vec<Branch>,
+        /// Branches of `origin` as last fetched, most recent commit first.
+        pub remote: Vec<String>,
+        /// There are more branches than the lists hold.
+        pub truncated: bool,
+    }
+
     // ---------------------------------------------------------------- settings
 
     #[serde(rename_all = "camelCase", default)]
@@ -476,6 +549,10 @@ wire! {
         pub program_paths: BTreeMap<String, PathBuf>,
         /// What new threads and board tasks start with. Saved threads keep their own.
         pub default_permission: Permission,
+        /// Where a new thread starts: the project folder or a worktree.
+        pub new_thread_workspace: WorkspaceMode,
+        /// What a new worktree starts from. Board tasks follow it too.
+        pub worktree_base: WorktreeBase,
     }
 
     #[derive(Copy, Eq)]
@@ -592,6 +669,7 @@ wire! {
         pub selection: Selection,
         pub permission: Permission,
         pub text: String,
+        pub workspace: Workspace,
     }
 
     #[serde(rename_all = "camelCase")]
@@ -642,6 +720,30 @@ wire! {
     }
 }
 
+impl BaseRef {
+    /// The full ref git resolves it by.
+    pub fn git_ref(&self) -> String {
+        match self {
+            Self::Local { name } => format!("refs/heads/{name}"),
+            Self::Remote { name } => format!("refs/remotes/origin/{name}"),
+        }
+    }
+
+    /// As people write it: `main`, `origin/main`.
+    pub fn label(&self) -> String {
+        match self {
+            Self::Local { name } => name.clone(),
+            Self::Remote { name } => format!("origin/{name}"),
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Local { name } | Self::Remote { name } => name,
+        }
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -655,6 +757,8 @@ impl Default for Settings {
             card_fields: Vec::new(),
             program_paths: BTreeMap::new(),
             default_permission: Permission::Full,
+            new_thread_workspace: WorkspaceMode::Current,
+            worktree_base: WorktreeBase::RemoteDefault,
         }
     }
 }

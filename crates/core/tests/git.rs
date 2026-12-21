@@ -13,7 +13,7 @@ use std::path::Path;
 
 use apex_core::Error;
 use apex_core::git::{self as eg, CommitOutcome, RemoveOutcome};
-use apex_core::model::{ChangeKind, CheckState, DiffLineKind, PrState, ThreadId};
+use apex_core::model::{BaseRef, ChangeKind, CheckState, DiffLineKind, PrState, ThreadId};
 use common::{add_remote, empty_repo, git, repo};
 use tempfile::TempDir;
 use tokio::sync::{Mutex, MutexGuard};
@@ -30,6 +30,12 @@ fn write(dir: &Path, name: &str, text: &str) {
     let path = dir.join(name);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, text).unwrap();
+}
+
+fn local_main() -> BaseRef {
+    BaseRef::Local {
+        name: "main".into(),
+    }
 }
 
 fn tid() -> ThreadId {
@@ -294,7 +300,7 @@ async fn worktrees_are_created_from_the_default_branch_with_unique_names() {
     git(dir, &["add", "-A"]);
     git(dir, &["commit", "-q", "-m", "feature"]);
 
-    let one = eg::create(dir, data.path(), "Correção do botão", &tid())
+    let one = eg::create(dir, data.path(), "Correção do botão", &tid(), &local_main())
         .await
         .unwrap();
     assert_eq!(one.branch, "apex/correcao-do-botao");
@@ -302,18 +308,24 @@ async fn worktrees_are_created_from_the_default_branch_with_unique_names() {
     assert!(one.path.ends_with("correcao-do-botao"));
     assert!(one.path.join("README.md").exists());
     assert!(!one.path.join("feature-only.txt").exists());
-    let two = eg::create(dir, data.path(), "Correção do botão", &tid())
+    let two = eg::create(dir, data.path(), "Correção do botão", &tid(), &local_main())
         .await
         .unwrap();
     assert_eq!(two.branch, "apex/correcao-do-botao-2");
     assert_ne!(one.path, two.path);
-    let none = eg::create(dir, data.path(), "日本語", &tid())
+    let none = eg::create(dir, data.path(), "日本語", &tid(), &local_main())
         .await
         .unwrap();
     assert_eq!(none.branch, "apex/task-abcdef01");
-    let long = eg::create(dir, data.path(), &"palavra ".repeat(30), &tid())
-        .await
-        .unwrap();
+    let long = eg::create(
+        dir,
+        data.path(),
+        &"palavra ".repeat(30),
+        &tid(),
+        &local_main(),
+    )
+    .await
+    .unwrap();
     assert!(long.branch.len() <= "apex/".len() + 40);
     assert!(git(dir, &["worktree", "list"]).contains("correcao-do-botao-2"));
     // Status works inside the worktree, where `.git` is a file.
@@ -326,7 +338,7 @@ async fn creating_a_worktree_in_a_repository_without_commits_fails_clearly() {
     let tmp = empty_repo();
     let data = TempDir::new().unwrap();
     assert!(matches!(
-        eg::create(tmp.path(), data.path(), "x", &tid()).await,
+        eg::create(tmp.path(), data.path(), "x", &tid(), &local_main()).await,
         Err(Error::Git { .. })
     ));
 }
@@ -337,14 +349,14 @@ async fn removing_a_worktree_keeps_changes_and_only_deletes_merged_branches() {
     let tmp = repo();
     let data = TempDir::new().unwrap();
     let dir = tmp.path();
-    let wt = eg::create(dir, data.path(), "tarefa", &tid())
+    let wt = eg::create(dir, data.path(), "tarefa", &tid(), &local_main())
         .await
         .unwrap();
 
     // Untracked file: kept.
     write(&wt.path, "scratch.txt", "x\n");
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Dirty
@@ -354,7 +366,7 @@ async fn removing_a_worktree_keeps_changes_and_only_deletes_merged_branches() {
     std::fs::remove_file(wt.path.join("scratch.txt")).unwrap();
     write(&wt.path, "README.md", "changed\n");
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, true, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, true, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Dirty
@@ -364,7 +376,7 @@ async fn removing_a_worktree_keeps_changes_and_only_deletes_merged_branches() {
     // Committed work that is not merged: the folder goes, the branch stays.
     eg::commit_all(&wt.path, "work").await.unwrap();
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Removed {
@@ -375,7 +387,7 @@ async fn removing_a_worktree_keeps_changes_and_only_deletes_merged_branches() {
     assert!(git(dir, &["branch", "--list", &wt.branch]).contains(&wt.branch));
 
     // The caller says the PR was merged (a squash): the branch goes too.
-    let wt = eg::create(dir, data.path(), "tarefa", &tid())
+    let wt = eg::create(dir, data.path(), "tarefa", &tid(), &local_main())
         .await
         .unwrap();
     write(&wt.path, "x.txt", "x\n");
@@ -388,7 +400,8 @@ async fn removing_a_worktree_keeps_changes_and_only_deletes_merged_branches() {
             &wt.path,
             &wt.branch,
             true,
-            Some(head.trim())
+            Some(head.trim()),
+            None
         )
         .await
         .unwrap(),
@@ -399,9 +412,11 @@ async fn removing_a_worktree_keeps_changes_and_only_deletes_merged_branches() {
     assert!(git(dir, &["branch", "--list", &wt.branch]).is_empty());
 
     // A branch that git sees as merged goes without the caller's word.
-    let wt = eg::create(dir, data.path(), "outra", &tid()).await.unwrap();
+    let wt = eg::create(dir, data.path(), "outra", &tid(), &local_main())
+        .await
+        .unwrap();
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Removed {
@@ -419,7 +434,7 @@ async fn an_ignored_file_keeps_the_worktree_but_ignored_folders_do_not() {
     write(dir, ".gitignore", ".env\nnode_modules/\ntarget/\n*.log\n");
     git(dir, &["add", ".gitignore"]);
     git(dir, &["commit", "-q", "-m", "ignore"]);
-    let wt = eg::create(dir, data.path(), "tarefa", &tid())
+    let wt = eg::create(dir, data.path(), "tarefa", &tid(), &local_main())
         .await
         .unwrap();
 
@@ -429,7 +444,7 @@ async fn an_ignored_file_keeps_the_worktree_but_ignored_folders_do_not() {
     // A file someone put there is not: `.env`, or a log that was being read.
     write(&wt.path, ".env", "SECRET=1\n");
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Dirty
@@ -441,7 +456,7 @@ async fn an_ignored_file_keeps_the_worktree_but_ignored_folders_do_not() {
     std::fs::remove_file(wt.path.join(".env")).unwrap();
     write(&wt.path, "docs/run.log", "x\n");
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Dirty,
@@ -451,7 +466,7 @@ async fn an_ignored_file_keeps_the_worktree_but_ignored_folders_do_not() {
 
     // Only ignored folders left: the worktree goes, folders and all.
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, false, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Removed {
@@ -467,7 +482,7 @@ async fn remove_refuses_paths_outside_the_worktrees_folder_and_foreign_branches(
     let tmp = repo();
     let data = TempDir::new().unwrap();
     let dir = tmp.path();
-    let wt = eg::create(dir, data.path(), "tarefa", &tid())
+    let wt = eg::create(dir, data.path(), "tarefa", &tid(), &local_main())
         .await
         .unwrap();
     for bad in [
@@ -479,7 +494,7 @@ async fn remove_refuses_paths_outside_the_worktrees_folder_and_foreign_branches(
     ] {
         assert!(
             matches!(
-                eg::remove(dir, data.path(), &bad, &wt.branch, true, None).await,
+                eg::remove(dir, data.path(), &bad, &wt.branch, true, None, None).await,
                 Err(Error::Invalid(_))
             ),
             "{}",
@@ -487,7 +502,7 @@ async fn remove_refuses_paths_outside_the_worktrees_folder_and_foreign_branches(
         );
     }
     assert!(matches!(
-        eg::remove(dir, data.path(), &wt.path, "main", true, None).await,
+        eg::remove(dir, data.path(), &wt.path, "main", true, None, None).await,
         Err(Error::Invalid(_))
     ));
     assert!(dir.join("README.md").exists() && wt.path.exists());
@@ -495,7 +510,7 @@ async fn remove_refuses_paths_outside_the_worktrees_folder_and_foreign_branches(
     let link = data.path().join("worktrees/link");
     std::os::unix::fs::symlink(dir, &link).unwrap();
     assert!(
-        eg::remove(dir, data.path(), &link, &wt.branch, true, None)
+        eg::remove(dir, data.path(), &link, &wt.branch, true, None, None)
             .await
             .is_err()
     );
@@ -519,7 +534,7 @@ async fn push_sends_apex_branches_only_and_never_the_default_branch() {
     let data = TempDir::new().unwrap();
     let dir = tmp.path();
     let bare = add_remote(dir);
-    let wt = eg::create(dir, data.path(), "enviar", &tid())
+    let wt = eg::create(dir, data.path(), "enviar", &tid(), &local_main())
         .await
         .unwrap();
     write(&wt.path, "x.txt", "x\n");
@@ -560,7 +575,9 @@ async fn pr_file_diff_works_offline_from_the_merge_base() {
     let tmp = repo();
     let data = TempDir::new().unwrap();
     let dir = tmp.path();
-    let wt = eg::create(dir, data.path(), "pr", &tid()).await.unwrap();
+    let wt = eg::create(dir, data.path(), "pr", &tid(), &local_main())
+        .await
+        .unwrap();
     write(&wt.path, "feature.txt", "hello\n");
     eg::commit_all(&wt.path, "feature").await.unwrap();
     // main moves on after the branch started: its change is not part of the PR.
@@ -625,7 +642,7 @@ esac
 async fn pr_worktree() -> (TempDir, TempDir, eg::Worktree) {
     let tmp = repo();
     let data = TempDir::new().unwrap();
-    let wt = eg::create(tmp.path(), data.path(), "pr", &tid())
+    let wt = eg::create(tmp.path(), data.path(), "pr", &tid(), &local_main())
         .await
         .unwrap();
     (tmp, data, wt)
@@ -755,7 +772,9 @@ async fn a_merged_pr_never_deletes_commits_that_were_not_pushed() {
     let data = TempDir::new().unwrap();
     let dir = tmp.path();
     let bare = add_remote(dir);
-    let wt = eg::create(dir, data.path(), "perda", &tid()).await.unwrap();
+    let wt = eg::create(dir, data.path(), "perda", &tid(), &local_main())
+        .await
+        .unwrap();
     write(&wt.path, "a.txt", "a\n");
     eg::commit_all(&wt.path, "pushed").await.unwrap();
     eg::push(&wt.path, &wt.branch).await.unwrap();
@@ -763,7 +782,7 @@ async fn a_merged_pr_never_deletes_commits_that_were_not_pushed() {
     write(&wt.path, "b.txt", "b\n");
     eg::commit_all(&wt.path, "after the merge").await.unwrap();
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, true, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, true, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Removed {
@@ -781,7 +800,7 @@ async fn a_merged_pr_deletes_the_branch_only_when_its_tip_is_known_elsewhere() {
     let data = TempDir::new().unwrap();
     let dir = tmp.path();
     let _bare = add_remote(dir);
-    let wt = eg::create(dir, data.path(), "seguro", &tid())
+    let wt = eg::create(dir, data.path(), "seguro", &tid(), &local_main())
         .await
         .unwrap();
     write(&wt.path, "a.txt", "a\n");
@@ -789,14 +808,16 @@ async fn a_merged_pr_deletes_the_branch_only_when_its_tip_is_known_elsewhere() {
     let tip = git(&wt.path, &["rev-parse", "HEAD"]);
     // Never pushed and no PR head given: kept, even though the caller says merged.
     assert_eq!(
-        eg::remove(dir, data.path(), &wt.path, &wt.branch, true, None)
+        eg::remove(dir, data.path(), &wt.path, &wt.branch, true, None, None)
             .await
             .unwrap(),
         RemoveOutcome::Removed {
             branch_deleted: false
         }
     );
-    let wt = eg::create(dir, data.path(), "outro", &tid()).await.unwrap();
+    let wt = eg::create(dir, data.path(), "outro", &tid(), &local_main())
+        .await
+        .unwrap();
     write(&wt.path, "b.txt", "b\n");
     eg::commit_all(&wt.path, "other").await.unwrap();
     // A head that does not contain the tip keeps it.
@@ -807,7 +828,8 @@ async fn a_merged_pr_deletes_the_branch_only_when_its_tip_is_known_elsewhere() {
             &wt.path,
             &wt.branch,
             true,
-            Some(tip.trim())
+            Some(tip.trim()),
+            None
         )
         .await
         .unwrap(),
@@ -825,7 +847,7 @@ async fn branch_refs_match_the_exact_name_and_an_absent_ref_is_a_change() {
     let _origin = add_remote(repo.path());
     git(repo.path(), &["push", "-q", "-u", "origin", "main"]);
     let before = eg::branch_refs(repo.path(), "main").await.unwrap();
-    assert!(before.moves_to(&before).is_empty());
+    assert!(before.moves_to(&before, true).is_empty());
     // Neighbours with a longer name are not the branch.
     git(repo.path(), &["checkout", "-q", "-b", "main-2"]);
     git(repo.path(), &["commit", "-q", "--allow-empty", "-m", "x"]);
@@ -833,7 +855,7 @@ async fn branch_refs_match_the_exact_name_and_an_absent_ref_is_a_change() {
     git(repo.path(), &["checkout", "-q", "main"]);
     assert!(
         before
-            .moves_to(&eg::branch_refs(repo.path(), "main").await.unwrap())
+            .moves_to(&eg::branch_refs(repo.path(), "main").await.unwrap(), true)
             .is_empty()
     );
     // The local branch moves, the remote-tracking one is deleted.
@@ -843,7 +865,7 @@ async fn branch_refs_match_the_exact_name_and_an_absent_ref_is_a_change() {
         &["update-ref", "-d", "refs/remotes/origin/main"],
     );
     let after = eg::branch_refs(repo.path(), "main").await.unwrap();
-    let moves = before.moves_to(&after);
+    let moves = before.moves_to(&after, true);
     let names: Vec<_> = moves.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["refs/heads/main", "refs/remotes/origin/main"]);
     assert!(moves[0].before.is_some() && moves[0].after.is_some());

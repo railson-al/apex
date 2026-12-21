@@ -51,6 +51,7 @@ async fn an_untrusted_project_starts_nothing() {
         selection: selection(&account, "sonnet"),
         permission: Permission::Ask,
         text: "hello".into(),
+        workspace: Workspace::Current { branch: None },
     };
     let err = h.engine.create_thread(new).await.unwrap_err();
     assert!(matches!(err, apex_core::Error::NotTrusted), "{err}");
@@ -373,6 +374,7 @@ async fn a_project_can_limit_the_accounts() {
             selection: selection(&b, "sonnet"),
             permission: Permission::Ask,
             text: "hi".into(),
+            workspace: Workspace::Current { branch: None },
         })
         .await;
     assert!(denied.is_err());

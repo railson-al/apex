@@ -12,6 +12,18 @@ pub enum Error {
     /// Only `apex/` branches are pushed, never the default branch.
     #[error("push refused: {0}")]
     PushRefused(String),
+    /// `git fetch` of the branch a worktree would start from failed. Nothing was created.
+    #[error(
+        "could not update origin/{branch} before starting from it: {message}. Nothing was \
+         created. Start from the local branch instead, or try again"
+    )]
+    FetchFailed { branch: String, message: String },
+    /// A branch cannot be switched while another thread works in the project folder.
+    #[error("{0}")]
+    FolderBusy(String),
+    /// The worktree of a thread was removed from disk.
+    #[error("the worktree {} is gone", .0.display())]
+    WorktreeGone(std::path::PathBuf),
     #[error("gh: {message}")]
     Gh { message: String },
     #[error("program not found: {0}")]

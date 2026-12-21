@@ -62,3 +62,40 @@ pub fn add_remote(repo: &Path) -> TempDir {
     );
     bare
 }
+
+/// Like `git`, with extra variables (a commit date).
+pub fn git_env(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
+    let mut cmd = Command::new("git");
+    cmd.args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_TERMINAL_PROMPT", "0");
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let out = cmd.output().unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// Someone else pushes a commit that adds `file` to `main` of `origin`: the remote is now
+/// ahead of the project's local `main`, which is not touched. Returns the new commit.
+pub fn push_elsewhere(origin: &Path, file: &str) -> String {
+    let tmp = TempDir::new().unwrap();
+    git(
+        tmp.path(),
+        &["clone", "-q", origin.to_str().unwrap(), "work"],
+    );
+    let work = tmp.path().join("work");
+    configure(&work);
+    std::fs::write(work.join(file), "from someone else\n").unwrap();
+    git(&work, &["add", "-A"]);
+    git(&work, &["commit", "-q", "-m", &format!("add {file}")]);
+    git(&work, &["push", "-q", "origin", "main"]);
+    git(&work, &["rev-parse", "HEAD"]).trim().to_owned()
+}

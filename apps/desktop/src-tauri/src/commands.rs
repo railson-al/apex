@@ -34,6 +34,7 @@ engine_commands! {
     set_account_slots(id: AccountId, slots: u8) -> ();
     update_account(id: AccountId, name: String, color: Option<AccountColor>) -> ();
     disconnect_account(id: AccountId) -> ();
+    list_branches(project_id: ProjectId) -> Branches;
     create_thread(thread: NewThread) -> Thread;
     send_message(thread_id: ThreadId, text: String) -> ();
     stop_thread(id: ThreadId) -> ();

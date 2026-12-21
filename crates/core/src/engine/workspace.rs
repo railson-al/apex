@@ -34,13 +34,18 @@ impl TerminalEntry {
 }
 
 impl Inner {
-    /// The folder a thread's files live in: a task's worktree while it exists, the project
-    /// folder for a loose thread. None for a task without a worktree.
+    /// The folder a thread's files live in: its worktree while it exists, else the project
+    /// folder for a loose thread that never had one. None for a task without a worktree.
+    /// A loose thread whose worktree was removed from disk is an error, not the project
+    /// folder: it would make an agent change the user's checkout.
     pub fn work_dir(&self, thread: &Thread) -> Result<Option<PathBuf>> {
-        if let Some(wt) = &thread.worktree
-            && wt.exists()
-        {
-            return Ok(Some(wt.clone()));
+        if let Some(wt) = &thread.worktree {
+            if wt.exists() {
+                return Ok(Some(wt.clone()));
+            }
+            if thread.stage.is_none() {
+                return Err(Error::WorktreeGone(wt.clone()));
+            }
         }
         let project = self.project_of(thread)?;
         Ok(thread.stage.is_none().then_some(project.path))
@@ -199,6 +204,7 @@ impl Engine {
                 branch,
                 true,
                 head.as_deref(),
+                thread.base.as_ref(),
             )
             .await
             {
@@ -232,9 +238,12 @@ impl Engine {
             return Ok(());
         };
         let thread = inner.require_thread(&id)?;
-        // A task without a worktree has nothing of its own to watch.
-        let Some(dir) = inner.work_dir(&thread)? else {
-            return Ok(());
+        // A task without a worktree has nothing of its own to watch, and neither does a thread
+        // whose worktree is gone (the Git and Files tabs say so).
+        let dir = match inner.work_dir(&thread) {
+            Ok(Some(dir)) => dir,
+            Ok(None) | Err(Error::WorktreeGone(_)) => return Ok(()),
+            Err(e) => return Err(e),
         };
         let mut watcher = Watcher::start(&dir).await?;
         let (tid, events) = (id.clone(), inner.clone());

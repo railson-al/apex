@@ -151,6 +151,15 @@ async fn an_agent_that_moves_the_remote_tracking_branch_fails_its_stage() {
 async fn an_agent_that_creates_the_remote_tracking_branch_fails_its_stage() {
     let mut h = Harness::new().await;
     let (project, repo, _origin) = setup(&mut h).await;
+    // The core's own fetch (the default base) would make the ref before the stage starts; this
+    // test is about a ref that did not exist at all.
+    h.engine
+        .update_settings(Settings {
+            worktree_base: WorktreeBase::LocalDefault,
+            ..settings_with(&h.bins)
+        })
+        .await
+        .unwrap();
     // Created, not moved: the ref did not exist before the stage.
     common::git(
         repo.path(),

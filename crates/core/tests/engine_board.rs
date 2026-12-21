@@ -844,8 +844,9 @@ async fn a_repository_without_a_remote_waits_before_any_agent_runs() {
     let repo = common::repo();
     let project = h.project_at(repo.path()).await;
     let task = not_ready(&mut h, &project, Missing::Remote).await;
-    // Once the remote exists, Resume runs the task.
+    // Once the remote exists and has the branch the worktree starts from, Resume runs the task.
     let _origin = common::add_remote(repo.path());
+    common::git(repo.path(), &["push", "-q", "-u", "origin", "main"]);
     h.engine.resume_thread(task.id.clone()).await.unwrap();
     h.until_note(&task.id, Note::PlanReady).await;
 }
@@ -861,6 +862,7 @@ async fn a_repository_without_a_commit_waits_before_any_agent_runs() {
     std::fs::write(repo.path().join("README.md"), "hello\n").unwrap();
     common::git(repo.path(), &["add", "-A"]);
     common::git(repo.path(), &["commit", "-q", "-m", "first"]);
+    common::git(repo.path(), &["push", "-q", "-u", "origin", "main"]);
     h.engine.resume_thread(task.id.clone()).await.unwrap();
     h.until_note(&task.id, Note::PlanReady).await;
 }

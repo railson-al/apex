@@ -211,3 +211,77 @@ fn a_login_link_is_only_an_http_or_https_link_and_never_printed() {
         json!({"type": "login_failed", "account_id": "a", "provider": "claude", "name": "Work", "reason": "refused"}),
     );
 }
+
+#[test]
+fn where_a_thread_works_has_a_stable_wire_shape() {
+    round_trip(
+        Workspace::Current { branch: None },
+        json!({"type": "current", "branch": null}),
+    );
+    round_trip(
+        Workspace::Worktree {
+            base: Some(BaseRef::Remote {
+                name: "main".into(),
+            }),
+        },
+        json!({"type": "worktree", "base": {"type": "remote", "name": "main"}}),
+    );
+    round_trip(
+        Workspace::Worktree { base: None },
+        json!({"type": "worktree", "base": null}),
+    );
+    let remote = BaseRef::Remote {
+        name: "feat/x".into(),
+    };
+    assert_eq!(remote.git_ref(), "refs/remotes/origin/feat/x");
+    assert_eq!(remote.label(), "origin/feat/x");
+    let local = BaseRef::Local {
+        name: "main".into(),
+    };
+    assert_eq!(
+        (local.git_ref(), local.label()),
+        ("refs/heads/main".into(), "main".into())
+    );
+}
+
+#[test]
+fn settings_saved_before_the_workspace_options_load_with_the_defaults() {
+    let old: Settings = serde_json::from_value(json!({"theme": "dark"})).unwrap();
+    assert_eq!(old.new_thread_workspace, WorkspaceMode::Current);
+    assert_eq!(old.worktree_base, WorktreeBase::RemoteDefault);
+    round_trip(WorkspaceMode::Worktree, json!("worktree"));
+    round_trip(WorktreeBase::LocalDefault, json!("local_default"));
+}
+
+#[test]
+fn a_thread_saved_before_the_base_was_recorded_still_loads() {
+    let thread = Thread {
+        id: ThreadId("t".into()),
+        project_id: ProjectId("p".into()),
+        title: "t".into(),
+        description: String::new(),
+        status: Status::Done,
+        note: Note::None,
+        selection: selection(),
+        permission: Permission::Ask,
+        stage: Some(Stage::Done),
+        position: 0.0,
+        branch: Some("apex/t".into()),
+        worktree: Some(PathBuf::from("/w")),
+        base: Some(BaseRef::Remote {
+            name: "main".into(),
+        }),
+        stage_models: Default::default(),
+        review_rounds: 0,
+        plan: None,
+        research: None,
+        pr: None,
+        created_at: 1,
+        updated_at: 2,
+    };
+    let mut wire = serde_json::to_value(&thread).unwrap();
+    wire.as_object_mut().unwrap().remove("base");
+    let loaded: Thread = serde_json::from_value(wire).unwrap();
+    assert_eq!(loaded.base, None);
+    assert_eq!(loaded.worktree, thread.worktree);
+}

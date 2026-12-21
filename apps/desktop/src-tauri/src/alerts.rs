@@ -94,6 +94,7 @@ mod tests {
             position: 0.0,
             branch: None,
             worktree: None,
+            base: None,
             stage_models: BTreeMap::new(),
             review_rounds: 0,
             plan: None,

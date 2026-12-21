@@ -57,6 +57,7 @@
 //!                                reaches this path (the file is created)
 //!   [[next:text]]                the next prompt with no directives of its own is answered with
 //!                                text instead of "Done." (several accumulate, in order)
+//!   [[show-prompt]]              says the whole prompt it got, as "prompt: <text>"
 //!   [[env]]                      says a JSON object: configDir, apiKeysSet (booleans), args, cwd, path,
 //!                                plus what the protocol was told (Codex: policy, model, instructions)
 //! A prompt without directives is answered with "Done.".
@@ -121,6 +122,7 @@ enum Directive {
     Crash,
     UnknownEvent,
     Env,
+    ShowPrompt,
 }
 
 /// What a prompt says without its directives: what `[[only:...]]` looks at.
@@ -207,6 +209,7 @@ fn directives(prompt: &str) -> Vec<Directive> {
             "crash" => Some(Directive::Crash),
             "unknown-event" => Some(Directive::UnknownEvent),
             "env" => Some(Directive::Env),
+            "show-prompt" => Some(Directive::ShowPrompt),
             _ => None,
         });
     }
@@ -302,6 +305,10 @@ pub(crate) async fn run(agent: &mut impl Agent, prompt: &str) -> Flow {
             Directive::Crash => std::process::exit(3),
             Directive::UnknownEvent => {
                 agent.unknown_event();
+                Flow::Continue
+            }
+            Directive::ShowPrompt => {
+                agent.say(&format!("prompt: {prompt}")).await;
                 Flow::Continue
             }
             Directive::Env => {

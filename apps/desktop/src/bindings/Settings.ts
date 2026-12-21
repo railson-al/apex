@@ -7,6 +7,8 @@ import type { Language } from "./Language";
 import type { Permission } from "./Permission";
 import type { TextSize } from "./TextSize";
 import type { Theme } from "./Theme";
+import type { WorkspaceMode } from "./WorkspaceMode";
+import type { WorktreeBase } from "./WorktreeBase";
 
 export type Settings = { theme: Theme, language: Language, textSize: TextSize, codeFont: CodeFont, notify: boolean, keepDone: KeepDone, 
 /**
@@ -20,4 +22,12 @@ programPaths: { [key in string]: string },
 /**
  * What new threads and board tasks start with. Saved threads keep their own.
  */
-defaultPermission: Permission, };
+defaultPermission: Permission, 
+/**
+ * Where a new thread starts: the project folder or a worktree.
+ */
+newThreadWorkspace: WorkspaceMode, 
+/**
+ * What a new worktree starts from. Board tasks follow it too.
+ */
+worktreeBase: WorktreeBase, };

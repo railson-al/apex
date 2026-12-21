@@ -336,6 +336,7 @@ impl Harness {
                 selection: selection(account, model),
                 permission: Permission::Ask,
                 text: text.into(),
+                workspace: Workspace::Current { branch: None },
             })
             .await
             .unwrap()

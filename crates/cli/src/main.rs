@@ -10,8 +10,9 @@ use anyhow::{Context, Result, anyhow, bail};
 use apex_core::accounts::SystemKeychain;
 use apex_core::engine::{Engine, EngineConfig};
 use apex_core::model::{
-    Account, AccountKind, AccountState, Event, ItemBody, ItemId, NewTask, NewThread, Note,
+    Account, AccountKind, AccountState, BaseRef, Event, ItemBody, ItemId, NewTask, NewThread, Note,
     Permission, PermissionDecision, Project, Provider, Selection, Status, Thread, ThreadId,
+    Workspace,
 };
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::broadcast;
@@ -22,6 +23,7 @@ apex: run coding agents from the terminal
   apex accounts [add claude|codex NAME]
   apex projects [add PATH [--trust]]
   apex run PROJECT \"prompt\" [--account A] [--model M] [--effort E] [--permission full|ask|auto|chat]
+                                [--branch B | --worktree [--base origin/B|B]]
   apex resume THREAD [\"text\"]
   apex threads
   apex task PROJECT \"title\" [\"description\"]
@@ -40,6 +42,11 @@ struct Args {
     effort: Option<String>,
     permission: Option<String>,
     trust: bool,
+    /// Switch the project folder to this branch first.
+    branch: Option<String>,
+    /// Work in a new worktree instead of the project folder.
+    worktree: bool,
+    base: Option<String>,
 }
 
 fn parse(args: impl Iterator<Item = String>) -> Result<Args> {
@@ -53,6 +60,9 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args> {
             "--effort" => out.effort = Some(value("--effort")?),
             "--permission" => out.permission = Some(value("--permission")?),
             "--trust" => out.trust = true,
+            "--branch" => out.branch = Some(value("--branch")?),
+            "--worktree" => out.worktree = true,
+            "--base" => out.base = Some(value("--base")?),
             flag if flag.starts_with("--") => bail!("unknown option {flag}\n\n{USAGE}"),
             _ => out.pos.push(arg),
         }
@@ -292,6 +302,25 @@ fn permission(name: Option<&str>) -> Result<Permission> {
     })
 }
 
+/// The current folder unless `--worktree` says otherwise: the terminal's default stays as it was.
+fn workspace(args: &Args) -> Result<Workspace> {
+    match (args.worktree, &args.branch, &args.base) {
+        (false, branch, None) => Ok(Workspace::Current {
+            branch: branch.clone(),
+        }),
+        (true, None, base) => Ok(Workspace::Worktree {
+            base: base.as_deref().map(|b| match b.strip_prefix("origin/") {
+                Some(name) => BaseRef::Remote {
+                    name: name.to_owned(),
+                },
+                None => BaseRef::Local { name: b.to_owned() },
+            }),
+        }),
+        (false, _, Some(_)) => bail!("--base needs --worktree"),
+        (true, Some(_), _) => bail!("--branch and --worktree cannot be used together"),
+    }
+}
+
 async fn run(engine: &Engine, project: &str, prompt: &str, args: &Args) -> Result<()> {
     let project = project_by(engine, project).await?;
     let mut rx = engine.subscribe();
@@ -314,6 +343,7 @@ async fn run(engine: &Engine, project: &str, prompt: &str, args: &Args) -> Resul
             },
             permission: permission(args.permission.as_deref())?,
             text: prompt.to_owned(),
+            workspace: workspace(args)?,
         })
         .await?;
     follow(engine, rx, thread.id).await

@@ -314,6 +314,7 @@ async fn creators_are_refused(wipe: bool) {
                 selection: selection(&s.account, "sonnet"),
                 permission: Permission::Ask,
                 text: String::new(),
+                workspace: Workspace::Current { branch: None },
             })
             .await;
     assert!(

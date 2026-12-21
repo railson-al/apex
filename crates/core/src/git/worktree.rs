@@ -4,10 +4,13 @@ use std::path::{Component, Path, PathBuf};
 
 use super::{
     BRANCH_PREFIX, LONG, Opts, WRITE, default_branch, git_run, git_try, git_write,
-    local_branch_exists, root, utf8,
+    local_branch_exists, ref_exists, root, utf8,
 };
 use crate::error::{Error, Result};
-use crate::model::ThreadId;
+use crate::model::{BaseRef, ThreadId};
+
+/// A fetch of one branch is a small download, but a dead network must not hold a new thread.
+const FETCH: std::time::Duration = std::time::Duration::from_secs(120);
 
 const MAX_SLUG: usize = 40;
 
@@ -22,9 +25,10 @@ pub enum RemoveOutcome {
     Removed {
         branch_deleted: bool,
     },
-    /// Uncommitted, untracked or ignored files (a `.env`, a log) that removing the folder
-    /// would lose: nothing was touched. Whole ignored folders (`node_modules/`, `target/`)
-    /// are build output that can be made again and do not count.
+    /// Uncommitted, untracked or ignored files (a `.env`, a log), or commits that only the
+    /// folder's own HEAD holds (a detached HEAD), that removing the folder would lose:
+    /// nothing was touched. Whole ignored folders (`node_modules/`, `target/`) are build
+    /// output that can be made again and do not count.
     Dirty,
 }
 
@@ -53,19 +57,57 @@ fn slugify(text: &str, max: usize) -> String {
     slug.trim_end_matches('-').to_owned()
 }
 
-/// A new branch `apex/<slug>` from the local default branch, checked out at
-/// `data_dir/worktrees/<project>/<slug>`. A taken name gets `-2`, `-3`...
+/// Updates `refs/remotes/origin/<name>` from the remote, with the user's own git
+/// credentials and no question asked: a login that needs a person fails instead of
+/// waiting. Only that one ref moves. A failure says so and changes nothing.
+pub async fn fetch_base(repo: &Path, name: &str) -> Result<()> {
+    let fail = |message: String| Error::FetchFailed {
+        branch: name.to_owned(),
+        message,
+    };
+    super::branches::check_name(repo, name).await?;
+    let top = root(repo).await?;
+    let env = prompt_free_env(&top).await?;
+    let refspec = format!("+refs/heads/{name}:refs/remotes/origin/{name}");
+    let opts = Opts {
+        timeout: FETCH,
+        env: &env,
+        ..WRITE
+    };
+    git_run(
+        &top,
+        &["fetch", "--no-tags", "--quiet", "origin", &refspec],
+        opts,
+    )
+    .await
+    .map_err(|e| match e {
+        // Already scrubbed of credentials where git's own text is used.
+        Error::Git { message } => fail(message),
+        other => other,
+    })?;
+    if ref_exists(&top, &format!("refs/remotes/origin/{name}")).await {
+        Ok(())
+    } else {
+        Err(fail("the remote has no such branch".into()))
+    }
+}
+
+/// A new branch `apex/<slug>` that starts at `base`, checked out at
+/// `data_dir/worktrees/<project>/<slug>`. A taken name gets `-2`, `-3`... The base must
+/// exist: a remote one is brought up to date first by the caller (`fetch_base`).
 pub async fn create(
     repo: &Path,
     data_dir: &Path,
     title: &str,
     thread: &ThreadId,
+    base: &BaseRef,
 ) -> Result<Worktree> {
     let top = root(repo).await?;
-    let default = default_branch(&top).await?;
-    if !local_branch_exists(&top, &default).await {
+    let start = base.git_ref();
+    super::branches::check_name(&top, base.name()).await?;
+    if !ref_exists(&top, &start).await {
         return Err(Error::Git {
-            message: format!("the default branch {default} does not exist here yet"),
+            message: format!("the branch {} does not exist here yet", base.label()),
         });
     }
     let project = top
@@ -80,7 +122,6 @@ pub async fn create(
         s if s.is_empty() => format!("task-{}", thread.0.chars().take(8).collect::<String>()),
         s => s,
     };
-    let start = format!("refs/heads/{default}");
     for n in 1..=100 {
         let name = if n == 1 {
             slug.clone()
@@ -111,6 +152,27 @@ pub async fn create(
     Err(Error::Git {
         message: format!("no free branch name for {slug}"),
     })
+}
+
+/// Takes away a worktree and branch `create` made a moment ago, when the thread they were
+/// made for could not be created. Forced, because there is nothing in them to lose; and
+/// only that folder and that branch.
+pub async fn discard(repo: &Path, made: &Worktree) -> Result<()> {
+    if !made.branch.starts_with(BRANCH_PREFIX) {
+        return Err(Error::Invalid(format!(
+            "{} is not an apex branch",
+            made.branch
+        )));
+    }
+    let top = root(repo).await?;
+    if tokio::fs::try_exists(&made.path).await? {
+        git_write(&top, &["worktree", "remove", "--force", utf8(&made.path)?]).await?;
+    }
+    git_write(&top, &["worktree", "prune"]).await?;
+    if local_branch_exists(&top, &made.branch).await {
+        git_write(&top, &["branch", "-D", &made.branch]).await?;
+    }
+    Ok(())
 }
 
 /// True when `path` is strictly inside `base`, after resolving links where it exists.
@@ -147,7 +209,10 @@ fn would_lose_files(status: &[u8]) -> bool {
 /// branch, or when the caller knows the PR was merged (a squash leaves the branch
 /// unmerged as far as git can tell) and every commit on the branch is contained in
 /// `pr_head` (the PR's head commit) or in `origin/<branch>`. Commits made after the
-/// merge, which exist only here, keep the branch.
+/// merge, which exist only here, keep the branch. "Merged" means contained in the local
+/// default branch, in `origin/<default>`, or in `base`, the branch the worktree started
+/// from (the local default may be behind it). Commits that no branch holds (a detached
+/// HEAD in the folder) keep the folder, as changes do.
 pub async fn remove(
     repo: &Path,
     data_dir: &Path,
@@ -155,6 +220,7 @@ pub async fn remove(
     branch: &str,
     pr_merged: bool,
     pr_head: Option<&str>,
+    base: Option<&BaseRef>,
 ) -> Result<RemoveOutcome> {
     if !inside(&data_dir.join("worktrees"), worktree) {
         return Err(Error::Invalid(format!(
@@ -181,11 +247,39 @@ pub async fn remove(
         if !dirty.success() || would_lose_files(&dirty.stdout) {
             return Ok(RemoveOutcome::Dirty);
         }
+        if head_only_here(&top, worktree).await? {
+            return Ok(RemoveOutcome::Dirty);
+        }
         git_write(&top, &["worktree", "remove", utf8(worktree)?]).await?;
     }
     git_write(&top, &["worktree", "prune"]).await?;
-    let branch_deleted = delete_branch(&top, branch, pr_merged, pr_head).await?;
+    let branch_deleted = delete_branch(&top, branch, pr_merged, pr_head, base).await?;
     Ok(RemoveOutcome::Removed { branch_deleted })
+}
+
+/// True when the worktree's HEAD commit is on no branch, remote branch or tag: removing the
+/// folder would leave it unreachable.
+async fn head_only_here(top: &Path, worktree: &Path) -> Result<bool> {
+    let head = git_try(worktree, &["rev-parse", "--verify", "-q", "HEAD"]).await?;
+    if !head.success() {
+        return Ok(false);
+    }
+    let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
+    let held = git_try(
+        top,
+        &[
+            "for-each-ref",
+            "--count=1",
+            "--contains",
+            &head,
+            "--format=%(refname)",
+            "refs/heads",
+            "refs/remotes",
+            "refs/tags",
+        ],
+    )
+    .await?;
+    Ok(held.success() && held.stdout.iter().all(u8::is_ascii_whitespace))
 }
 
 async fn is_ancestor(top: &Path, ancestor: &str, of: &str) -> Result<bool> {
@@ -199,13 +293,23 @@ async fn delete_branch(
     branch: &str,
     pr_merged: bool,
     pr_head: Option<&str>,
+    base: Option<&BaseRef>,
 ) -> Result<bool> {
     if !local_branch_exists(top, branch).await {
         return Ok(false);
     }
     let local = format!("refs/heads/{branch}");
     let default = default_branch(top).await?;
-    let mut safe = is_ancestor(top, &local, &format!("refs/heads/{default}")).await?;
+    let mut targets = vec![format!("refs/heads/{default}")];
+    targets.push(format!("refs/remotes/origin/{default}"));
+    targets.extend(base.map(BaseRef::git_ref));
+    let mut safe = false;
+    for target in &targets {
+        if ref_exists(top, target).await && is_ancestor(top, &local, target).await? {
+            safe = true;
+            break;
+        }
+    }
     if !safe && pr_merged {
         // A missing remote ref (deleted and pruned) says nothing, so the branch stays.
         let remote = format!("refs/remotes/origin/{branch}");
@@ -270,6 +374,15 @@ fn no_prompt_env(user_ssh: bool) -> Vec<(&'static str, &'static str)> {
     env
 }
 
+/// The environment of a git that talks to the remote: no question, however it is configured.
+async fn prompt_free_env(dir: &Path) -> Result<Vec<(&'static str, &'static str)>> {
+    let configured = git_try(dir, &["config", "--get", "core.sshCommand"]).await?;
+    let user_ssh = std::env::var_os("GIT_SSH_COMMAND").is_some()
+        || std::env::var_os("GIT_SSH").is_some()
+        || !configured.stdout.is_empty();
+    Ok(no_prompt_env(user_ssh))
+}
+
 /// Pushes an `apex/` branch to `origin` with an explicit refspec, never forced.
 /// The default branch and any other branch are refused here, not by the caller.
 pub async fn push(worktree: &Path, branch: &str) -> Result<()> {
@@ -287,11 +400,7 @@ pub async fn push(worktree: &Path, branch: &str) -> Result<()> {
     if default_branch(worktree).await? == branch {
         return Err(refuse("it is the default branch"));
     }
-    let configured = git_try(worktree, &["config", "--get", "core.sshCommand"]).await?;
-    let user_ssh = std::env::var_os("GIT_SSH_COMMAND").is_some()
-        || std::env::var_os("GIT_SSH").is_some()
-        || !configured.stdout.is_empty();
-    let env = no_prompt_env(user_ssh);
+    let env = prompt_free_env(worktree).await?;
     let refspec = format!("{name}:{name}");
     let opts = Opts {
         timeout: LONG,

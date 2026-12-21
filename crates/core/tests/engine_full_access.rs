@@ -23,6 +23,7 @@ async fn thread_with(
             selection: selection(account, "sonnet"),
             permission,
             text: text.into(),
+            workspace: Workspace::Current { branch: None },
         })
         .await
         .unwrap()

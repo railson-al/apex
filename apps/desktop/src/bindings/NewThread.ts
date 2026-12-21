@@ -2,5 +2,6 @@
 import type { Permission } from "./Permission";
 import type { ProjectId } from "./ProjectId";
 import type { Selection } from "./Selection";
+import type { Workspace } from "./Workspace";
 
-export type NewThread = { projectId: ProjectId, selection: Selection, permission: Permission, text: string, };
+export type NewThread = { projectId: ProjectId, selection: Selection, permission: Permission, text: string, workspace: Workspace, };

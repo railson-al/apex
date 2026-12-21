@@ -170,6 +170,9 @@ async fn a_worktree_watches_its_own_git_folder() {
         data.path(),
         "w",
         &apex_core::model::ThreadId("t".into()),
+        &apex_core::model::BaseRef::Local {
+            name: "main".into(),
+        },
     )
     .await
     .unwrap();
