@@ -50,6 +50,8 @@ export const threads: Record<keyof typeof en, Msg> = {
   "threads.permission.allow": "Permitir",
   "threads.permission.allowSession": "Permitir nesta conversa",
   "threads.permission.deny": "Negar",
+  "threads.permission.auto": "Modo automático",
+  "threads.permission.autoHint": "Não perguntar mais nesta conversa",
   "threads.permission.allowed": "Permitido",
   "threads.permission.allowedSession": "Permitido nesta conversa",
   "threads.permission.denied": "Negado",

@@ -32,6 +32,7 @@ export const board = {
   "board.panel.openThread": "Open thread",
   "board.panel.kept": "The PR was merged, but the folder {path} was kept because it has changes that were never committed. Open the thread to see them in Files or Git, or use its terminal.",
   "board.panel.permission": "The agent asked for permission",
+  "board.panel.access": "Permission",
   "board.panel.resume": "Resume",
   "board.panel.stop": "Stop",
   "board.plan.title": "Plan by {model}",

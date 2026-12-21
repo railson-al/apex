@@ -259,6 +259,30 @@ describe("side panel", () => {
     await waitFor(() => expect(resume).toHaveBeenCalledWith("notif"));
   });
 
+  it("a task that waits for a permission can go automatic, and any task can go back to asking", async () => {
+    await open({
+      task: "pix",
+      before: (d) => {
+        const real = d.snapshot;
+        vi.spyOn(d, "snapshot").mockImplementation(async () => {
+          const snap = await real();
+          return { ...snap, threads: snap.threads.map((t) => (t.id === "pix" ? { ...t, status: "needs_you" as const, note: { type: "waiting_permission" as const }, permission: "ask" as const } : t)) };
+        });
+      },
+    });
+    const panel = screen.getByRole("dialog", { name: "Checkout com Pix" });
+    expect(within(panel).getByText("O agente pediu permissão")).toBeTruthy();
+    const set = vi.spyOn(demo, "setThreadPermission");
+    const auto = within(panel).getByRole("button", { name: "Modo automático" });
+    expect(auto.title).toBe("Não perguntar mais nesta conversa");
+    fireEvent.click(auto);
+    expect(set).toHaveBeenCalledWith("pix", "full");
+    const select = within(panel).getByRole("combobox", { name: "Permissão" }) as HTMLSelectElement;
+    expect(select.options[0]?.textContent).toBe("Acesso total");
+    fireEvent.change(select, { target: { value: "auto_edit" } });
+    expect(set).toHaveBeenLastCalledWith("pix", "auto_edit");
+  });
+
   it("a merged task whose folder was kept stays on the board and says where the folder is", async () => {
     const path = "/home/dev/.apex/worktrees/loja-web/atualiza-next";
     await open({

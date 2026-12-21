@@ -83,7 +83,7 @@ export const board = (): BoardConfig => ({
 
 export const settings = (): Settings => ({
   theme: "light", language: "pt-BR", textSize: "normal", codeFont: "geist_mono", notify: true,
-  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {},
+  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {}, defaultPermission: "full",
 });
 
 export const programs = () => [

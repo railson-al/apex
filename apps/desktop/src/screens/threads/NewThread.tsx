@@ -8,7 +8,7 @@ import { useAddProject } from "../../components/addProject";
 import { useT } from "../../i18n";
 import { providerName } from "../../i18n/describe";
 import { nav } from "../../nav";
-import { getStore, useAccounts, usePrograms, useProjects } from "../../store";
+import { getStore, useAccounts, usePrograms, useProjects, useSettings } from "../../store";
 import { reportError } from "../../toast";
 import type { Permission, Project, Selection, ThreadId } from "../../types";
 import { Composer, clearDraft, setDraft } from "./Composer";
@@ -33,7 +33,10 @@ export function NewThread({ projectId, onProject, onCreated }: Props) {
   const programs = usePrograms();
   const project: Project | undefined = projects.find((p) => p.id === projectId) ?? projects[0];
   const [picked, setPicked] = useState<Selection | null>(null);
-  const [permission, setPermission] = useState<Permission>("ask");
+  const settings = useSettings();
+  // Starts as the setting says; what the user picks here is only for this thread.
+  const [pickedPermission, setPermission] = useState<Permission | null>(null);
+  const permission = pickedPermission ?? settings.defaultPermission;
   const [trusting, setTrusting] = useState<{ project: Project; text: string } | null>(null);
   const [nonce, setNonce] = useState(0);
   const input = useRef<HTMLTextAreaElement | null>(null);
