@@ -242,3 +242,34 @@ textarea.input { padding: 10px 12px; resize: vertical; }
 .term-box .xterm { height: 100%; }
 .term-ended { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -6px 14px 14px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--free); }
 .term-box .xterm-viewport { background: transparent !important; }
+
+/* ---- foot of the sidebar: settings, usage, updates ---- */
+.foot-actions { display: flex; align-items: center; gap: 2px; }
+.foot-actions.rail { flex-direction: column; align-items: stretch; }
+.foot-actions:not(.rail) .foot-btn { width: 36px; padding: 0; justify-content: center; }
+
+.dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.usage-list { display: flex; flex-direction: column; gap: 22px; max-height: min(60vh, 520px); padding-right: 4px; }
+.usage-acct { display: flex; flex-direction: column; gap: 12px; }
+.usage-head { margin: 0; display: flex; align-items: center; gap: 0; font-size: 15px; font-weight: 600; min-width: 0; }
+.usage-plan { margin-left: 10px; padding: 1px 8px; border-radius: 999px; background: var(--free); color: var(--mute); font-size: 12px; font-weight: 500; flex: none; }
+.usage-note { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.usage-err { margin: 0; color: var(--red); }
+.usage-win { display: flex; flex-direction: column; gap: 6px; }
+.usage-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.usage-pct { display: inline-flex; gap: 8px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.usage-pct[data-level="high"] { color: var(--warn); }
+.usage-pct[data-level="critical"] { color: var(--red); }
+.usage-bar { height: 8px; border-radius: 4px; background: var(--free); overflow: hidden; }
+.usage-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--acc); min-width: 2px; }
+.usage-bar[data-level="high"] > span { background: var(--warn); }
+/* Stripes as well as red, so the state is not told by color alone. */
+.usage-bar[data-level="critical"] > span { background: repeating-linear-gradient(135deg, var(--red) 0 6px, color-mix(in srgb, var(--red) 55%, var(--pane)) 6px 10px); }
+
+.upd-list { display: flex; flex-direction: column; }
+.upd-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.upd-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.upd-name { margin: 0; font-size: 15px; font-weight: 600; }
+.upd-ok { color: var(--acc); }
+.upd-err { color: var(--red); overflow-wrap: anywhere; }
+.upd-warn { color: var(--warn); }

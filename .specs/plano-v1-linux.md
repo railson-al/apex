@@ -101,6 +101,8 @@ pr_refresh(id) -> PullRequest? | pr_file_diff(id, path)
 terminal_open(thread_id, cols, rows) -> TerminalId | terminal_write | terminal_resize | terminal_close
 update_settings(Settings) | update_board(project_id?, BoardConfig?)
 data_usage() | clean_worktrees() | export_data(path) | delete_all_data()
+account_usage(id) -> AccountUsage   sob demanda, nunca em segundo plano
+refresh_models(provider?) | update_program(provider) -> ProgramUpdate   o atualizador oficial; recusa com agente rodando
 subscribe() -> eventos; quem ficar para trás recebe Reload
 ```
 

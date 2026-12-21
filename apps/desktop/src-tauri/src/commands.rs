@@ -65,6 +65,9 @@ engine_commands! {
     clean_worktrees() -> ();
     export_data(path: PathBuf) -> ();
     delete_all_data() -> ();
+    account_usage(id: AccountId) -> AccountUsage;
+    refresh_models(provider: Option<Provider>) -> ();
+    update_program(provider: Provider) -> ProgramUpdate;
 }
 
 /// An API key as it arrives from the UI. It becomes a `Secret` while it is deserialised, so

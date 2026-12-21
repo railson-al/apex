@@ -2,6 +2,7 @@
 // Portuguese on purpose: it stands for what the agents and the repositories contain.
 import type {
   Account,
+  AccountUsage,
   Activity,
   BoardConfig,
   ChangedFile,
@@ -86,9 +87,26 @@ export const settings = (): Settings => ({
   keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {},
 });
 
+/** What the programs say about the subscriptions in the demo: one account near its limit, one past 90%. */
+export const usage = (now: number): Record<string, AccountUsage["windows"]> => ({
+  cp: [
+    { kind: { type: "five_hours" }, usedPercent: 12, resetsAt: now + 2.5 * 3_600_000 },
+    { kind: { type: "week" }, usedPercent: 34, resetsAt: now + 3 * 86_400_000 },
+  ],
+  ct: [
+    { kind: { type: "five_hours" }, usedPercent: 78, resetsAt: now + 50 * MIN },
+    { kind: { type: "week" }, usedPercent: 93, resetsAt: now + 4 * 86_400_000 },
+    { kind: { type: "week_of_model", name: "Fable" }, usedPercent: 41, resetsAt: now + 4 * 86_400_000 },
+  ],
+  gp: [
+    { kind: { type: "five_hours" }, usedPercent: 4, resetsAt: now + 4 * 3_600_000 },
+    { kind: { type: "week" }, usedPercent: 2, resetsAt: null },
+  ],
+});
+
 export const programs = () => [
-  { name: "claude", path: "/usr/local/bin/claude", version: "2.1.0" },
-  { name: "codex", path: "/usr/local/bin/codex", version: "0.9.0" },
+  { name: "claude", path: "/usr/local/bin/claude", version: "2.1.0 (Claude Code)" },
+  { name: "codex", path: "/usr/local/bin/codex", version: "codex-cli 0.9.0" },
   { name: "git", path: "/usr/bin/git", version: "2.47.0" },
   { name: "gh", path: "/usr/bin/gh", version: "2.60.0" },
 ];

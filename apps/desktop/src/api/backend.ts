@@ -2,6 +2,7 @@ import type {
   AccountId,
   Account,
   AccountColor,
+  AccountUsage,
   AccountKind,
   BoardConfig,
   ChangeKind,
@@ -15,6 +16,7 @@ import type {
   NewThread,
   Permission,
   PermissionDecision,
+  ProgramUpdate,
   Project,
   ProjectId,
   PullRequest,
@@ -99,6 +101,19 @@ export interface Backend {
   /** Opens the folder with the app's logs in the file manager. */
   openLogsDir(): Promise<void>;
 
+  /**
+   * How much of a subscription is used. Asks the official program, so call it when the user looks, never on a timer.
+   * An empty `windows` means the provider does not say. Rejects for an API-key account and for one that is not logged in.
+   */
+  accountUsage(id: AccountId): Promise<AccountUsage>;
+  /** Asks the programs again which models each connected account has (every provider when null). Resolves when all answered. */
+  refreshModels(provider: Provider | null): Promise<void>;
+  /**
+   * Runs the official updater of a provider's program (it checks and installs in one step), then reads the versions and
+   * the models again. Rejects while an agent of the provider works, while another update of it runs, and when the updater fails.
+   */
+  updateProgram(provider: Provider): Promise<ProgramUpdate>;
+
   /** Events as the engine emits them. Returns the unsubscribe function. */
   subscribe(callback: (event: CoreEvent) => void): () => void;
 }
@@ -112,5 +127,6 @@ export const BACKEND_METHODS = [
   "openThread", "gitStatus", "fileDiff", "commit", "listDir", "prRefresh", "prFileDiff",
   "terminalOpen", "terminalWrite", "terminalResize", "terminalClose",
   "updateSettings", "updateBoard", "dataUsage", "cleanWorktrees", "exportData", "deleteAllData", "openLogsDir",
+  "accountUsage", "refreshModels", "updateProgram",
   "subscribe",
 ] as const satisfies readonly (keyof Backend)[];

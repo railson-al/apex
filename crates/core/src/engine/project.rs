@@ -1135,7 +1135,7 @@ impl Inner {
     }
 }
 
-async fn program_version(program: &Path) -> Option<String> {
+pub(super) async fn program_version(program: &Path) -> Option<String> {
     let opts = git::Opts {
         read_only: true,
         stdin: None,

@@ -21,6 +21,7 @@ use crate::error::{Error, Result};
 use crate::model::{ChangeKind, ChangedFile, DiffLine, DiffLineKind, FileDiff, GitStatus};
 use crate::platform::{self, ProcessTree};
 
+pub(crate) use gh::parse_time;
 pub use gh::{create_pr, merge_pr, pr_file_diff, pr_head_sha, view_pr};
 pub use guard::{BranchRefs, RefMove, TreeChange, TreeState, branch_refs, tree_state};
 pub use worktree::{RemoveOutcome, Worktree, create, dir_size, push, remove};
@@ -176,7 +177,7 @@ pub(crate) async fn exec(
 }
 
 /// Reads up to `max` bytes. The flag says there was more.
-async fn read_capped(mut pipe: impl AsyncRead + Unpin, max: usize) -> (Vec<u8>, bool) {
+pub(crate) async fn read_capped(mut pipe: impl AsyncRead + Unpin, max: usize) -> (Vec<u8>, bool) {
     let mut buf = Vec::new();
     let mut chunk = vec![0u8; 16 * 1024];
     loop {

@@ -161,7 +161,17 @@ impl Codex {
                 all["nextCursor"] = if second { Value::Null } else { json!("page2") };
                 reply(id, all);
             }
-            "account/rateLimits/read" => reply(id, self.rate_limits()),
+            "account/rateLimits/read" => match crate::usage_mode("CODEX_HOME").as_str() {
+                "error" => emit(&json!({"id": id, "error": {
+                    "code": -32600, "message": "codex account authentication required to read rate limits"}})),
+                "old" => emit(&json!({"id": id, "error": {
+                    "code": -32601, "message": "Method not found"}})),
+                "none" => reply(
+                    id,
+                    json!({"rateLimits": {"primary": null, "secondary": null}}),
+                ),
+                _ => reply(id, self.rate_limits()),
+            },
             "account/login/start" => {
                 self.api_key_login = params.get("type").and_then(Value::as_str) == Some("apiKey");
                 reply(id, json!({"type": "apiKey"}));

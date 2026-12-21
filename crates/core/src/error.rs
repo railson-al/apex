@@ -23,6 +23,14 @@ pub enum Error {
     Invalid(String),
     #[error("agent: {0}")]
     Agent(String),
+    /// An update was asked for while an agent of the provider is working.
+    #[error("agents are running: wait for them to finish, then update")]
+    AgentsRunning,
+    #[error("an update of this program is already running")]
+    UpdateRunning,
+    /// The official updater failed or was stopped; carries its last useful line.
+    #[error("update failed: {0}")]
+    UpdateFailed(String),
     #[error("keychain: {0}")]
     Keychain(String),
     /// The project was not trusted by the user, so no agent may start in it.

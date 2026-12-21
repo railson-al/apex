@@ -1,0 +1,12 @@
+{
+  "name": "t3-e0faf9fa-b2e218c3f65d01d3",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

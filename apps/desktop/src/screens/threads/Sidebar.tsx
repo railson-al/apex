@@ -4,6 +4,7 @@ import { api } from "../../api";
 import { AccountMark } from "../../components/AccountMark";
 import { useAppRoot } from "../../components/AppRoot";
 import { useFocusTrap } from "../../components/Dialog";
+import { FootActions } from "../../components/FootActions";
 import { Icon, type IconName } from "../../components/Icon";
 import { rootScale } from "../../components/placement";
 import { ColumnButton, type SideColumnState, shortcutLabel } from "../../components/SideColumn";
@@ -162,8 +163,8 @@ export function Sidebar({ column, groups, currentId, viewOpen, onView, onOpen, o
           </section>
         ))}
       </div>
-      <button type="button" className="nav" onClick={() => nav.openSettings()}><Icon name="settings" />{t("common.settings")}</button>
       {viewOpen && <ViewOptions edge={aside} onClose={() => onView(false)} />}
+      <FootActions />
     </aside>
   );
 }

@@ -30,6 +30,7 @@ mod prompts;
 mod runner;
 mod scheduler;
 mod threads;
+mod update;
 mod workspace;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -73,6 +74,8 @@ pub struct EngineOptions {
     pub limit_retry: Duration,
     /// How long a login may wait for the user before it counts as failed.
     pub login_timeout: Duration,
+    /// How long the official updater of a program may run before it is killed.
+    pub update_timeout: Duration,
     /// Look for the programs, check the accounts and adopt the user's own logins at startup.
     pub background_setup: bool,
 }
@@ -85,6 +88,7 @@ impl Default for EngineOptions {
             permission_timeout: Duration::from_secs(300),
             limit_retry: Duration::from_secs(900),
             login_timeout: crate::accounts::LOGIN_TIMEOUT,
+            update_timeout: Duration::from_secs(300),
             background_setup: true,
         }
     }
@@ -127,6 +131,8 @@ pub(crate) struct State {
     pub terminals: HashMap<TerminalId, workspace::TerminalEntry>,
     pub watcher: Option<(ThreadId, u64)>,
     pub limit_timers: HashMap<AccountId, u64>,
+    /// Providers whose program is being updated: no agent of theirs may start.
+    pub updating: HashSet<Provider>,
     pub closing: bool,
 }
 
@@ -495,6 +501,7 @@ impl Engine {
             terminals: HashMap::new(),
             watcher: None,
             limit_timers: HashMap::new(),
+            updating: HashSet::new(),
             closing: false,
         };
         let inner = Arc::new(Inner {
