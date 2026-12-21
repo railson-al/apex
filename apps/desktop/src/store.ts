@@ -9,7 +9,7 @@ export const PAGE_SIZE = 50;
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system", language: "system", textSize: "normal", codeFont: "geist_mono", notify: true,
-  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {}, defaultPermission: "full",
+  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {}, defaultPermission: "full", newThreadWorkspace: "current", worktreeBase: "remote_default",
 };
 
 export type StoreStatus = "loading" | "ready" | "error";

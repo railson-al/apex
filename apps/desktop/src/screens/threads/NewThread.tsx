@@ -12,6 +12,7 @@ import { getStore, useAccounts, usePrograms, useProjects, useSettings } from "..
 import { reportError } from "../../toast";
 import type { Permission, Project, Selection, ThreadId } from "../../types";
 import { Composer, clearDraft, setDraft } from "./Composer";
+import { NO_CHOICE, WorkspaceBar, type WorkspaceChoice, effectiveMode, useBranches, workspaceOf } from "./WorkspaceBar";
 
 const SLOT = "\u0000";
 
@@ -36,6 +37,13 @@ export function NewThread({ projectId, onProject, onCreated }: Props) {
   // Starts as the setting says; what the user picks here is only for this thread.
   const [pickedPermission, setPermission] = useState<Permission | null>(null);
   const permission = pickedPermission ?? settings.defaultPermission;
+  // Where it works: starts from the settings each time, and what is picked here is for this thread only. A pick belongs to
+  // the project it was made in (its branches are not another project's).
+  const [placed, setPlaced] = useState<{ projectId: string; choice: WorkspaceChoice } | null>(null);
+  const choice = placed && placed.projectId === project?.id ? placed.choice : NO_CHOICE;
+  const branches = useBranches(project?.id ?? null);
+  const mode = effectiveMode(settings, branches?.branches ?? null, choice);
+  const [creating, setCreating] = useState(false);
   const [trusting, setTrusting] = useState<{ project: Project; text: string } | null>(null);
   const [nonce, setNonce] = useState(0);
   const input = useRef<HTMLTextAreaElement | null>(null);
@@ -51,9 +59,16 @@ export function NewThread({ projectId, onProject, onCreated }: Props) {
   const create = async (target: Project, text: string) => {
     // Rejecting keeps the text: the composer (or the trust dialog) puts it back and shows the error.
     if (!selection) throw new Error(t(blocked === "noneAllowed" ? "threads.firstRun.noneAllowed" : "threads.firstRun.noModels"));
-    const thread = await api.createThread({ projectId: target.id, selection, permission, text });
-    getStore().apply({ type: "thread", thread }); // the event may still be on its way
-    onCreated(thread.id);
+    // A worktree starts from a branch that is fetched first: it can take seconds, and nothing else may be sent meanwhile.
+    setCreating(true);
+    try {
+      const workspace = workspaceOf(settings, branches?.branches ?? null, choice);
+      const thread = await api.createThread({ projectId: target.id, selection, permission, text, workspace });
+      getStore().apply({ type: "thread", thread }); // the event may still be on its way
+      onCreated(thread.id);
+    } finally {
+      setCreating(false);
+    }
   };
   const send = async (text: string) => {
     if (!project) return;
@@ -139,6 +154,21 @@ export function NewThread({ projectId, onProject, onCreated }: Props) {
         onResume={() => {}}
         base={project.path}
         onSend={send}
+        sendingNote={
+          choice.branch && mode === "current" && choice.branch !== branches?.branches?.current
+            ? t("workspace.switching", { branch: choice.branch })
+            : mode === "worktree" ? t("workspace.preparing") : undefined
+        }
+        footer={
+          <WorkspaceBar
+            project={project}
+            settings={settings}
+            state={branches}
+            choice={choice}
+            onChoice={(c) => setPlaced({ projectId: project.id, choice: c })}
+            disabled={creating}
+          />
+        }
       />
       {add.dialog}
       {trusting && (

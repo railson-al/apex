@@ -5,6 +5,7 @@ import type {
   AccountUsage,
   AccountKind,
   BoardConfig,
+  Branches,
   ChangeKind,
   CoreEvent,
   DataUsage,
@@ -60,6 +61,8 @@ export interface Backend {
   updateAccount(id: AccountId, name: string, color: AccountColor | null): Promise<void>;
   disconnectAccount(id: AccountId): Promise<void>;
 
+  /** Branches of the project folder for the new-thread bar. Reads the repository only (no network); resolves with `isRepo: false` for a folder that is not one. */
+  listBranches(projectId: ProjectId): Promise<Branches>;
   createThread(thread: NewThread): Promise<Thread>;
   sendMessage(threadId: ThreadId, text: string): Promise<void>;
   stopThread(id: ThreadId): Promise<void>;
@@ -122,7 +125,7 @@ export interface Backend {
 export const BACKEND_METHODS = [
   "snapshot", "threadItems", "addProject", "trustProject", "removeProject", "setAllowedAccounts",
   "connectAccount", "setAccountKey", "loginAccount", "cancelLogin", "setAccountSlots", "updateAccount", "disconnectAccount",
-  "createThread", "sendMessage", "stopThread", "deleteThread", "setThreadSelection", "setThreadPermission", "answerPermission",
+  "listBranches", "createThread", "sendMessage", "stopThread", "deleteThread", "setThreadSelection", "setThreadPermission", "answerPermission",
   "createTask", "moveTask", "approvePlan", "requestPlanChange", "returnTask", "mergePr", "resumeThread",
   "openThread", "gitStatus", "fileDiff", "commit", "listDir", "prRefresh", "prFileDiff",
   "terminalOpen", "terminalWrite", "terminalResize", "terminalClose",

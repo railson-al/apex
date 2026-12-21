@@ -1,0 +1,10 @@
+/* The slim bar under the message box. */
+.wbar { max-width: 680px; margin: 4px auto 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 4px; min-height: 32px; font-size: 13px; color: var(--mute); }
+.wbar .grow { flex: 1 1 0; min-width: 0; }
+.wb-btn { min-height: 28px; max-width: 60%; min-width: 0; border: 0; border-radius: 8px; background: transparent; font-size: 13px; padding: 0 6px 0 8px; color: var(--mute); }
+.wb-btn[disabled] { opacity: .6; }
+.wb-btn .dd-val svg { vertical-align: -3px; margin-right: 6px; }
+.wb-note { min-width: 0; text-align: right; text-wrap: pretty; }
+.wb-info { min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; }
+.wb-info .ell { min-width: 0; }
+.composer-note { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); }

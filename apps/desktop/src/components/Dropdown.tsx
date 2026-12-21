@@ -34,6 +34,8 @@ type Props<V extends string> = {
   style?: CSSProperties;
   /** Width of the button in px, or full width. */
   width?: number;
+  /** Least width of the open menu in px, for rows with long names or hints; the default is 220 or the button's width. */
+  menuWidth?: number;
   /** Size of the chevron, 16 unless the button holds a heading. */
   chevron?: number;
   id?: string;
@@ -67,7 +69,7 @@ const labelOf = <V extends string>(r: Row<V>) => (r.type === "option" ? r.option
  * With `search` focus moves to the filter field instead, and typing filters.
  */
 export function Dropdown<V extends string>({
-  value, options, actions = [], onChange, placeholder, search, className, style, width, chevron = 16, id, title, disabled, "aria-label": ariaLabel,
+  value, options, actions = [], onChange, placeholder, search, className, style, width, menuWidth, chevron = 16, id, title, disabled, "aria-label": ariaLabel,
 }: Props<V>) {
   const t = useT();
   const root = useAppRoot();
@@ -93,7 +95,7 @@ export function Dropdown<V extends string>({
   const place = () => {
     const anchor = trigger.current;
     const height = Math.min(MAX_HEIGHT, rows.length * ROW_HEIGHT + 16 + (search ? 52 : 0));
-    const p = placePopover(anchor, root, { width: Math.max(MIN_WIDTH, anchor ? anchor.getBoundingClientRect().width / rootScale(root) : 0), height });
+    const p = placePopover(anchor, root, { width: Math.max(MIN_WIDTH, menuWidth ?? 0, anchor ? anchor.getBoundingClientRect().width / rootScale(root) : 0), height });
     setPos({ ...p, maxHeight: Math.min(Number(p.maxHeight) || MAX_HEIGHT, MAX_HEIGHT) });
   };
   // Placed when it opens and when the window changes, not when the list does (the menu would jump while typing).

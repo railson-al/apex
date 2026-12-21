@@ -92,7 +92,7 @@ describe("demo backend", () => {
     expect(await stageModels("login")).toEqual({ implementation: picked });
     await demo.setThreadSelection("filtro", picked); // waiting for the plan
     expect(await stageModels("filtro")).toEqual({ planning: picked });
-    const loose = await demo.createThread({ projectId: "loja-web", selection: picked, permission: "ask", text: "oi" });
+    const loose = await demo.createThread({ projectId: "loja-web", selection: picked, permission: "ask", text: "oi", workspace: { type: "current", branch: null } });
     await demo.setThreadSelection(loose.id, { ...picked, model: "opus" }); // a loose thread keeps only its selection
     expect(await stageModels(loose.id)).toEqual({});
   });

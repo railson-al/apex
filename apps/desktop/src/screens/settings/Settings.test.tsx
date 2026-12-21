@@ -219,6 +219,19 @@ describe("data, appearance, about", () => {
     expect(update.mock.calls[0]?.[0].defaultPermission).toBe("ask");
   });
 
+  it("chooses where new conversations work and what new worktrees start from", async () => {
+    await open("appearance");
+    const update = vi.spyOn(demo, "updateSettings");
+    const where = screen.getByRole("combobox", { name: "Onde as novas conversas trabalham" });
+    const base = screen.getByRole("combobox", { name: "Novas worktrees partem de" });
+    expect(where.textContent).toBe("Pasta atual");
+    expect(base.textContent).toBe("origin/branch padrão");
+    choose(where, "Nova worktree");
+    expect(update.mock.calls[0]?.[0].newThreadWorkspace).toBe("worktree");
+    choose(base, "Branch padrão local");
+    expect(update.mock.calls[1]?.[0].worktreeBase).toBe("local_default");
+  });
+
   it("about: version, updates without a button, and missing programs can be picked", async () => {
     await open("about");
     expect(screen.getByText("Apex, versão 0.1.0")).toBeTruthy();

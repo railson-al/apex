@@ -3,7 +3,7 @@ import { Select } from "../../components/Select";
 import { useT } from "../../i18n";
 import { useSettings } from "../../store";
 import { reportError } from "../../toast";
-import type { CodeFont, Language, Permission, Settings, TextSize, Theme } from "../../types";
+import type { CodeFont, Language, Permission, Settings, TextSize, Theme, WorkspaceMode, WorktreeBase } from "../../types";
 import { PERMISSIONS } from "../threads/Composer";
 import { PageHead, SetRow } from "./SetRow";
 
@@ -65,6 +65,16 @@ export function AppearanceTab() {
         <h2 className="h-group">{t("settings.appearance.agents")}</h2>
         <SetRow label={t("settings.appearance.permission")} hint={t("settings.appearance.permissionHint")}>
           <Select width={190} aria-label={t("settings.appearance.permission")} value={settings.defaultPermission} options={PERMISSIONS.map((value) => ({ value, label: t(`permission.${value}`) })) satisfies { value: Permission; label: string }[]} onChange={(defaultPermission) => set({ defaultPermission })} />
+        </SetRow>
+        <SetRow label={t("settings.workspace.mode")} hint={t("settings.workspace.modeHint")}>
+          <Select width={190} aria-label={t("settings.workspace.mode")} value={settings.newThreadWorkspace} options={[
+            { value: "current", label: t("workspace.current") }, { value: "worktree", label: t("workspace.worktree") },
+          ] satisfies { value: WorkspaceMode; label: string }[]} onChange={(newThreadWorkspace) => set({ newThreadWorkspace })} />
+        </SetRow>
+        <SetRow label={t("settings.workspace.base")} hint={t("settings.workspace.baseHint")}>
+          <Select width={250} aria-label={t("settings.workspace.base")} value={settings.worktreeBase} options={[
+            { value: "remote_default", label: t("settings.workspace.remote") }, { value: "local_default", label: t("settings.workspace.local") },
+          ] satisfies { value: WorktreeBase; label: string }[]} onChange={(worktreeBase) => set({ worktreeBase })} />
         </SetRow>
       </section>
     </>

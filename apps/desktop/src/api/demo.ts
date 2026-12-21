@@ -1,6 +1,6 @@
 import { readDemoParams } from "../demoParams";
 import type {
-  Account, AgentStage, BoardConfig, CoreEvent, DirEntry, FileDiff, GitStatus, Item, ItemBody, ModelInfo, Note, ProgramStatus, Project, Provider,
+  Account, AgentStage, BaseRef, BoardConfig, CoreEvent, DirEntry, FileDiff, GitStatus, Item, ItemBody, ModelInfo, Note, ProgramStatus, Project, Provider,
   Settings, Snapshot, Stage, Thread, ThreadId,
 } from "../types";
 import type { Backend } from "./backend";
@@ -139,7 +139,7 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
     const id = `n${++counter}`;
     const t: Thread = {
       id, description: "", status: "queued", note: { type: "none" }, permission: settings.defaultPermission, stage: null, position: threads.size + 1,
-      branch: null, worktree: null, stageModels: {}, reviewRounds: 0, plan: null, research: null, pr: null,
+      branch: null, worktree: null, base: null, stageModels: {}, reviewRounds: 0, plan: null, research: null, pr: null,
       createdAt: Date.now(), updatedAt: Date.now(), ...fields,
     };
     threads.set(id, t);
@@ -248,8 +248,20 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
       emit({ type: "account_removed", account_id: id });
     },
 
+    listBranches: async (projectId) => d.branches(projectId),
     createThread: async (n) => {
-      const t = newThread({ projectId: n.projectId, title: n.text.slice(0, 48), selection: n.selection, permission: n.permission, status: "running" });
+      // As in the engine: a worktree thread gets an `apex/` branch and a folder of its own, from the base the settings (or the choice) say.
+      const worktree: Partial<Thread> = {};
+      if (n.workspace.type === "worktree") {
+        const listed = d.branches(n.projectId);
+        const fallback = settings.worktreeBase === "remote_default" && listed.hasRemote ? "remote" : "local";
+        const base: BaseRef = n.workspace.base ?? { type: fallback, name: listed.default ?? "main" };
+        const slug = n.text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "thread";
+        worktree.branch = `apex/${slug}`;
+        worktree.worktree = `/home/dev/.apex/worktrees/${n.projectId}/${slug}`;
+        worktree.base = base;
+      }
+      const t = newThread({ projectId: n.projectId, title: n.text.slice(0, 48), selection: n.selection, permission: n.permission, status: "running", ...worktree });
       say(t.id, n.text);
       return thread(t.id);
     },

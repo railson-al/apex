@@ -13,6 +13,7 @@ import { Composer } from "./Composer";
 import { Conversation } from "./Conversation";
 import { NewThread, EmptyHeading } from "./NewThread";
 import { Panel, type PanelTab } from "./Panel";
+import { ThreadWorkspace } from "./WorkspaceBar";
 import { Sidebar } from "./Sidebar";
 import { groupThreads } from "./grouping";
 import "./threads.css";
@@ -54,6 +55,7 @@ function ThreadPane({ thread }: { thread: Thread }) {
         base={thread.worktree ?? project?.path ?? null}
         pickerOpen={!!demoParams.picker}
         pickerNote={thread.stage ? t("picker.appliesNextRun") : undefined}
+        footer={<ThreadWorkspace thread={thread} project={project} />}
         onSend={async (text) => {
           const asChange = changing && waiting;
           setChanging(false);
@@ -102,6 +104,11 @@ export function ThreadsScreen() {
 
   const startNew = (projectId: string | null) =>
     setDraft({ projectId: projectId ?? threads.find((x) => x.id === selectedId)?.projectId ?? null, from: selectedId });
+  // `?compose=1` (the demo) opens on the new-thread screen.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on mount
+  useEffect(() => {
+    if (demoParams.compose) setDraft({ projectId: demoParams.thread ? (threads.find((x) => x.id === demoParams.thread)?.projectId ?? null) : null, from: selectedId });
+  }, []);
   const context = [project?.name, current?.stage ? t("threads.stage", { stage: t(`stage.${current.stage}`) }) : ""].filter(Boolean).join(", ");
 
   return (

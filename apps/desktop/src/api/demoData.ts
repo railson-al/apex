@@ -1,6 +1,7 @@
 // The prototype's data (.specs/telas), in the shapes of crates/core/src/model.rs. Text is
 // Portuguese on purpose: it stands for what the agents and the repositories contain.
 import type {
+  Branches,
   Account,
   AccountUsage,
   Activity,
@@ -70,6 +71,20 @@ export const accounts = (): Account[] => [
 export const projects = (): Project[] =>
   ["loja-web", "api-pagamentos", "app-mobile"].map((name) => ({ id: name, name, path: `/home/dev/${name}`, trusted: true, allowedAccounts: null }));
 
+/** What the new-thread bar shows. The projects differ so every state of the bar can be seen: a full repository, one with no remote. */
+export const branches = (projectId: string): Branches => {
+  const local = (names: string[], used: Record<string, string> = {}) => names.map((name) => ({ name, inUse: used[name] ?? null }));
+  if (projectId === "api-pagamentos") {
+    return { isRepo: true, hasCommits: true, current: "main", detached: false, default: "main", hasRemote: false, local: local(["main", "webhook-retry", "refactor/pagamentos"]), remote: [], truncated: false };
+  }
+  return {
+    isRepo: true, hasCommits: true, current: "feature/checkout-pix", detached: false, default: "main", hasRemote: true,
+    local: local(["feature/checkout-pix", "main", "fix/cupom-duplicado", "apex/filtro-categoria"], { "apex/filtro-categoria": `/home/dev/.apex/worktrees/${projectId}/filtro-categoria` }),
+    remote: ["main", "develop", "release/2.4", "feature/checkout-pix"],
+    truncated: false,
+  };
+};
+
 export const board = (): BoardConfig => ({
   stages: {
     searching: { selection: sel("gp", "sol", "medium"), reserve: sel("ds", "pro", "high") },
@@ -84,7 +99,7 @@ export const board = (): BoardConfig => ({
 
 export const settings = (): Settings => ({
   theme: "light", language: "pt-BR", textSize: "normal", codeFont: "geist_mono", notify: true,
-  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {}, defaultPermission: "full",
+  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {}, defaultPermission: "full", newThreadWorkspace: "current", worktreeBase: "remote_default",
 });
 
 /** What the programs say about the subscriptions in the demo: one account near its limit, one past 90%. */
@@ -168,6 +183,7 @@ export function threads(now: number): Thread[] {
     selection: s.sel, permission: "auto_edit", stage: s.stage, position: i + 1,
     branch: s.branch ?? (s.stage === "backlog" ? null : "main"),
     worktree: s.branch ? `/home/dev/.apex/worktrees/${s.project}/${s.branch.split("/")[1]}` : null,
+    base: s.branch ? { type: "remote", name: "main" } : null,
     stageModels: {}, reviewRounds: s.rounds ?? 0, plan: s.plan ?? null, research: s.research ?? null,
     pr: prs[s.id] ?? null, createdAt: now - s.age - 5 * MIN, updatedAt: now - s.age,
   }));

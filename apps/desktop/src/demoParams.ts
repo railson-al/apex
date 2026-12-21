@@ -1,4 +1,4 @@
-import type { CardField, CodeFont, GroupBy, Language, Settings, TextSize, Theme } from "./types";
+import type { CardField, CodeFont, GroupBy, Language, Settings, TextSize, Theme, WorkspaceMode, WorktreeBase } from "./types";
 
 /**
  * Initial state taken from the URL when the page runs in a browser (demo backend), so a
@@ -12,6 +12,8 @@ import type { CardField, CodeFont, GroupBy, Language, Settings, TextSize, Theme 
  * tab       settings tab: providers | stages | data | appearance | about
  * panel     threads right panel: files | git | pr | terminal
  * view      1 opens the "view options" popover
+ * compose   1 starts a new thread (the screen with the bar under the message box); `thread` says which project's
+ * where     current | worktree: where new threads start     base  remote_default | local_default
  * picker    chat | <anything the screen registers>: opens the model picker on load
  * theme     light | dark | system         group   project | status
  * details   all = show model, account, branch and worktree on the cards
@@ -26,6 +28,7 @@ export type DemoParams = {
   tab: "providers" | "stages" | "data" | "appearance" | "about";
   panel: "files" | "git" | "pr" | "terminal";
   view: boolean;
+  compose: boolean;
   picker: string | null;
   os: "linux" | "windows" | "mac" | null;
   settings: Partial<Settings>;
@@ -47,6 +50,10 @@ export function readDemoParams(search: string): DemoParams {
   if (lang) settings.language = lang;
   if (size) settings.textSize = size;
   if (code) settings.codeFont = code;
+  const where = pick<WorkspaceMode>(q.get("where"), ["current", "worktree"]);
+  const base = pick<WorktreeBase>(q.get("base"), ["remote_default", "local_default"]);
+  if (where) settings.newThreadWorkspace = where;
+  if (base) settings.worktreeBase = base;
   if (q.get("details") === "all") settings.cardFields = ["model", "account", "branch", "worktree"] satisfies CardField[];
   return {
     screen: pick(q.get("screen"), ["threads", "board", "settings"]) ?? "threads",
@@ -56,6 +63,7 @@ export function readDemoParams(search: string): DemoParams {
     tab: pick(q.get("tab"), ["providers", "stages", "data", "appearance", "about"]) ?? "providers",
     panel: pick(q.get("panel"), ["files", "git", "pr", "terminal"]) ?? "git",
     view: q.get("view") === "1",
+    compose: q.get("compose") === "1",
     picker: q.get("picker"),
     os: pick(q.get("os"), ["linux", "windows", "mac"]) ?? null,
     settings,

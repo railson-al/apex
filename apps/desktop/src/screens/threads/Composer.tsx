@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { type KeyboardEvent, type Ref, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button";
 import { Dropdown } from "../../components/Dropdown";
 import { Icon } from "../../components/Icon";
@@ -49,6 +49,10 @@ type Props = {
   inputRef: Ref<HTMLTextAreaElement>;
   /** Resolves when sent; the text is kept (and an error shown) if it rejects. */
   onSend: (text: string) => Promise<void>;
+  /** Said under the text while a send is going on, when it takes a while (a worktree being prepared). */
+  sendingNote?: string;
+  /** Under the message box, inside the composer's column: where the thread works. */
+  footer?: ReactNode;
 };
 
 export function Composer(p: Props) {
@@ -59,6 +63,10 @@ export function Composer(p: Props) {
   const [chip, setChip] = useState<HTMLButtonElement | null>(null);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const composing = useRef(false);
+  // One send at a time: a second Enter before the first answers must not make a second thread. A ref, because two
+  // key presses can come before React has rendered again.
+  const inflight = useRef(false);
+  const [sending, setSending] = useState(false);
 
   const change = (v: string) => {
     setText(v);
@@ -75,13 +83,20 @@ export function Composer(p: Props) {
 
   const send = () => {
     const value = text.trim();
-    if (!value) return;
+    if (!value || inflight.current) return;
+    inflight.current = true;
+    setSending(true);
     change("");
     clearDraft(p.draftKey);
-    p.onSend(value).catch((e: unknown) => {
-      if (!drafts.get(p.draftKey)) change(value);
-      reportError(e);
-    });
+    p.onSend(value)
+      .catch((e: unknown) => {
+        if (!drafts.get(p.draftKey)) change(value);
+        reportError(e);
+      })
+      .finally(() => {
+        inflight.current = false;
+        setSending(false);
+      });
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Enter" || e.shiftKey) return;
@@ -131,6 +146,9 @@ export function Composer(p: Props) {
           onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={() => { composing.current = false; }}
         />
+        {sending && p.sendingNote && (
+          <div className="composer-note" role="status"><Icon name="running" size={16} className="spin" />{p.sendingNote}</div>
+        )}
         <div className="bar">
           <button type="button" className="ghost ibtn" aria-label={t("threads.composer.attach")} title={t("threads.composer.attach")} aria-disabled={!isTauri()} onClick={() => void attach()}>
             <Icon name="attach" />
@@ -153,9 +171,10 @@ export function Composer(p: Props) {
           ) : p.resumable ? (
             <Button compact onClick={p.onResume}>{t("threads.composer.resume")}</Button>
           ) : null}
-          <button type="submit" className="send solid" aria-label={t("threads.composer.send")} aria-disabled={!text.trim()}><Icon name="send" /></button>
+          <button type="submit" className="send solid" aria-label={t("threads.composer.send")} aria-disabled={!text.trim() || sending}><Icon name="send" /></button>
         </div>
       </form>
+      {p.footer}
       {picking && (
         <ModelPicker
           title={t("picker.model")}

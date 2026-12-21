@@ -25,6 +25,7 @@ export function createTauriBackend(): Backend {
     updateAccount: (id, name, color) => invoke("update_account", { id, name, color }),
     disconnectAccount: (id) => invoke("disconnect_account", { id }),
 
+    listBranches: (projectId) => invoke("list_branches", { projectId }),
     createThread: (thread) => invoke("create_thread", { thread }),
     sendMessage: (threadId, text) => invoke("send_message", { threadId, text }),
     stopThread: (id) => invoke("stop_thread", { id }),
