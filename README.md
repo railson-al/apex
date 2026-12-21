@@ -61,7 +61,7 @@ Tests never call a real provider or the network: they use the fake agent in `cra
 ## Security notes
 
 - Trust: opening a new project asks for confirmation, because the agent programs may run hooks and MCP servers that come with the repository. No agent starts in a project you did not trust.
-- Agent permissions: the default is to ask before commands. "Edit without asking" is per thread and never a default. Searching and Planning are read-only. Agents never push to the default branch; only `apex/` branches are pushed.
+- Agent permissions: the default is full access: the app answers the agent's permission requests itself, so it stops for you only to approve a plan and at the end, with the PR. A request to push or to use `gh` still comes to you. You can pick another default in Settings, change it per thread or task, or press "Automatic mode" on a permission card. "Edit without asking" is per thread and never a default. Searching and Planning are read-only. Agents never push to the default branch; only `apex/` branches are pushed.
 - Keychain: API keys live only in the OS keychain (Secret Service, Keychain, Credential Manager), never in the database, logs or exports. Subscription logins stay in each official program's own folder; Apex does not read or copy them. Without a keychain on Linux the key is kept in memory until the app exits.
 - Window: the embedded browser loads only the app's own pages, opens no new windows, has a strict Content Security Policy and may call only the allowed commands. Links open in your browser.
 - Telemetry: none.

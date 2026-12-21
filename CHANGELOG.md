@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Agents run with full access by default: the app answers their permission requests itself, so a thread or task stops for you only at plan approval and at the end, with the PR. Requests that push or use `gh` still come to you, Searching and Planning stay read-only, and Claude in the board's sandboxed stages runs with git set to refuse pushes. Pick the default in Settings (Appearance), change it per thread or task in the composer ("Full access"), or press "Automatic mode" on a permission card, which also answers what is waiting.
 - Desktop app: Tauri shell with a frameless window, remembered window size, `.deb` and AppImage packages.
 - Closing the window while agents run keeps them going in the tray (the window and its browser are released); without agents the app quits. A second launch brings the window back.
 - System notifications, also while in the tray, when a plan is ready, a PR is open, a permission is needed, a task fails or review sends it back too many times.

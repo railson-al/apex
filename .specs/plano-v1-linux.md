@@ -74,11 +74,11 @@ Acesso por provedor:
 | Acesso | Claude Code | Codex | Uso |
 | --- | --- | --- | --- |
 | ReadOnly | `--tools` só de leitura e web, `--strict-mcp-config`, hooks desligados | `read-only`, aprovação `never` | Searching, Planning, “Só conversa” |
-| Ask | `--permission-mode default` | `read-only`, aprovação `on-request` | padrão das threads |
-| AutoEdit | `--permission-mode acceptEdits` | `workspace-write`, `on-request` | “Edita sem perguntar” |
+| Ask | `--permission-mode default` | `read-only`, aprovação `on-request` | “Pergunta antes de editar” |
+| AutoEdit | `--permission-mode acceptEdits` | `workspace-write`, `on-request` | “Edita sem perguntar” e “Acesso total” (padrão das threads) |
 | Sandboxed | `acceptEdits` + sandbox do Claude Code com comando liberado só dentro dele | `workspace-write`, `on-request` | Implementation e Review |
 
-Na etapa Implementation o agente edita e roda comandos sem perguntar, mas só dentro do sandbox do próprio provedor. O que precisar sair dele vira pedido de permissão.
+Na etapa Implementation o agente edita e roda comandos sem perguntar, mas só dentro do sandbox do próprio provedor. O que precisar sair dele vira pedido de permissão. Em “Acesso total” o provedor pede como sempre e o núcleo responde “permitir”, menos a pedidos que fazem `git push` ou usam o `gh`; nas etapas só de leitura só leitura é respondida assim. O Claude das etapas com sandbox também roda com variáveis que fazem o git recusar push (`pushInsteadOf`); o Codex não, porque ele tira do ambiente as variáveis com `KEY` no nome.
 
 ## API do motor (3a entrega, 3b e a UI consomem)
 
