@@ -30,7 +30,7 @@ export function FootActions({ layout = "row" }: { layout?: "row" | "rail" }) {
   );
   return (
     <>
-      <div className={`foot-actions${rail ? " rail" : ""}`}>
+      <div className={`foot-actions${rail ? " stacked" : ""}`}>
         {button("gear", t("common.settings"), () => nav.openSettings())}
         {button("gauge", t("foot.usage"), () => setOpen("usage"), open === "usage")}
         {button("refresh", t("foot.updates"), () => setOpen("updates"), open === "updates")}

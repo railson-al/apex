@@ -245,8 +245,8 @@ textarea.input { padding: 10px 12px; resize: vertical; }
 
 /* ---- foot of the sidebar: settings, usage, updates ---- */
 .foot-actions { display: flex; align-items: center; gap: 2px; }
-.foot-actions.rail { flex-direction: column; align-items: stretch; }
-.foot-actions:not(.rail) .foot-btn { width: 36px; padding: 0; justify-content: center; }
+.foot-actions.stacked { flex-direction: column; align-items: stretch; }
+.foot-actions:not(.stacked) .foot-btn { width: 36px; padding: 0; justify-content: center; }
 
 .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .usage-list { display: flex; flex-direction: column; gap: 22px; max-height: min(60vh, 520px); padding-right: 4px; }
