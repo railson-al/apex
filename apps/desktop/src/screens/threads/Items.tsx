@@ -119,6 +119,12 @@ function PermissionCard({ request }: { request: PermissionRequest }) {
       reportError(e);
     });
   };
+  // The engine answers what waits (but not a push), so the card settles by itself.
+  const goAutomatic = () => {
+    setBusy(true);
+    // A push stays waiting, so the buttons must not stay locked.
+    api.setThreadPermission(thread.id, "full").catch(reportError).finally(() => setBusy(false));
+  };
   const what = activityText(t, request.activity);
   if (request.decision !== null) {
     const denied = request.decision === "deny";
@@ -138,6 +144,7 @@ function PermissionCard({ request }: { request: PermissionRequest }) {
         <Button variant="solid" disabled={busy} onClick={() => answer("allow")}>{t("threads.permission.allow")}</Button>
         <Button disabled={busy} onClick={() => answer("allow_for_session")}>{t("threads.permission.allowSession")}</Button>
         <Button variant="danger" disabled={busy} onClick={() => answer("deny")}>{t("threads.permission.deny")}</Button>
+        <Button disabled={busy} title={t("threads.permission.autoHint")} onClick={goAutomatic}>{t("threads.permission.auto")}</Button>
       </div>
     </section>
   );

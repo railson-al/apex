@@ -31,6 +31,7 @@ export const common = {
   "stage.review": "Review",
   "stage.done": "Done",
 
+  "permission.full": "Full access",
   "permission.auto_edit": "Edit without asking",
   "permission.ask": "Ask before editing",
   "permission.chat_only": "Chat only",

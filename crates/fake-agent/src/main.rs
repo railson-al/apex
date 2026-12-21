@@ -31,6 +31,9 @@
 //!                                read-only sandbox with policy never)
 //!   [[ask:command]]              asks permission for a command (never runs it), then says
 //!                                "ran: command" or "denied: command" by the answer
+//!   [[ask-all:a|b|c]]            Claude: asks permission for all the commands at once, waits for every
+//!                                answer, then says "ran: x" or "denied: x" for each, in order
+//!                                (Codex: asks one after the other, like [[ask]])
 //!   [[hang]]                     runs until interrupted
 //!   [[deaf]]                     blocks without reading input: ignores interrupts too, only a kill ends it
 //!   [[spawn-child]]              starts a grandchild `sleep 1000` and says "child pid N".
@@ -105,6 +108,7 @@ enum Directive {
     Stream(usize),
     Write(String, String),
     Ask(String),
+    AskAll(Vec<String>),
     Hang,
     Deaf,
     SpawnChild(Option<String>),
@@ -186,6 +190,9 @@ fn directives(prompt: &str) -> Vec<Directive> {
                 .split_once(':')
                 .map(|(p, c)| Directive::Write(p.into(), c.into())),
             "ask" => Some(Directive::Ask(arg.into())),
+            "ask-all" => Some(Directive::AskAll(
+                arg.split('|').map(str::to_owned).collect(),
+            )),
             "hang" => Some(Directive::Hang),
             "deaf" => Some(Directive::Deaf),
             "spawn-child" => Some(Directive::SpawnChild(
@@ -212,6 +219,15 @@ pub(crate) trait Agent {
     async fn stream(&mut self, deltas: usize) -> Flow;
     async fn write(&mut self, path: &str, content: &str) -> Flow;
     async fn ask(&mut self, command: &str) -> Flow;
+    /// Asks about every command before waiting for any answer, when the protocol allows it.
+    async fn ask_all(&mut self, commands: &[String]) -> Flow {
+        for command in commands {
+            if self.ask(command).await == Flow::Stop {
+                return Flow::Stop;
+            }
+        }
+        Flow::Continue
+    }
     async fn hang(&mut self) -> Flow;
     async fn ask_user(&mut self) -> Flow;
     /// Claude: wait until a message sent mid-turn has been folded in. Codex: nothing.
@@ -250,6 +266,7 @@ pub(crate) async fn run(agent: &mut impl Agent, prompt: &str) -> Flow {
             Directive::Stream(n) => agent.stream(n).await,
             Directive::Write(path, content) => agent.write(&path, &content).await,
             Directive::Ask(command) => agent.ask(&command).await,
+            Directive::AskAll(commands) => agent.ask_all(&commands).await,
             Directive::Hang => agent.hang().await,
             // Never reads its input again: neither an interrupt nor a close reaches it.
             Directive::Deaf => std::future::pending().await,

@@ -169,7 +169,7 @@ Tudo fica no computador do usuário. O Apex não tem servidor próprio na v1.
 ### Regras de segurança
 
 - **Confiar no projeto:** abrir um projeto novo pede confirmação. O `claude -p` [executa hooks e servidores MCP do repositório sem perguntar](https://code.claude.com/docs/en/headless), então um projeto baixado da internet poderia rodar código.
-- **Permissão do agente:** o padrão é perguntar antes de comandos. “Edita sem perguntar” vale por thread e nunca vira padrão sozinho.
+- **Permissão do agente:** o padrão é “Acesso total”: o núcleo responde “permitir” aos pedidos do provedor, e o app só para para aprovar o plano e no fim, com o PR. O que faz `git push` ou usa o `gh` continua indo para a pessoa. O padrão pode ser trocado nas configurações, cada thread e tarefa pode mudar o seu, e o cartão de permissão tem o botão “Modo automático”. “Edita sem perguntar” vale por thread e nunca vira padrão sozinho.
 - **Branch principal:** nenhum agente faz push nela. O núcleo só envia branches `apex/`.
 - **Conteúdo de terceiros:** texto de issue, página ou PR pode tentar dar ordens ao agente. Searching e Planning não editam nada, o que limita o estrago antes da aprovação.
 - **Interface:** o navegador embutido não abre páginas externas e só chama os comandos liberados.

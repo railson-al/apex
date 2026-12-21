@@ -18,7 +18,7 @@ export const clearDraft = (key: string) => void drafts.delete(key);
 export const setDraft = (key: string, text: string) => void drafts.set(key, text);
 
 const MAX_HEIGHT = 220;
-const PERMISSIONS = ["auto_edit", "ask", "chat_only"] as const satisfies readonly Permission[];
+export const PERMISSIONS = ["full", "auto_edit", "ask", "chat_only"] as const satisfies readonly Permission[];
 
 /** Path of `file` relative to `base` with forward slashes, or the file itself when it lies outside. */
 export function relativeTo(base: string | null, file: string): string {

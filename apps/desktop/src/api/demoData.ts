@@ -84,7 +84,7 @@ export const board = (): BoardConfig => ({
 
 export const settings = (): Settings => ({
   theme: "light", language: "pt-BR", textSize: "normal", codeFont: "geist_mono", notify: true,
-  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {},
+  keepDone: "forever", groupBy: "project", cardFields: [], programPaths: {}, defaultPermission: "full",
 });
 
 /** What the programs say about the subscriptions in the demo: one account near its limit, one past 90%. */

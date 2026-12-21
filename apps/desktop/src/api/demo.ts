@@ -138,7 +138,7 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
   function newThread(fields: Partial<Thread> & Pick<Thread, "projectId" | "title" | "selection">): Thread {
     const id = `n${++counter}`;
     const t: Thread = {
-      id, description: "", status: "queued", note: { type: "none" }, permission: "ask", stage: null, position: threads.size + 1,
+      id, description: "", status: "queued", note: { type: "none" }, permission: settings.defaultPermission, stage: null, position: threads.size + 1,
       branch: null, worktree: null, stageModels: {}, reviewRounds: 0, plan: null, research: null, pr: null,
       createdAt: Date.now(), updatedAt: Date.now(), ...fields,
     };

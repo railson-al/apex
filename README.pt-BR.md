@@ -61,7 +61,7 @@ Os testes nunca chamam um provedor de verdade nem a rede: usam o agente falso de
 ## Segurança
 
 - Confiança: abrir um projeto novo pede confirmação, porque os programas dos agentes podem executar hooks e servidores MCP que vêm no repositório. Nenhum agente começa em projeto que você não confiou.
-- Permissões do agente: o padrão é perguntar antes de comandos. "Edita sem perguntar" vale por thread e nunca vira padrão. Searching e Planning só leem. Agentes nunca fazem push na branch principal; só branches `apex/` são enviadas.
+- Permissões do agente: o padrão é acesso total: o app responde sozinho aos pedidos de permissão do agente e só para para você aprovar o plano e no fim, com o PR. Um pedido de push ou de uso do `gh` continua vindo para você. Dá para trocar o padrão nas configurações, mudar por thread ou tarefa, ou apertar "Modo automático" no cartão de permissão. "Edita sem perguntar" vale por thread e nunca vira padrão. Searching e Planning só leem. Agentes nunca fazem push na branch principal; só branches `apex/` são enviadas.
 - Cofre: chaves de API ficam só no cofre do sistema (Secret Service, Keychain, Gerenciador de Credenciais), nunca no banco, nos registros nem na exportação. O login das assinaturas fica na pasta de cada programa oficial; o Apex não lê nem copia. Sem cofre no Linux, a chave fica na memória até o app fechar.
 - Janela: o navegador embutido carrega só as páginas do próprio app, não abre janelas novas, tem uma Política de Segurança de Conteúdo estrita e só chama os comandos liberados. Links abrem no seu navegador.
 - Telemetria: nenhuma.

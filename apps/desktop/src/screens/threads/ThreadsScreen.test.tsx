@@ -109,6 +109,20 @@ describe("conversation", () => {
     expect(answer).toHaveBeenCalledWith("pix", "req1", "allow_for_session");
   });
 
+  it("a request has a button that switches the conversation to automatic and explains it", async () => {
+    const request = { id: "req1", activity: { kind: "command" as const, target: "rm -rf dist" }, detail: "rm -rf dist", decision: null };
+    const { backend } = await mount("pix", { threadItems: async () => [item("pix", 1, { type: "permission", request })] });
+    const set = vi.spyOn(backend, "setThreadPermission");
+    const answer = vi.spyOn(backend, "answerPermission");
+    const auto = await screen.findByRole("button", { name: "Modo automático" });
+    expect(auto.title).toBe("Não perguntar mais nesta conversa");
+    fireEvent.click(auto);
+    expect(set).toHaveBeenCalledWith("pix", "full");
+    expect(answer).not.toHaveBeenCalled(); // the engine answers what waits
+    // A request that stays waiting (a push) must not leave the card locked.
+    await waitFor(() => expect((screen.getByRole("button", { name: "Modo automático" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
   it("shows an answered permission as one line", async () => {
     const request = { id: "req1", activity: { kind: "command" as const, target: "ls" }, detail: "ls", decision: "deny" as const };
     await mount("pix", { threadItems: async () => [item("pix", 1, { type: "permission", request })] });
@@ -212,6 +226,19 @@ describe("composer", () => {
     expect(set).toHaveBeenCalledWith("filtro", "chat_only");
     expect(screen.getByRole("button", { name: "Modelo, conta e raciocínio" }).textContent).toContain("Opus 5.5");
   });
+
+  it("offers full access first, also in a task, to switch back to asking", async () => {
+    const { backend } = await mount("filtro");
+    const select = screen.getByRole("combobox", { name: "Permissão" }) as HTMLSelectElement;
+    expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
+      ["full", "Acesso total"], ["auto_edit", "Edita sem perguntar"], ["ask", "Pergunta antes de editar"], ["chat_only", "Só conversa"],
+    ]);
+    const set = vi.spyOn(backend, "setThreadPermission");
+    fireEvent.change(select, { target: { value: "full" } });
+    expect(set).toHaveBeenCalledWith("filtro", "full");
+    fireEvent.change(select, { target: { value: "ask" } });
+    expect(set).toHaveBeenLastCalledWith("filtro", "ask");
+  });
 });
 
 describe("the model of a task", () => {
@@ -257,8 +284,22 @@ describe("new thread", () => {
     type("Primeira mensagem");
     fireEvent.keyDown(box(), { key: "Enter" });
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(create.mock.calls[0]?.[0]).toMatchObject({ text: "Primeira mensagem", permission: "ask" });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ text: "Primeira mensagem", permission: "full" });
     expect(create.mock.calls[0]?.[0].projectId).not.toBe("loja-web");
+  });
+
+  it("starts with the default permission of the settings until the user picks another", async () => {
+    const { backend } = await mount("pix", { live: true });
+    const snapshot = await backend.snapshot();
+    await backend.updateSettings({ ...snapshot.settings, defaultPermission: "ask" });
+    const create = vi.spyOn(backend, "createThread");
+    fireEvent.click(screen.getByRole("button", { name: "Nova thread" }));
+    await waitFor(() => expect((screen.getByRole("combobox", { name: "Permissão" }) as HTMLSelectElement).value).toBe("ask"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Permissão" }), { target: { value: "auto_edit" } });
+    type("uma tarefa");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ permission: "auto_edit" });
   });
 
   it("asks for trust at the first message when the project was left untrusted", async () => {

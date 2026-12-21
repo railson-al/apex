@@ -31,6 +31,7 @@ export const common: Record<keyof typeof en, Msg> = {
   "stage.review": "Review",
   "stage.done": "Done",
 
+  "permission.full": "Acesso total",
   "permission.auto_edit": "Edita sem perguntar",
   "permission.ask": "Pergunta antes de editar",
   "permission.chat_only": "Só conversa",

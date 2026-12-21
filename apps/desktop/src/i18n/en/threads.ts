@@ -50,6 +50,8 @@ export const threads = {
   "threads.permission.allow": "Allow",
   "threads.permission.allowSession": "Allow in this conversation",
   "threads.permission.deny": "Deny",
+  "threads.permission.auto": "Automatic mode",
+  "threads.permission.autoHint": "Stop asking in this conversation",
   "threads.permission.allowed": "Allowed",
   "threads.permission.allowedSession": "Allowed in this conversation",
   "threads.permission.denied": "Denied",

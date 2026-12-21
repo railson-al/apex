@@ -14,7 +14,8 @@ import { nav } from "../../nav";
 import { canResume, isWorking } from "../../threadState";
 import { useAccounts, useBoard, useProjectBoards, useProjects } from "../../store";
 import { showToast } from "../../toast";
-import type { Account, CheckState, ChangedFile, FileDiff, PullRequest, Selection, Stage, Thread } from "../../types";
+import type { Account, CheckState, ChangedFile, FileDiff, Permission, PullRequest, Selection, Stage, Thread } from "../../types";
+import { PERMISSIONS } from "../threads/Composer";
 import { STAGES, folderKept } from "./boardLogic";
 
 const modelName = (accounts: readonly Account[], sel: Selection | null | undefined): string =>
@@ -85,6 +86,11 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
     api.stopThread(id).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
   const openThread = () => nav.openThread(thread.id);
+  /** What the agent may do without asking; it also answers a request that waits. */
+  const setPermission = (p: Permission) => {
+    setError(null);
+    api.setThreadPermission(id, p).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
   const planModel = modelName(accounts, thread.stageModels.planning ?? thread.selection);
   const reviewModel = modelName(accounts, thread.stageModels.review ?? cfg?.stages.review?.selection);
 
@@ -139,7 +145,12 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
                 <span>{line}</span>
               </div>
             )}
-            {thread.note.type === "waiting_permission" && <p role="status">{t("board.panel.permission")}</p>}
+            {thread.note.type === "waiting_permission" && (
+              <div className="bd-field">
+                <p role="status" style={{ margin: 0 }}>{t("board.panel.permission")}</p>
+                <Button style={{ alignSelf: "flex-start" }} title={t("threads.permission.autoHint")} disabled={thread.permission === "full"} onClick={() => setPermission("full")}>{t("threads.permission.auto")}</Button>
+              </div>
+            )}
             {keptPath !== null && <p>{t("board.panel.kept", { path: keptPath })}</p>}
             {!folderKept(thread) && (
               <div className="bd-field">
@@ -147,6 +158,10 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
                 <Select aria-label={t("board.panel.stageLabel")} value={stage ?? "backlog"} options={(stage === "done" ? STAGES : MOVABLE).map((s) => ({ value: s, label: t(`stage.${s}`) }))} onChange={onMove} />
               </div>
             )}
+            <div className="bd-field">
+              <span>{t("board.panel.access")}</span>
+              <Select aria-label={t("board.panel.access")} value={thread.permission} options={PERMISSIONS.map((p) => ({ value: p, label: t(`permission.${p}`) }))} onChange={setPermission} />
+            </div>
           </>
         )}
         {error && <p role="alert" className="bd-err">{error}</p>}

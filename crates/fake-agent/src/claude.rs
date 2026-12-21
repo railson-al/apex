@@ -390,6 +390,48 @@ impl Agent for Claude {
         Flow::Continue
     }
 
+    async fn ask_all(&mut self, commands: &[String]) -> Flow {
+        let ids: Vec<String> = commands
+            .iter()
+            .map(|command| {
+                let request_id = new_id();
+                emit(&json!({"type": "control_request", "request_id": request_id, "request": {
+                    "subtype": "can_use_tool", "tool_name": "Bash", "display_name": "Bash",
+                    "input": {"command": command, "description": command}, "description": "Bash",
+                    "permission_suggestions": [], "tool_use_id": format!("toolu_{request_id}"),
+                }}));
+                request_id
+            })
+            .collect();
+        // The answers come in any order; each one settles the request it names.
+        let mut allowed: Vec<Option<bool>> = vec![None; ids.len()];
+        while allowed.iter().any(Option::is_none) {
+            let message = self.input.recv().await;
+            match self.classify(message) {
+                Event::Interrupt => {
+                    self.interrupted().await;
+                    return Flow::Stop;
+                }
+                Event::Answer(id, body) => {
+                    let pos = ids.iter().position(|i| id.as_str() == Some(i));
+                    if let Some(slot) = pos.and_then(|p| allowed.get_mut(p)) {
+                        *slot = Some(body.get("behavior").and_then(Value::as_str) == Some("allow"));
+                    }
+                }
+                Event::Other => {}
+            }
+        }
+        for (command, allowed) in commands.iter().zip(allowed) {
+            let word = if allowed == Some(true) {
+                "ran"
+            } else {
+                "denied"
+            };
+            self.say(&format!("{word}: {command}")).await;
+        }
+        Flow::Continue
+    }
+
     async fn hang(&mut self) -> Flow {
         // Like the recording: a command that never ends, interrupted from outside.
         self.start_tool(

@@ -12,6 +12,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::timeout;
 
+use super::autoallow;
 use super::prompts;
 use super::runner::{Acq, Choice, Ctx, Live, RunCmd, Turn, acquire, drive_turn, start_session};
 use super::scheduler::Class;
@@ -44,10 +45,20 @@ impl Drop for RunGuard {
     }
 }
 
+/// What became of an answer to a permission request.
+enum Delivery {
+    /// The session that asked got it.
+    Live,
+    /// The session is gone: the answer is saved, with a short text of what it was about.
+    Recorded(String),
+}
+
+/// What the provider is told. Full access is the same as editing without asking: the
+/// provider still asks for the rest and the core answers (see `autoallow`).
 pub(crate) fn access_for(permission: Permission) -> Access {
     match permission {
         Permission::Ask => Access::Ask,
-        Permission::AutoEdit => Access::AutoEdit,
+        Permission::AutoEdit | Permission::Full => Access::AutoEdit,
         Permission::ChatOnly => Access::ReadOnly,
     }
 }
@@ -301,13 +312,68 @@ impl Engine {
         inner.save(&id).await
     }
 
+    /// Takes effect at once, also in the middle of a turn: the run reads it when each request
+    /// arrives. Switching to full access also answers what waits now (except what pushes).
     pub async fn set_thread_permission(&self, id: ThreadId, permission: Permission) -> Result<()> {
         let inner = &self.inner;
         let gate = inner.gate(&id)?;
         let _order = gate.lock().await;
-        inner.require_thread(&id)?;
+        let before = inner.require_thread(&id)?;
         inner.mutate(&id, |t| t.permission = permission);
-        inner.save(&id).await
+        inner.save(&id).await?;
+        if permission != Permission::Full || before.note != Note::WaitingPermission {
+            return Ok(());
+        }
+        // What the session that asked was allowed to do: that is what decides which of its
+        // requests may be answered without a person.
+        let access = match before.stage {
+            Some(Stage::Searching | Stage::Planning) => Access::ReadOnly,
+            Some(_) => Access::Sandboxed,
+            None => access_for(before.permission),
+        };
+        let waiting: Vec<RequestId> = inner
+            .store
+            .page_items(&id, None, 300)
+            .await?
+            .into_iter()
+            .filter_map(|i| match i.body {
+                ItemBody::Permission { request }
+                    if request.decision.is_none()
+                        && autoallow::may_auto_allow(
+                            Permission::Full,
+                            access,
+                            &request.activity,
+                            &request.detail,
+                        ) =>
+                {
+                    Some(request.id)
+                }
+                _ => None,
+            })
+            .collect();
+        let thread = inner.require_thread(&id)?;
+        let mut gone = Vec::new();
+        let mut failed = None;
+        for request_id in waiting {
+            match self
+                .deliver(&id, request_id, PermissionDecision::Allow)
+                .await
+            {
+                Ok(Delivery::Live) => {}
+                Ok(Delivery::Recorded(what)) => gone.push(what),
+                // Answered by someone else while we were at it.
+                Err(Error::NotFound(_)) => {}
+                Err(e) => {
+                    failed.get_or_insert(e);
+                }
+            }
+        }
+        // Sessions that are gone get one message for all of it, not one each.
+        if !gone.is_empty() {
+            self.continue_after(&thread, prompts::permissions_allowed_prompt(&gone))
+                .await?;
+        }
+        failed.map_or(Ok(()), Err)
     }
 
     pub async fn answer_permission(
@@ -320,10 +386,30 @@ impl Engine {
         let gate = inner.gate(&thread_id)?;
         let _order = gate.lock().await;
         let thread = inner.require_thread(&thread_id)?;
+        match self.deliver(&thread_id, request_id, decision).await? {
+            Delivery::Live => Ok(()),
+            Delivery::Recorded(what) => {
+                let allowed = !matches!(decision, PermissionDecision::Deny);
+                self.continue_after(&thread, prompts::permission_answer_prompt(allowed, &what))
+                    .await
+            }
+        }
+    }
+
+    /// Gives an answer to the session that asked. When that session is gone (idle timeout
+    /// or restart) the answer is only saved, and the caller continues in a new session.
+    /// The thread's gate must be held.
+    async fn deliver(
+        &self,
+        thread_id: &ThreadId,
+        request_id: RequestId,
+        decision: PermissionDecision,
+    ) -> Result<Delivery> {
+        let inner = &self.inner;
         let cmds = inner
             .st()
             .threads
-            .get(&thread_id)
+            .get(thread_id)
             .and_then(|rt| rt.run.as_ref().map(|r| r.cmds.clone()));
         if let Some(cmds) = cmds {
             let (tx, rx) = oneshot::channel();
@@ -334,17 +420,15 @@ impl Engine {
                 && let Ok(result) = rx.await
             {
                 match result {
-                    Ok(()) => return Ok(()),
+                    Ok(()) => return Ok(Delivery::Live),
                     Err(Error::NotFound(_)) => {} // not one of this session's: settled below
                     Err(e) => return Err(e),
                 }
             }
         }
-        // The session that asked is gone (idle timeout or restart): record the answer and
-        // continue in a new session that is told what was decided.
         let mut item = inner
             .store
-            .page_items(&thread_id, None, 300)
+            .page_items(thread_id, None, 300)
             .await?
             .into_iter()
             .find(|i| matches!(&i.body, ItemBody::Permission { request } if request.id == request_id && request.decision.is_none()))
@@ -358,11 +442,14 @@ impl Engine {
             }
         }
         inner.replace_item(&item).await?;
-        let allowed = !matches!(decision, PermissionDecision::Deny);
-        let message = prompts::permission_answer_prompt(allowed, &what);
+        Ok(Delivery::Recorded(what))
+    }
+
+    /// Continues a thread whose session is gone, told what was decided.
+    async fn continue_after(&self, thread: &Thread, message: String) -> Result<()> {
         match thread.stage {
-            None => self.dispatch_chat(&thread_id, message).await,
-            Some(_) => self.resume_task_with(&thread, message).await,
+            None => self.dispatch_chat(&thread.id, message).await,
+            Some(_) => self.resume_task_with(thread, message).await,
         }
     }
 

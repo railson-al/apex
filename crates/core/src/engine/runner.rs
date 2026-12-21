@@ -3,7 +3,8 @@
 //! `drive_turn` consumes the adapter's events for one turn: text goes to SQLite and out in
 //! batches of at most one `TextDelta` per 100 ms per thread, consecutive tool calls share one
 //! `Tools` item whose updates are batched the same way, notes change at most ten times a
-//! second, and permission requests become items the user can answer. Raw provider lines go
+//! second, and permission requests become items the user can answer (or, in a thread with
+//! full access, are answered by the core, see `autoallow`). Raw provider lines go
 //! to the thread's compressed log through a bounded channel and are flushed at turn end.
 
 use std::path::PathBuf;
@@ -13,6 +14,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, sleep_until, timeout};
 
+use super::autoallow;
 use super::scheduler::{Class, SlotGuard};
 use super::{Inner, now_ms};
 use crate::agent::{self, Access, AgentEvent, RawDir, RawSink, Session, SessionConfig, TurnEnd};
@@ -236,7 +238,13 @@ pub(crate) async fn start_session(
             Provider::Codex => "codex",
         })
         .await?;
-    let env = inner.accounts.env(&sel.account_id).await?;
+    let mut env = inner.accounts.env(&sel.account_id).await?;
+    // The board's agents never push. Codex drops variables named `*KEY*` before running a
+    // command, which would leave git a count without its keys and break every git call.
+    if access == Access::Sandboxed && account.provider == Provider::Claude {
+        let count = autoallow::inherited_config_count(&env.vars);
+        env.vars.extend(autoallow::git_push_guard(count));
+    }
     if cx.rawlog.is_none() {
         let mut log = inner.store.raw_log(&cx.tid).await?;
         if let Some(key) = &env.api_key {
@@ -450,10 +458,17 @@ impl Sink {
     async fn on_permission(
         &mut self,
         cx: &mut Ctx,
+        live: &Live,
         id: RequestId,
         activity: Activity,
         detail: String,
     ) -> Result<()> {
+        // Answered by the core: nothing is added to the conversation (the tool card already
+        // shows what runs) and the thread never looks like it waits for the user. If the
+        // answer cannot be delivered the user is asked after all.
+        if self.allow_by_core(cx, live, &id, &activity, &detail).await {
+            return Ok(());
+        }
         self.text_open = false;
         self.tools = None;
         self.flush(cx, true).await?;
@@ -469,17 +484,41 @@ impl Sink {
                 ItemBody::Permission {
                     request: PermissionRequest {
                         id: id.clone(),
-                        activity,
-                        detail,
+                        activity: activity.clone(),
+                        detail: detail.clone(),
                         decision: None,
                     },
                 },
             )
             .await?;
-        self.perms.push((id, item));
+        self.perms.push((id.clone(), item));
         self.perm_at
             .get_or_insert_with(|| Instant::now() + cx.inner.opts.permission_timeout);
+        // Full access may have been given while the item was being saved: the switch looks
+        // for waiting requests in the store and would have missed this one.
+        if self.allow_by_core(cx, live, &id, &activity, &detail).await {
+            self.settle(cx, &id, PermissionDecision::Allow).await;
+        }
         Ok(())
+    }
+
+    /// Answers the request with Allow when the thread has full access and the request is
+    /// one the core may allow. Whether the answer was delivered.
+    async fn allow_by_core(
+        &self,
+        cx: &Ctx,
+        live: &Live,
+        id: &RequestId,
+        activity: &Activity,
+        detail: &str,
+    ) -> bool {
+        let permission = cx.inner.thread(&self.tid).map(|t| t.permission);
+        permission.is_some_and(|p| autoallow::may_auto_allow(p, live.access, activity, detail))
+            && live
+                .session
+                .answer(id, PermissionDecision::Allow)
+                .await
+                .is_ok()
     }
 
     /// Settles a request's item with the user's decision.
@@ -540,7 +579,7 @@ impl Sink {
                 id,
                 activity,
                 detail,
-            } => self.on_permission(cx, id, activity, detail).await?,
+            } => self.on_permission(cx, live, id, activity, detail).await?,
             AgentEvent::PermissionCancelled { id } => {
                 self.settle(cx, &id, PermissionDecision::Deny).await;
             }

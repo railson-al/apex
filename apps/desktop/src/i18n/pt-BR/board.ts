@@ -34,6 +34,7 @@ export const board: Record<keyof typeof en, Msg> = {
   "board.panel.openThread": "Abrir thread",
   "board.panel.kept": "O PR foi mesclado, mas a pasta {path} foi mantida porque tem mudanças que nunca foram commitadas. Abra a thread para vê-las em Arquivos ou Git, ou use o terminal dela.",
   "board.panel.permission": "O agente pediu permissão",
+  "board.panel.access": "Permissão",
   "board.panel.resume": "Retomar",
   "board.panel.stop": "Parar",
   "board.plan.title": "Plano do {model}",

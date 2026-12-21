@@ -210,6 +210,16 @@ describe("data, appearance, about", () => {
     expect(update.mock.calls[1]?.[0].language).toBe("en");
   });
 
+  it("chooses the permission new conversations and tasks start with", async () => {
+    await open("appearance");
+    const update = vi.spyOn(demo, "updateSettings");
+    const select = screen.getByRole("combobox", { name: "Permissão de novas conversas e tarefas" }) as HTMLSelectElement;
+    expect(select.value).toBe("full");
+    expect(select.options[0]?.textContent).toBe("Acesso total");
+    fireEvent.change(select, { target: { value: "ask" } });
+    expect(update.mock.calls[0]?.[0].defaultPermission).toBe("ask");
+  });
+
   it("about: version, updates without a button, and missing programs can be picked", async () => {
     await open("about");
     expect(screen.getByText("Apex, versão 0.1.0")).toBeTruthy();

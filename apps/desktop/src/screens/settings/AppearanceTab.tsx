@@ -3,7 +3,8 @@ import { Select } from "../../components/Select";
 import { useT } from "../../i18n";
 import { useSettings } from "../../store";
 import { reportError } from "../../toast";
-import type { CodeFont, Language, Settings, TextSize, Theme } from "../../types";
+import type { CodeFont, Language, Permission, Settings, TextSize, Theme } from "../../types";
+import { PERMISSIONS } from "../threads/Composer";
 import { PageHead, SetRow } from "./SetRow";
 
 const Mini = ({ tone, half }: { tone: "light" | "dark"; half?: boolean }) => (
@@ -58,6 +59,12 @@ export function AppearanceTab() {
           <Select width={180} aria-label={t("settings.appearance.language")} value={settings.language} options={[
             { value: "system", label: t("settings.appearance.langSystem") }, { value: "pt-BR", label: t("settings.appearance.langPt") }, { value: "en", label: t("settings.appearance.langEn") },
           ] satisfies { value: Language; label: string }[]} onChange={(language) => set({ language })} />
+        </SetRow>
+      </section>
+      <section>
+        <h2 className="h-group">{t("settings.appearance.agents")}</h2>
+        <SetRow label={t("settings.appearance.permission")} hint={t("settings.appearance.permissionHint")}>
+          <Select width={190} aria-label={t("settings.appearance.permission")} value={settings.defaultPermission} options={PERMISSIONS.map((value) => ({ value, label: t(`permission.${value}`) })) satisfies { value: Permission; label: string }[]} onChange={(defaultPermission) => set({ defaultPermission })} />
         </SetRow>
       </section>
     </>

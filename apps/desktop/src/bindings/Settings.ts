@@ -4,6 +4,7 @@ import type { CodeFont } from "./CodeFont";
 import type { GroupBy } from "./GroupBy";
 import type { KeepDone } from "./KeepDone";
 import type { Language } from "./Language";
+import type { Permission } from "./Permission";
 import type { TextSize } from "./TextSize";
 import type { Theme } from "./Theme";
 
@@ -15,4 +16,8 @@ groupBy: GroupBy, cardFields: Array<CardField>,
 /**
  * Paths typed by the user when a program is not found: claude, codex, git, gh.
  */
-programPaths: { [key in string]: string }, };
+programPaths: { [key in string]: string }, 
+/**
+ * What new threads and board tasks start with. Saved threads keep their own.
+ */
+defaultPermission: Permission, };

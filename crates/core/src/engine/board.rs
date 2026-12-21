@@ -196,6 +196,9 @@ impl Engine {
             Stage::Backlog
         };
         let now = super::now_ms();
+        // Tasks start with what the user chose as the default; the stages ignore it, only
+        // the answers to their permission requests follow it.
+        let permission = inner.st().settings.default_permission;
         let thread = Thread {
             id: ThreadId::generate(),
             project_id: project.id.clone(),
@@ -208,7 +211,7 @@ impl Engine {
             },
             note: Note::None,
             selection,
-            permission: Permission::Ask,
+            permission,
             stage: Some(stage),
             position: inner.end_of_column(&project.id, stage),
             branch: None,

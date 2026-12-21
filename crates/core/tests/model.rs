@@ -103,6 +103,7 @@ fn plain_enums_and_ids_use_the_documented_spelling() {
         PermissionDecision::AllowForSession,
         json!("allow_for_session"),
     );
+    round_trip(Permission::Full, json!("full"));
     round_trip(Language::PtBr, json!("pt-BR"));
     round_trip(KeepDone::Days90, json!("days90"));
     round_trip(ProjectId("p".into()), json!("p"));
@@ -122,6 +123,10 @@ fn settings_fill_missing_fields_with_defaults() {
         serde_json::to_value(&settings).unwrap()["codeFont"],
         "geist_mono"
     );
+    // Settings saved before the default permission existed start new threads with full access.
+    assert_eq!(settings.default_permission, Permission::Full);
+    let asking: Settings = serde_json::from_value(json!({"defaultPermission": "ask"})).unwrap();
+    assert_eq!(asking.default_permission, Permission::Ask);
 }
 
 #[test]
