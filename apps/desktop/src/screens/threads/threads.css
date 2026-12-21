@@ -75,10 +75,12 @@
 .composer-pad { padding: 0 20px 20px; }
 .composer { max-width: 680px; margin: 0 auto; box-sizing: border-box; border: 1px solid var(--c4); border-radius: 16px; padding: 12px 12px 10px 16px; display: flex; flex-direction: column; gap: 8px; }
 .composer textarea { width: 100%; box-sizing: border-box; resize: none; border: 0; background: transparent; font-size: 15px; line-height: 1.5; padding: 0; border-radius: 4px; min-height: 45px; }
-.composer .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: -8px; }
+/* One row, always: when the column is narrow the model and permission buttons shrink with an ellipsis, and Stop and Send stay together at the right. */
+.composer .bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; margin-left: -8px; }
+.composer .bar > .btn, .composer .bar > .send { flex: none; }
 .composer .send { width: 36px; height: 36px; border: 0; border-radius: 18px; display: grid; place-items: center; padding: 0; background: var(--acc); color: var(--on); }
 .composer .send[aria-disabled="true"] { cursor: default; }
-.composer .perm { min-height: 32px; max-width: 190px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; padding: 0 6px; color: var(--mute); }
+.composer .perm { min-height: 32px; max-width: 190px; min-width: 0; flex: 0 1 auto; border: 0; border-radius: 8px; background: transparent; font-size: 13px; padding: 0 6px; color: var(--mute); }
 
 /* panel */
 .panel { box-sizing: border-box; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
