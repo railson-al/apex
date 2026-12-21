@@ -1,0 +1,22 @@
+[package]
+name = "apex-fake-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "fake-agent"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+apex-core.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

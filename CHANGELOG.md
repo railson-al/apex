@@ -1,0 +1,29 @@
+# Changelog
+
+## Unreleased
+
+- Desktop app: Tauri shell with a frameless window, remembered window size, `.deb` and AppImage packages.
+- Closing the window while agents run keeps them going in the tray (the window and its browser are released); without agents the app quits. A second launch brings the window back.
+- System notifications, also while in the tray, when a plan is ready, a PR is open, a permission is needed, a task fails or review sends it back too many times.
+- Settings: type an API key again, sign in again to a disconnected account, and open the logs folder.
+- The terminal shows "Terminal ended" with a button to open it again.
+- App log file with daily rotation in `~/.apex/logs/app`.
+- Engine and `apex` command line: conversations, a seven-stage board with plan approval, review rounds, reserve accounts and pull requests, all saved before they are shown.
+- A stage fails, and says why, when the agent moved the project's default branch, locally or on `origin`. Review also fails when it changed the code instead of only reading it and running tests.
+- A message sent to a task while its stage is ending, committing or publishing is no longer lost.
+- Stop works while a task commits, pushes or opens its pull request, and a task stopped or interrupted there offers Resume. A returned task whose update was not published offers Resume instead of Merge.
+- Removing a project, deleting all data and cleaning worktrees wait for what is going on in each thread, and nothing new starts in a project that is being removed.
+- A task without a worktree never commits, opens a terminal or shows changes from your own checkout.
+- Removing a worktree keeps it when it holds ignored files such as `.env`; ignored folders such as `node_modules/` do not count.
+- Signing in twice to the same account starts one login only.
+- Claude Code is also denied `git -C <dir> push` with no arguments.
+- `apex` stops the agent on SIGTERM as on Ctrl+C, also while it asks for a permission.
+- The tray icon shows up every time the window closes, not only the first.
+- Accounts show their e-mail and plan, and can have a nickname and a color (Settings, Providers, Edit). The color mark, nickname and e-mail follow the account in the model picker, the conversation, the board, the stages tab and the thread cards, so two Claude subscriptions are easy to tell apart. The e-mail is never written to logs or to the data export.
+- Signing in to a new account explains itself: if the browser does not open, the account row offers to open or copy the sign-in link (kept only in memory), and a login that times out, is refused or cannot start leaves a message with the reason and a way to try again, instead of the account silently disappearing. Cancelling is not a failure.
+- A task sent back to work no longer offers to merge its old pull request while the new version is made and published; the app also refuses that merge.
+- The model picked in a task is kept for the stage its next run starts in (the first stage before it starts, the one that Resume or a message runs, Implementation once it is in Done) and the picker shows the model that will really be used.
+- A thread or task that waits in the queue can be stopped, and the places behind it move up. The thread screen offers Resume to a thread you stopped, like the board does.
+- A task waits, with a plain note, before its first agent stage when the project has no commit, no remote or no `gh` program, instead of running every stage and failing when the pull request is opened. Resume checks again.
+- The first message of a new thread is no longer lost when no model can be chosen (the accounts have no models yet, or the project only allows accounts that were disconnected): the text stays and a message says what to do. A plan change that fails stays a plan change.
+- A task whose PR was merged but whose folder was kept (it has uncommitted changes) stays on the board with the folder's path, and the merge message says so.

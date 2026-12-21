@@ -1,0 +1,149 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 1240,
+   "w": 1440,
+   "h": 960,
+   "title": "Threads por projeto",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ThreadsStatus.dc.html": {
+   "x": 1520,
+   "y": 1240,
+   "w": 1440,
+   "h": 960,
+   "title": "Threads por status",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ThreadsEscuro.dc.html": {
+   "x": 3040,
+   "y": 1240,
+   "w": 1440,
+   "h": 960,
+   "title": "Threads, tema escuro",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ThreadsModelo.dc.html": {
+   "x": 4560,
+   "y": 1240,
+   "w": 1440,
+   "h": 960,
+   "title": "Threads, seletor de modelo",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ThreadsVisao.dc.html": {
+   "x": 6080,
+   "y": 1240,
+   "w": 1440,
+   "h": 960,
+   "title": "Threads, opções de visualização",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Quadro.dc.html": {
+   "x": 0,
+   "y": 2320,
+   "w": 1440,
+   "h": 900,
+   "title": "Quadro",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "QuadroPlano.dc.html": {
+   "x": 1520,
+   "y": 2320,
+   "w": 1440,
+   "h": 900,
+   "title": "Quadro, aprovar plano",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "QuadroPR.dc.html": {
+   "x": 3040,
+   "y": 2320,
+   "w": 1440,
+   "h": 900,
+   "title": "Quadro, revisar PR",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "QuadroNova.dc.html": {
+   "x": 4560,
+   "y": 2320,
+   "w": 1440,
+   "h": 900,
+   "title": "Quadro, nova tarefa",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Config.dc.html": {
+   "x": 0,
+   "y": 3340,
+   "w": 1440,
+   "h": 900,
+   "title": "Configurações, provedores",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ConfigEtapas.dc.html": {
+   "x": 1520,
+   "y": 3340,
+   "w": 1440,
+   "h": 900,
+   "title": "Configurações, etapas e modelos",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ConfigDados.dc.html": {
+   "x": 3040,
+   "y": 3340,
+   "w": 1440,
+   "h": 900,
+   "title": "Configurações, dados",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ConfigAparencia.dc.html": {
+   "x": 4560,
+   "y": 3340,
+   "w": 1440,
+   "h": 900,
+   "title": "Configurações, aparência",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-20T12:48:21.134Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {},
+ "order": [
+  "Main.dc.html",
+  "ThreadsStatus.dc.html",
+  "ThreadsEscuro.dc.html",
+  "ThreadsModelo.dc.html",
+  "ThreadsVisao.dc.html",
+  "Quadro.dc.html",
+  "QuadroPlano.dc.html",
+  "QuadroPR.dc.html",
+  "QuadroNova.dc.html",
+  "Config.dc.html",
+  "ConfigEtapas.dc.html",
+  "ConfigDados.dc.html",
+  "ConfigAparencia.dc.html"
+ ],
+ "pages": [],
+ "title": "Apex, agentes de código"
+}

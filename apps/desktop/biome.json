@@ -1,0 +1,13 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+	"files": { "includes": ["src/**/*.ts", "src/**/*.tsx", "!src/bindings"] },
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": { "useExhaustiveDependencies": "error" },
+			"suspicious": { "noExplicitAny": "error" },
+			"style": { "noNonNullAssertion": "error" }
+		}
+	}
+}

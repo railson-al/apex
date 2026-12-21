@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Threads por projeto</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.fx{--side:#F1F3F3;--pane:#FCFDFD;--ink:#1A1D1E;--mute:#5C6366;--line:#E1E5E6;--hover:#E6E9EA;--sel:#E1E5E6;--acc:#0B7560;--on:#FFFFFF;--soft:#E0F1EB;--warn:#80530A;--red:#B3261E;--rsoft:#FAE9E7;--c1:#3A4043;--c2:#6D7478;--c3:#9DA4A7;--c4:#C6CBCD;--free:#E9ECED;--veil:rgba(20,24,25,.36)}
+.fx.escuro{--side:#151718;--pane:#1D2021;--ink:#ECEFEF;--mute:#A2A9AB;--line:#303537;--hover:#272B2C;--sel:#2B3031;--acc:#4CC5A5;--on:#08251D;--soft:#1C3830;--warn:#E2B266;--red:#FF9C92;--rsoft:#3B2422;--c1:#CBD1D3;--c2:#959C9F;--c3:#6A7275;--c4:#495053;--free:#2A2E30;--veil:rgba(0,0,0,.55);color-scheme:dark}
+.fx button,.fx input,.fx select,.fx textarea{font:inherit;color:inherit}
+.fx button,.fx select{cursor:pointer}
+.fx button:disabled{cursor:default;opacity:.6}
+.fx option{background:var(--pane);color:var(--ink)}
+.fx ::placeholder{color:var(--mute);opacity:1}
+.fx :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fx .campo:focus-visible{outline-offset:-1px}
+.nav,.row,.ghost,.wc,.card{transition:background-color .15s,border-color .15s}
+.nav:hover,.row:hover,.ghost:hover,.wc:hover{background-color:var(--hover)!important}
+.card:hover{border-color:var(--c3)!important}
+.solid{transition:opacity .15s,transform .15s}.solid:hover{opacity:.88}.solid:active{transform:scale(.98)}
+.rise{animation:rise .28s ease-out}
+.slide{animation:slide .28s cubic-bezier(.2,.8,.2,1)}
+.spin{animation:spin 1.6s linear infinite}
+.fx [style*='overflow-x: auto']{scrollbar-width:thin;scrollbar-color:var(--c4) transparent}
+.pop{box-shadow:0 16px 48px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.06)}
+.app{height:100vh}
+.rol{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--c4) transparent}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes slide{from{transform:translateX(32px);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:900px){.app{height:auto;min-height:100vh;flex-wrap:wrap}.app>aside{flex:1 1 100%!important;flex-direction:column!important}.app>main{flex:1 1 100%!important}.split{flex-direction:column}.vis{left:12px!important;top:60px!important}.split>*{flex:none!important;width:100%!important;border-left:0!important}}
+@media (prefers-reduced-motion: reduce){.rise,.slide,.spin{animation:none}.solid,.nav,.row,.ghost,.wc,.card{transition:none}}
+</style>
+</helmet>
+<div class="{{tema}}" ref="{{raiz}}" style="position: relative; box-sizing: border-box; display: flex; background: var(--side); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden">
+<aside style="flex: 0 0 288px; min-width: 0; box-sizing: border-box; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{mac}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 8px; padding: 0 12px"><button aria-label="Fechar" style="width: 12px; height: 12px; padding: 0; border: 0; border-radius: 6px; background: var(--c3)"></button><button aria-label="Minimizar" style="width: 12px; height: 12px; padding: 0; border: 0; border-radius: 6px; background: var(--c3)"></button><button aria-label="Maximizar" style="width: 12px; height: 12px; padding: 0; border: 0; border-radius: 6px; background: var(--c3)"></button></div></sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 12px"><span style="font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Apex</span><span style="display: flex; gap: 2px"><button class="ghost" aria-label="Opções de visualização" title="Opções de visualização" aria-expanded="{{vis}}" onClick="{{abreVis}}" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; padding: 0; flex: none; background: {{visFundo}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 7h16M7 12h10M10 17h4"></path></svg></button><button class="ghost" aria-label="Nova thread" title="Nova thread" onClick="{{nova}}" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; padding: 0; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 5v14M5 12h14"></path></svg></button></span></div>
+<nav aria-label="Principal" style="display: flex; flex-direction: column; gap: 2px"><a class="nav" href="Main.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px; border-radius: 10px; text-decoration: none; font-weight: 500; background: var(--sel)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 5h16v11H10l-5 4v-4H4z"></path></svg><span>Threads</span></a><a class="nav" href="Quadro.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px; border-radius: 10px; text-decoration: none; font-weight: 400; background: transparent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 4h4.5v16H4zM10 4h4.5v10H10zM16 4h4v13h-4z"></path></svg><span>Quadro</span></a></nav>
+<div class="rol" style="flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; margin: 0 -6px; padding: 2px 6px">
+<sc-for list="{{grupos}}" as="g" hint-placeholder-count="3">
+<section style="display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; padding: 0 4px 0 12px; display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-size: 13px; font-weight: 500; color: var(--mute)"><span>{{g.nome}}</span><span style="font-weight: 400; padding-right: 8px">{{g.n}}</span></h2>
+<sc-for list="{{g.itens}}" as="t" hint-placeholder-count="3">
+<button class="card" onClick="{{t.abrir}}" aria-current="{{t.atual}}" style="display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 10px; border: 1px solid {{t.borda}}; background: {{t.fundo}}; flex: none">
+<span style="padding-top: 2px; display: inline-flex"><span class="{{t.spin}}" style="display: inline-flex; flex: none; align-self: flex-start; width: 16px; height: 16px; color: {{t.cor}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{t.icon}}"></path></svg></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.nome}}</span><span style="font-size: 13px; color: {{t.corNota}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.nota}}</span><sc-if value="{{t.temDet}}" hint-placeholder-val="{{false}}"><span style="display: flex; flex-direction: column; gap: 3px; padding-top: 6px"><sc-for list="{{t.det}}" as="x" hint-placeholder-count="2"><span style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mute)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{x.d}}"></path></svg><span style="min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: {{x.f}}">{{x.t}}</span></span></sc-for></span></sc-if></span>
+</button>
+</sc-for>
+</section>
+</sc-for>
+</div>
+<a class="nav" href="Config.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px; border-radius: 10px; text-decoration: none; font-weight: 400; background: transparent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0"></path></svg><span>Configurações</span></a>
+</aside>
+<main style="flex: 1 1 0; min-width: 0; box-sizing: border-box; margin: 8px 8px 8px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); display: flex; flex-direction: column; overflow: hidden">
+<header style="display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); min-height: 52px; box-sizing: border-box"><h1 style="margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{titulo}}</h1><span style="flex: 1; min-width: 0; font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{contexto}}</span><sc-if value="{{janelaDir}}" hint-placeholder-val="{{true}}"><div style="display: flex; gap: 4px; flex: none"><button class="wc" aria-label="Minimizar" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 12h12"></path></svg></button><button class="wc" aria-label="Maximizar" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 7h10v10H7z"></path></svg></button><button class="wc" aria-label="Fechar" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 7l10 10M17 7L7 17"></path></svg></button></div></sc-if></header>
+<div class="split" style="flex: 1; min-height: 0; display: flex">
+<section aria-label="Conversa" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column">
+<div class="rol" ref="{{rolo}}" style="flex: 1; min-height: 0">
+<div style="max-width: 680px; margin: 0 auto; box-sizing: border-box; padding: 24px 28px 32px; display: flex; flex-direction: column; gap: 22px; font-size: 15px; line-height: 1.55">
+<sc-if value="{{vazia}}" hint-placeholder-val="{{false}}"><h2 style="margin: 96px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance">O que vamos fazer em {{projeto}}?</h2></sc-if>
+<sc-for list="{{msgs}}" as="m" hint-placeholder-count="5">
+<sc-if value="{{m.eu}}" hint-placeholder-val="{{false}}"><p style="margin: 0; align-self: flex-end; max-width: 82%; padding: 10px 16px; border-radius: 16px; background: var(--free); text-wrap: pretty; overflow-wrap: anywhere">{{m.eu}}</p></sc-if>
+<sc-if value="{{m.ia}}" hint-placeholder-val="{{true}}"><p style="margin: 0; text-wrap: pretty">{{m.ia}}</p></sc-if>
+<sc-if value="{{m.fez}}" hint-placeholder-val="{{false}}"><div style="border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px; font-size: 14px"><sc-for list="{{m.fez}}" as="f" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; min-height: 34px"><span style="display: inline-flex; color: var(--mute)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style="flex: 1">{{f.a}}</span><span style="color: var(--mute); font-size: 13px">{{f.b}}</span></div></sc-for></div></sc-if>
+<sc-if value="{{m.plano}}" hint-placeholder-val="{{false}}"><section style="border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; font-size: 14px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Plano</h2><ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{m.plano}}" as="p" hint-placeholder-count="4"><li>{{p}}</li></sc-for></ol><div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="solid" onClick="{{aprovar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 0; background: var(--acc); color: var(--on)">Aprovar plano</button><button class="ghost" onClick="{{focar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent">Pedir mudança</button></div></section></sc-if>
+</sc-for>
+<sc-if value="{{agora}}" hint-placeholder-val="{{true}}"><div aria-live="polite" style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: {{agoraCor}}"><span class="{{atual.spin}}" style="display: inline-flex; flex: none; align-self: flex-start; width: 16px; height: 16px; color: {{atual.cor}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{atual.icon}}"></path></svg></span><span>{{agora}}</span></div></sc-if>
+</div>
+</div>
+<div style="padding: 0 20px 20px">
+<form onSubmit="{{enviar}}" style="max-width: 680px; margin: 0 auto; box-sizing: border-box; border: 1px solid var(--c4); border-radius: 16px; padding: 12px 12px 10px 16px; display: flex; flex-direction: column; gap: 8px">
+<textarea class="campo" ref="{{campo}}" rows="2" aria-label="Mensagem" placeholder="{{dica}}" value="{{texto}}" onChange="{{digitar}}" onKeyDown="{{tecla}}" style="width: 100%; box-sizing: border-box; resize: none; border: 0; background: transparent; font-size: 15px; line-height: 1.5; padding: 0; border-radius: 4px"></textarea>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: -8px">
+<button type="button" class="ghost" aria-label="Anexar arquivo" style="width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; padding: 0; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M19 11l-7.5 7.5a4 4 0 0 1-6-6L13 5a2.7 2.7 0 0 1 4 4l-7.5 7.5a1.3 1.3 0 0 1-2-2L14 8"></path></svg></button>
+<button type="button" class="ghost" ref="{{gMod}}" onClick="{{abreMod}}" aria-haspopup="dialog" aria-label="Modelo, conta e raciocínio" style="display: flex; align-items: center; gap: 6px; text-align: left; min-height: 32px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; padding: 0 6px 0 8px; white-space: nowrap"><span style="font-weight: 500">{{modNome}}</span><span style="color: var(--mute)">{{modExtra}}</span><span style="display: inline-flex; color: var(--mute); margin-left: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 10l5 5 5-5"></path></svg></span></button>
+<select class="ghost" aria-label="Permissão" style="min-height: 32px; max-width: 190px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; padding: 0 6px; color: var(--mute)"><option value="Edita sem perguntar">Edita sem perguntar</option><option value="Pergunta antes de editar">Pergunta antes de editar</option><option value="Só conversa">Só conversa</option></select>
+<span style="flex: 1"></span>
+<sc-if value="{{rodando}}" hint-placeholder-val="{{true}}"><button type="button" class="ghost" onClick="{{parar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent; min-height: 36px; padding: 0 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M8 8h8v8H8z"></path></svg>Parar</button></sc-if>
+<button type="submit" class="solid" aria-label="Enviar" style="width: 36px; height: 36px; border: 0; border-radius: 18px; display: grid; place-items: center; padding: 0; background: var(--acc); color: var(--on)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+</div>
+</form>
+</div>
+</section>
+<section aria-label="Painel do projeto" style="flex: 0 0 368px; min-width: 0; box-sizing: border-box; border-left: 1px solid var(--line); display: flex; flex-direction: column">
+<div role="tablist" style="display: flex; gap: 2px; padding: 12px 14px 8px"><button role="tab" onClick="{{aba_arq}}" aria-selected="{{eh_arq}}" class="ghost" style="min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 500; background: {{bg_arq}}; color: {{cor_arq}}">Arquivos</button><button role="tab" onClick="{{aba_git}}" aria-selected="{{eh_git}}" class="ghost" style="min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 500; background: {{bg_git}}; color: {{cor_git}}">Git</button><button role="tab" onClick="{{aba_pr}}" aria-selected="{{eh_pr}}" class="ghost" style="min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 500; background: {{bg_pr}}; color: {{cor_pr}}">PR</button><button role="tab" onClick="{{aba_term}}" aria-selected="{{eh_term}}" class="ghost" style="min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 500; background: {{bg_term}}; color: {{cor_term}}">Terminal</button></div>
+<sc-if value="{{eh_arq}}" hint-placeholder-val="{{false}}"><div class="rol" style="flex: 1; min-height: 0; padding: 4px 14px 20px">
+<sc-for list="{{arvore}}" as="a" hint-placeholder-count="12"><button class="row" onClick="{{a.abrir}}" aria-expanded="{{a.exp}}" style="width: 100%; display: flex; align-items: center; gap: 8px; min-height: 32px; border: 0; border-radius: 8px; background: transparent; text-align: left; padding: 0 10px 0 {{a.recuo}}"><span style="display: inline-flex; color: var(--mute); transform: {{a.gira}}; opacity: {{a.seta}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9 6l6 6-6 6"></path></svg></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{a.nome}}</span><span style="font-size: 13px; color: var(--acc)">{{a.marca}}</span></button></sc-for>
+</div></sc-if>
+<sc-if value="{{eh_git}}" hint-placeholder-val="{{true}}"><div class="rol" style="flex: 1; min-height: 0; padding: 8px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M18 9a9 9 0 0 1-9 9"></path></svg><span style="font-family: 'Geist Mono', ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ramo}}</span></div>
+<sc-if value="{{semMudanca}}" hint-placeholder-val="{{false}}"><p style="margin: 0; color: var(--mute); text-wrap: pretty">{{semMudancaTxt}}</p></sc-if>
+<sc-if value="{{temMudanca}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; margin: 0 -8px">
+<sc-for list="{{mudancas}}" as="c" hint-placeholder-count="4"><button class="row" onClick="{{c.ver}}" aria-pressed="{{c.on}}" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 8px; text-align: left; background: {{c.fundo}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">{{c.nome}}</span><span style="font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.pasta}}</span></span><span style="font-size: 13px; font-variant-numeric: tabular-nums; color: var(--acc)">+{{c.mais}}</span><span style="font-size: 13px; font-variant-numeric: tabular-nums; color: var(--red); min-width: 26px; text-align: right">{{c.menos}}</span></button></sc-for>
+</div>
+<div style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden; flex: none"><div style="padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 500">{{difNome}}</div><div style="overflow-x: auto; padding: 6px 0; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.7"><sc-for list="{{dif}}" as="l" hint-placeholder-count="8"><div style="display: flex; gap: 8px; padding: 0 12px; white-space: pre; background: {{l.fundo}}; min-width: max-content"><span style="color: {{l.cor}}; width: 8px">{{l.s}}</span><span>{{l.t}}</span></div></sc-for></div></div>
+<form onSubmit="{{commitar}}" style="display: flex; flex-direction: column; gap: 8px"><input class="campo" aria-label="Mensagem do commit" value="{{commitTxt}}" onChange="{{commitDig}}" style="box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"><button class="ghost" type="submit" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent">Fazer commit</button></form>
+</sc-if>
+</div></sc-if>
+<sc-if value="{{eh_pr}}" hint-placeholder-val="{{false}}"><div class="rol" style="flex: 1; min-height: 0; padding: 8px 20px 20px; display: flex; flex-direction: column; gap: 20px">
+<sc-if value="{{semPr}}" hint-placeholder-val="{{false}}"><p style="margin: 0; color: var(--mute); text-wrap: pretty">Ainda não há PR. Ele abre sozinho quando a etapa Review terminar.</p></sc-if>
+<sc-if value="{{pr}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 4px"><h2 style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance">{{pr.titulo}}</h2><p style="margin: 0; font-size: 13px; color: var(--mute)">PR {{pr.n}} para main, {{pr.estado}}</p></div>
+<div><h3 style="margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--mute)">Verificações</h3><sc-for list="{{pr.checks}}" as="c" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; min-height: 36px; border-bottom: 1px solid var(--line)"><span style="display: inline-flex; color: var(--acc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style="flex: 1">{{c.a}}</span><span style="font-size: 13px; color: var(--mute)">{{c.b}}</span></div></sc-for></div>
+<div><h3 style="margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--mute)">Revisão do {{pr.rev}}</h3><p style="margin: 0; text-wrap: pretty">{{pr.resumo}}</p></div>
+<sc-if value="{{prAberto}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 8px"><a class="solid" href="QuadroPR.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 0; background: var(--acc); color: var(--on)">Revisar mudanças</a><button class="ghost" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent">Abrir no GitHub</button></div></sc-if>
+</sc-if>
+</div></sc-if>
+<sc-if value="{{eh_term}}" hint-placeholder-val="{{false}}"><div style="flex: 1; min-height: 0; margin: 4px 14px 14px; border-radius: 12px; background: var(--side); display: flex; flex-direction: column; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.65"><div class="rol" ref="{{rolo}}" style="flex: 1; min-height: 0; padding: 14px 14px 6px"><sc-for list="{{linhas}}" as="l" hint-placeholder-count="8"><div style="white-space: pre-wrap; overflow-wrap: anywhere; color: {{l.cor}}">{{l.t}}</div></sc-for></div><form onSubmit="{{rodar}}" style="display: flex; gap: 8px; padding: 10px 14px 14px"><label for="cmd" style="color: var(--acc)">$</label><input id="cmd" class="campo" aria-label="Comando" autocomplete="off" value="{{cmd}}" onChange="{{cmdDig}}" style="flex: 1; min-width: 0; border: 0; border-radius: 4px; padding: 0; background: transparent"></form></div></sc-if>
+</section>
+</div>
+</main>
+<sc-if value="{{vis}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0"><button tabindex="-1" aria-label="Fechar opções" onClick="{{fechaVis}}" style="position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: transparent; cursor: default"></button>
+<section class="pop vis" role="dialog" aria-label="Opções de visualização" onKeyDown="{{teclaVis}}" style="position: absolute; left: 296px; top: 14px; width: 240px; box-sizing: border-box; padding: 12px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--pane)">
+<fieldset style="margin: 0; padding: 0 0 8px; border: 0; border-bottom: 1px solid var(--line)"><legend style="padding: 0 10px 4px; font-size: 13px; font-weight: 500; color: var(--mute)">Agrupar por</legend><label class="row" style="display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer"><input type="radio" name="agrupar" checked="{{ehProjeto}}" onChange="{{porProjeto}}" style="width: 16px; height: 16px; margin: 0; accent-color: var(--acc); flex: none"><span>Projeto</span></label><label class="row" style="display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer"><input type="radio" name="agrupar" checked="{{ehStatus}}" onChange="{{porStatus}}" style="width: 16px; height: 16px; margin: 0; accent-color: var(--acc); flex: none"><span>Status</span></label></fieldset>
+<fieldset style="margin: 0; padding: 10px 0 0; border: 0"><legend style="padding: 10px 10px 4px; font-size: 13px; font-weight: 500; color: var(--mute); float: left; width: 100%; box-sizing: border-box">Mostrar nos cards</legend><label class="row" style="display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer"><input type="checkbox" name="m_modelo" checked="{{v_modelo}}" onChange="{{tv_modelo}}" style="width: 16px; height: 16px; margin: 0; accent-color: var(--acc); flex: none"><span>Modelo</span></label><label class="row" style="display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer"><input type="checkbox" name="m_conta" checked="{{v_conta}}" onChange="{{tv_conta}}" style="width: 16px; height: 16px; margin: 0; accent-color: var(--acc); flex: none"><span>Conta</span></label><label class="row" style="display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer"><input type="checkbox" name="m_branch" checked="{{v_branch}}" onChange="{{tv_branch}}" style="width: 16px; height: 16px; margin: 0; accent-color: var(--acc); flex: none"><span>Branch</span></label><label class="row" style="display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer"><input type="checkbox" name="m_worktree" checked="{{v_worktree}}" onChange="{{tv_worktree}}" style="width: 16px; height: 16px; margin: 0; accent-color: var(--acc); flex: none"><span>Worktree</span></label></fieldset>
+</section></div></sc-if>
+<sc-if value="{{pkOn}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0">
+<button tabindex="-1" aria-label="Fechar seletor" onClick="{{pkFecha}}" style="position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: transparent; cursor: default"></button>
+<section class="pop rol" role="dialog" aria-label="{{pkTitulo}}" tabindex="-1" ref="{{pn}}" onKeyDown="{{pkTecla}}" style="position: absolute; left: {{pos.left}}; top: {{pos.top}}; bottom: {{pos.bottom}}; width: {{pos.w}}; max-height: {{pos.max}}; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); outline: 0">
+<div style="display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 176px; box-sizing: border-box; padding: 12px 8px; background: var(--side); display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; padding: 0 10px 6px; font-size: 13px; font-weight: 500; color: var(--mute)">Conta</h2>
+<sc-for list="{{pkContas}}" as="c" hint-placeholder-count="5"><button type="button" class="row" aria-pressed="{{c.on}}" onClick="{{c.ir}}" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 46px; background: {{c.fundo}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35"><span style="font-weight: 500">{{c.p}}</span><span style="font-size: 13px; color: var(--mute)">{{c.nome}}</span></span><span style="font-size: 12px; color: var(--mute)">{{c.uso}}</span></button></sc-for>
+<a class="nav" href="Config.dc.html" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 34px; text-decoration: none; font-size: 13px; color: var(--mute); margin-top: auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 5v14M5 12h14"></path></svg>Conectar conta</a>
+</div>
+<div style="flex: 2 1 320px; min-width: 0; box-sizing: border-box; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; padding: 0 10px 6px; font-size: 13px; font-weight: 500; color: var(--mute)">{{pkTitulo}}</h2>
+<sc-if value="{{pkRes}}" hint-placeholder-val="{{false}}"><button type="button" class="row" aria-pressed="{{pkEsp}}" onClick="{{pkEspera}}" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 46px; background: {{pkEspFundo}}"><span style="flex: 1; display: flex; flex-direction: column; line-height: 1.35"><span style="font-weight: 500">Esperar</span><span style="font-size: 13px; color: var(--mute)">Não troca de modelo</span></span></button></sc-if>
+<sc-for list="{{pkModelos}}" as="m" hint-placeholder-count="4"><button type="button" class="row" aria-pressed="{{m.on}}" onClick="{{m.ir}}" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 46px; background: {{m.fundo}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35"><span style="font-weight: 500">{{m.nome}}</span><span style="font-size: 13px; color: var(--mute)">{{m.para}}</span></span><sc-if value="{{m.on}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; color: var(--acc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if></button></sc-for>
+</div>
+</div>
+<div style="border-top: 1px solid var(--line); padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px"><h2 style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">Raciocínio do {{pkDe}}</h2><span style="color: var(--mute)">{{pkNota}}</span></div>
+<div role="group" aria-label="Raciocínio" style="display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--free)"><sc-for list="{{pkNiveis}}" as="n" hint-placeholder-count="5"><button type="button" aria-pressed="{{n.on}}" onClick="{{n.ir}}" style="flex: 1 1 0; min-width: 0; min-height: 32px; border: 0; border-radius: 8px; padding: 0 4px; font-size: 13px; font-weight: 500; white-space: nowrap; background: {{n.fundo}}; color: {{n.cor}}">{{n.nome}}</button></sc-for></div>
+<p style="margin: 0; font-size: 13px; color: var(--mute)">{{pkExplica}}</p>
+</div>
+</section></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema": {"editor": "enum", "options": ["claro", "escuro"], "default": "claro"}, "sistema": {"editor": "enum", "options": ["linux", "windows", "mac"], "default": "linux"}, "seletor": {"editor": "enum", "options": ["fechado", "aberto"], "default": "fechado"}, "visao": {"editor": "enum", "options": ["fechada", "aberta"], "default": "fechada"}, "detalhes": {"editor": "enum", "options": ["nenhum", "todos"], "default": "nenhum"}, "thread": {"editor": "enum", "options": ["pix", "filtro", "cupom", "next", "limite", "webhook", "repasse", "boleto", "login", "notif"], "default": "pix"}, "grupo": {"editor": "enum", "options": ["projeto", "status"], "default": "projeto"}, "aba": {"editor": "enum", "options": ["arq", "git", "pr", "term"], "default": "git"}, "$preview": {"width": 1440, "height": 960}}'>
+const DEF = {"tema": "claro", "sistema": "linux", "thread": "pix", "grupo": "projeto", "aba": "git", "seletor": "fechado", "visao": "fechada", "detalhes": "nenhum"};
+const CIRC = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18';
+const ST = {
+  run: { rot: 'Rodando', icon: 'M21 12a9 9 0 1 1-6.2-8.56', cor: 'var(--acc)', spin: 'spin' },
+  voce: { rot: 'Aguarda você', icon: CIRC + 'M12 8v4.5M12 16h.01', cor: 'var(--warn)', spin: '' },
+  fila: { rot: 'Na fila', icon: CIRC + 'M12 7.5V12l3 2', cor: 'var(--mute)', spin: '' },
+  ok: { rot: 'Concluída', icon: CIRC + 'M8.5 12.2l2.4 2.4 4.6-4.8', cor: 'var(--mute)', spin: '' },
+  erro: { rot: 'Falhou', icon: CIRC + 'M9 9l6 6M15 9l-6 6', cor: 'var(--red)', spin: '' },
+};
+const CONTAS = [
+  { id: 'cp', p: 'Claude', nome: 'Pessoal', uso: 'Livre' },
+  { id: 'ct', p: 'Claude', nome: 'Trabalho', uso: 'Em uso' },
+  { id: 'gp', p: 'ChatGPT', nome: 'Pessoal', uso: 'Em uso' },
+  { id: 'gm', p: 'Gemini', nome: 'Chave de API', uso: 'Em uso' },
+  { id: 'ds', p: 'DeepSeek', nome: 'Chave de API', uso: 'Livre' },
+];
+const N5 = ['low', 'medium', 'high', 'xhigh', 'max'];
+const MODELOS = {
+  Claude: [['opus', 'Opus 5.5', 'Programação e tarefas de várias etapas', N5, 'medium'], ['fable', 'Fable 5.2', 'As tarefas mais difíceis e longas', N5, 'medium'], ['sonnet', 'Sonnet 5.5', 'Tarefas leves e bem definidas', N5, 'medium'], ['haiku', 'Haiku 5.5', 'O mais rápido, para tarefas simples', N5, 'medium']],
+  ChatGPT: [['sol', 'GPT-6.2 Sol', 'Código e trabalho do dia a dia', N5, 'medium'], ['astra', 'GPT-6.3 Astra', 'Trabalho difícil, de ponta a ponta', N5, 'low'], ['terra', 'GPT-6.1 Terra', 'Rápido, bom com texto e telas', N5, 'medium'], ['luna', 'GPT-6 Luna', 'Tarefas repetidas e bem definidas', N5, 'high']],
+  Gemini: [['neon', 'Gemini Neon', 'Código complexo, com resposta rápida', ['low', 'medium', 'high', 'xhigh'], 'high'], ['carbon', 'Gemini Carbon', 'Raciocínio mais forte, para código difícil', ['low', 'medium', 'high'], 'medium'], ['helium', 'Gemini Helium', 'Muitas tarefas em paralelo', ['minimal', 'low', 'medium', 'high', 'xhigh'], 'high']],
+  DeepSeek: [['pro', 'DeepSeek V4 Pro', 'O modelo maior, para código', ['low', 'high', 'max'], 'high'], ['flash', 'DeepSeek V4.1 Flash', 'Mais rápido e barato', ['low', 'high', 'max'], 'high']],
+};
+const NIVEL = {
+  minimal: ['Mínimo', 'Quase não pensa antes de responder. Para respostas imediatas.'],
+  low: ['Baixo', 'Rápido e econômico. Para tarefas curtas e bem definidas.'],
+  medium: ['Médio', 'Equilibra velocidade e profundidade.'],
+  high: ['Alto', 'Pensa mais antes de agir. Para tarefas com várias etapas.'],
+  xhigh: ['Muito alto', 'Para problemas difíceis. Demora mais e gasta mais cota.'],
+  max: ['Máximo', 'O raciocínio mais profundo. Só quando os outros não resolvem.'],
+};
+const S = (c, m, n) => ({ c, m, n });
+const conta = (s) => CONTAS.find((x) => x.id === s.c);
+const modelo = (s) => MODELOS[conta(s).p].find((x) => x[0] === s.m);
+const nomeMod = (s) => (s ? modelo(s)[1] : 'Esperar');
+const nomeNiv = (s) => (s ? NIVEL[s.n][0] : '');
+const varias = (s) => CONTAS.filter((x) => x.p === conta(s).p).length > 1;
+const rotulo = (s) => (s ? nomeMod(s) + ', ' + nomeNiv(s) : 'Esperar');
+class Base extends DCLogic {
+  // Cada botão que abre o seletor se registra aqui, para o painel abrir ao lado dele.
+  gat(k) { this.g = this.g || {}; this.gr = this.gr || {}; return this.gr[k] || (this.gr[k] = (el) => { if (el) this.g[k] = el; }); }
+  lugar(k) {
+    const b = this.g && this.g[k], r = this.raiz; if (!b || !r) return null;
+    const a = b.getBoundingClientRect(), z = r.getBoundingClientRect(), e = z.width / r.offsetWidth || 1;
+    const W = Math.min(540, r.offsetWidth - 24), H = r.offsetHeight, topo = (a.top - z.top) / e, base = (a.bottom - z.top) / e;
+    const cima = base + 410 > H && topo > H - base, x = Math.max(12, Math.min((a.left - z.left) / e, r.offsetWidth - W - 12));
+    return { left: x + 'px', w: W + 'px', top: cima ? 'auto' : base + 6 + 'px', bottom: cima ? H - topo + 6 + 'px' : 'auto', max: (cima ? topo : H - base) - 18 + 'px' };
+  }
+  abre(k) { this.setState({ pk: k, pos: this.lugar(k) || this.state.pos }); setTimeout(() => this.pn && this.pn.focus(), 30); }
+  fechaPk() { const b = this.g && this.g[this.state.pk]; this.setState({ pk: null }); if (b) b.focus(); }
+  // ler(k) e gravar(k, sel) vêm de cada tela.
+  seletor(ler, gravar, nota, titulo) {
+    const k = this.state.pk, s = k ? ler(k) : null, res = !!k && k.startsWith('r_'), q = s || S('cp', 'opus', 'medium');
+    const c = conta(q), m = modelo(q), poe = (x) => gravar(k, x);
+    return {
+      pkOn: !!k, pos: this.state.pos || {}, pn: (el) => { this.pn = el; }, pkFecha: () => this.fechaPk(), pkTecla: (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.fechaPk(); } },
+      pkTitulo: k ? titulo(k) : '', pkNota: k ? nota(k) : '', pkRes: res, pkEsp: res && !s, pkEspera: () => poe(null), pkEspFundo: res && !s ? 'var(--sel)' : 'transparent',
+      pkContas: CONTAS.map((x) => { const on = !!s && x.id === q.c; return { ...x, on, fundo: on ? 'var(--sel)' : 'transparent', ir: () => { const l = MODELOS[x.p], mesmo = s && x.p === c.p; poe(mesmo ? { ...q, c: x.id } : S(x.id, l[0][0], l[0][4])); } }; }),
+      pkModelos: MODELOS[c.p].map((x) => { const on = !!s && x[0] === q.m; return { nome: x[1], para: x[2], on, fundo: on ? 'var(--sel)' : 'transparent', ir: () => poe(S(q.c, x[0], x[3].includes(q.n) ? q.n : x[4])) }; }),
+      pkNiveis: m[3].map((n) => { const on = !!s && n === q.n; return { nome: NIVEL[n][0], on, fundo: on ? 'var(--pane)' : 'transparent', cor: on ? 'var(--ink)' : 'var(--mute)', ir: () => poe({ ...q, n }) }; }),
+      pkExplica: s ? NIVEL[q.n][1] : 'A tarefa fica parada até a conta principal liberar.', pkDe: m[1],
+    };
+  }
+}
+
+const T0 = [
+  { id: 'pix', p: 'loja-web', nome: 'Checkout com Pix', s: 'run', nota: 'Editando a tela do QR code', md: S('gm', 'neon', 'high'), et: 'Implementation', ramo: 'apex/checkout-pix', agora: 'Editando PixPayment.tsx', m: [
+    { eu: 'Adiciona Pix no checkout. O QR code expira em 15 minutos e o pedido só confirma quando o webhook chegar.' },
+    { ia: 'Comecei pela cobrança, como está no plano que você aprovou. A rota nova gera o QR code e guarda no pedido o horário em que ele expira.' },
+    { fez: [{ a: 'Leu 9 arquivos', b: 'checkout e pedidos' }, { a: 'Editou 4 arquivos', b: '+186 −22' }, { a: 'Rodou os testes', b: '23 passaram' }] },
+    { ia: 'Falta a tela. Ela vai mostrar o QR code com a contagem regressiva e mudar para pago sem recarregar a página.' },
+    { eu: 'Coloca também um botão para copiar o código.' }] },
+  { id: 'filtro', p: 'loja-web', nome: 'Filtro de preço na busca', s: 'voce', nota: 'Plano pronto para aprovar', md: S('cp', 'opus', 'high'), et: 'Planning', ramo: 'apex/filtro-preco', m: [
+    { eu: 'Quero filtrar a busca por faixa de preço, sem deixar a página mais lenta.' },
+    { ia: 'O índice de produtos já tem o preço, então dá para filtrar sem consulta nova ao banco.' },
+    { plano: ['Incluir preço mínimo e máximo na consulta do índice.', 'Criar o controle de faixa na lateral da busca.', 'Guardar a faixa na URL, para o link poder ser compartilhado.', 'Testar faixa vazia, invertida e sem resultado.'] }] },
+  { id: 'cupom', p: 'loja-web', nome: 'Cupom por categoria', s: 'run', nota: 'Lendo as regras de desconto', md: S('gp', 'sol', 'medium'), et: 'Searching', ramo: 'apex/cupom-categoria', agora: 'Lendo lib/descontos', m: [{ eu: 'O cupom precisa valer só para algumas categorias.' }, { ia: 'Estou vendo onde o desconto é calculado hoje, para descobrir o que muda se ele depender da categoria.' }] },
+  { id: 'next', p: 'loja-web', nome: 'Atualizar Next.js', s: 'ok', nota: 'PR 181 mesclado', md: S('cp', 'sonnet', 'medium'), et: 'Done', ramo: 'main', m: [{ eu: 'Atualiza o Next.js para a versão estável mais recente.' }, { ia: 'Atualizado. Dois componentes usavam uma API antiga de imagens e foram ajustados. O PR 181 já está na main.' }], pr: { n: 181, titulo: 'Atualiza Next.js', estado: 'mesclado', checks: [{ a: 'Build', b: '2 min' }, { a: 'Testes', b: '148 passaram' }], rev: 'ChatGPT', resumo: 'Nenhum problema encontrado.' } },
+  { id: 'limite', p: 'api-pagamentos', nome: 'Limite de tentativas no cartão', s: 'run', nota: 'Escrevendo o plano', md: S('ct', 'opus', 'high'), et: 'Planning', ramo: 'apex/limite-cartao', agora: 'Escrevendo o plano', m: [{ eu: 'Bloqueia o cartão depois de 5 tentativas recusadas em 10 minutos.' }, { ia: 'A pesquisa achou um contador no Redis que já serve para isso. Vou montar o plano em cima dele.' }] },
+  { id: 'webhook', p: 'api-pagamentos', nome: 'Webhook de estorno duplicado', s: 'run', nota: 'Revisando, 2ª volta', md: S('ct', 'opus', 'medium'), et: 'Review', ramo: 'apex/estorno-duplicado', agora: 'Revisando webhook.py', m: [{ eu: 'Alguns estornos entram duas vezes. Descobre por quê e corrige.' }, { ia: 'A primeira revisão achou um caso sem teste: dois webhooks no mesmo segundo. A tarefa voltou para Implementation e agora está na segunda revisão.' }] },
+  { id: 'repasse', p: 'api-pagamentos', nome: 'Renomear tabela de repasses', s: 'erro', nota: 'A migração não rodou', md: S('gm', 'neon', 'high'), et: 'Implementation', ramo: 'apex/renomear-repasses', agora: 'A migração parou: a view relatorio_mensal depende da tabela.', m: [{ eu: 'Renomeia a tabela repasse para transferencia.' }, { ia: 'A migração parou porque uma view de relatório usa a tabela antiga. Posso recriar a view na mesma migração, ou deixar a tabela como está. Qual prefere?' }] },
+  { id: 'boleto', p: 'api-pagamentos', nome: 'Testes do módulo de boletos', s: 'fila', nota: 'Espera o ChatGPT liberar', md: S('gp', 'sol', 'medium'), et: 'To do', ramo: 'main', agora: 'Começa quando o ChatGPT terminar a tarefa atual.', m: [{ eu: 'Escreve os testes que faltam no módulo de boletos.' }] },
+  { id: 'login', p: 'app-mobile', nome: 'Tela de login lenta', s: 'voce', nota: 'PR 184 para revisar', md: S('cp', 'opus', 'medium'), et: 'Done', ramo: 'apex/login-lento', m: [
+    { eu: 'A tela de login demora para abrir no Android. Acha o motivo e corrige.' },
+    { ia: 'O app carregava a lista inteira de países antes de desenhar a tela. Agora ela só carrega quando a pessoa toca no campo de telefone.' },
+    { fez: [{ a: 'Editou 3 arquivos', b: '+41 −67' }, { a: 'Rodou os testes', b: '62 passaram' }, { a: 'Abriu o PR 184', b: 'para main' }] },
+    { ia: 'A revisão terminou sem pendências. Falta você olhar o PR e mesclar.' }],
+    pr: { n: 184, titulo: 'Carrega a lista de países só quando precisa', estado: 'aberto há 6 min', checks: [{ a: 'Build Android', b: '4 min' }, { a: 'Build iOS', b: '5 min' }, { a: 'Testes', b: '62 passaram' }], rev: 'Claude', resumo: 'Sem pendências. Sugere medir o tempo de abertura em um aparelho antigo antes de publicar.' } },
+  { id: 'notif', p: 'app-mobile', nome: 'Notificação de entrega', s: 'fila', nota: 'Segunda na fila', md: S('gp', 'sol', 'medium'), et: 'To do', ramo: 'main', agora: 'Começa depois de Testes do módulo de boletos.', m: [{ eu: 'Avisa o cliente quando o pedido sair para entrega.' }] },
+];
+const MONO = "'Geist Mono', ui-monospace, monospace", P_CPU = 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4', P_RAMO = 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6M18 9a9 9 0 0 1-9 9', P_PASTA = 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z', P_CONTA = 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M5 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5';
+const MUD = [
+  { nome: 'PixPayment.tsx', pasta: 'components/checkout', mais: 61, menos: 0, d: ['+export function PixPayment({ pedido }) {', '+  const resta = useContagem(pedido.expiraEm)', '+  if (pedido.pago) return <Pago />', '+  return (', '+    <QrCode valor={pedido.pix} />', '+  )', '+}'] },
+  { nome: 'route.ts', pasta: 'app/api/pix', mais: 74, menos: 0, d: ['+export async function POST(req) {', '+  const { pedidoId } = await req.json()', '+  const pix = await criarCobranca(pedidoId)', '+  return Response.json(pix)', '+}'] },
+  { nome: 'expiracao.ts', pasta: 'lib/pedidos', mais: 38, menos: 0, d: ['+const MINUTOS = 15', '+', '+export const expiraEm = (criado) =>', '+  addMinutes(criado, MINUTOS)'] },
+  { nome: 'webhook.ts', pasta: 'lib/pagamentos', mais: 13, menos: 22, d: [' export async function aoReceber(evento) {', '-  await confirmar(evento.pedido)', '+  if (evento.tipo === "pix.pago") {', '+    await confirmar(evento.pedido)', '+  }', ' }'] },
+];
+const ARV = [['app', 0, 1], ['api', 1, 1], ['pix', 2, 1], ['route.ts', 3, 0, 'novo'], ['checkout', 1, 1], ['page.tsx', 2, 0], ['components', 0, 1], ['checkout', 1, 1], ['Resumo.tsx', 2, 0], ['PixPayment.tsx', 2, 0, 'novo'], ['lib', 0, 1], ['pagamentos', 1, 1], ['webhook.ts', 2, 0, 'alterado'], ['pedidos', 1, 1], ['expiracao.ts', 2, 0, 'novo'], ['package.json', 0, 0], ['README.md', 0, 0]];
+const TERM = { pix: [['$ pnpm test checkout', 1], ['', 0], [' ✓ lib/pedidos/expiracao.test.ts (6)', 0], [' ✓ lib/pagamentos/webhook.test.ts (9)', 0], [' ✓ app/api/pix/route.test.ts (8)', 0], ['', 0], [' Tests  23 passed (23)', 0], [' Time   3.41s', 0], ['', 0], ['$ git status --short', 1], [' M lib/pagamentos/webhook.ts', 0], ['?? app/api/pix/', 0], ['?? components/checkout/PixPayment.tsx', 0], ['?? lib/pedidos/expiracao.ts', 0]],
+  filtro: [['$ rg -l "preco" lib/busca', 1], ['lib/busca/consulta.ts', 0], ['lib/busca/indice.ts', 0], ['', 0], ['$ git branch --show-current', 1], ['apex/filtro-preco', 0]] };
+class Component extends Base {
+  state = { pk: null, pos: { left: '330px', top: 'auto', bottom: '92px', w: '540px', max: '700px' }, vis: (this.props.visao ?? DEF.visao) === 'aberta', mostra: Object.fromEntries((this.props.detalhes ?? DEF.detalhes) === 'todos' ? ['modelo', 'conta', 'branch', 'worktree'].map((k) => [k, true]) : []), t: T0, sel: this.props.thread ?? DEF.thread, grupo: this.props.grupo ?? DEF.grupo, aba: this.props.aba ?? DEF.aba, texto: '', arq: 0, fechadas: {}, commit: 'Adiciona pagamento com Pix', feito: false, cmd: '', linhas: TERM };
+  componentDidMount() { if ((this.props.seletor ?? DEF.seletor) === 'aberto') this.setState({ pk: 'chat', pos: this.lugar('chat') || this.state.pos }); }
+  componentDidUpdate(prev) {
+    const n = {};
+    if (prev.visao !== this.props.visao && this.props.visao) n.vis = this.props.visao === 'aberta';
+    if (prev.seletor !== this.props.seletor && this.props.seletor) n.pk = this.props.seletor === 'aberto' ? 'chat' : null;
+    if (prev.detalhes !== this.props.detalhes && this.props.detalhes) { const v = this.props.detalhes === 'todos'; n.mostra = { modelo: v, conta: v, branch: v, worktree: v }; }
+    for (const [k, s] of [['thread', 'sel'], ['grupo', 'grupo'], ['aba', 'aba']]) if (prev[k] !== this.props[k] && this.props[k]) n[s] = this.props[k];
+    if (Object.keys(n).length) this.setState(n);
+  }
+  componentWillUnmount() { clearTimeout(this.tm); }
+  muda(id, f) { this.setState((s) => ({ t: s.t.map((x) => (x.id === id ? { ...x, ...f(x) } : x)) })); }
+  desce() { setTimeout(() => { if (this.el) this.el.scrollTop = this.el.scrollHeight; }, 30); }
+  fala(txt) {
+    const id = this.state.sel;
+    this.muda(id, (x) => ({ m: [...x.m, { eu: txt }], s: 'run', nota: 'Lendo sua mensagem', agora: 'Lendo sua mensagem', nome: x.m.length ? x.nome : txt.slice(0, 48) }));
+    this.setState({ texto: '' }); this.desce();
+    clearTimeout(this.tm);
+    this.tm = setTimeout(() => { this.muda(id, (x) => ({ m: [...x.m, { ia: 'Entendi. Vou incluir isso nesta etapa.' }], agora: 'Trabalhando nisso', nota: 'Trabalhando' })); this.desce(); }, 1600);
+  }
+  renderVals() {
+    const s = this.state, at = s.t.find((x) => x.id === s.sel) || s.t[0];
+    const det = (t) => [
+      s.mostra.modelo && [P_CPU, rotulo(t.md), 'inherit'], s.mostra.conta && [P_CONTA, conta(t.md).p + ', ' + conta(t.md).nome, 'inherit'],
+      s.mostra.branch && [P_RAMO, t.ramo, MONO], s.mostra.worktree && t.ramo !== 'main' && [P_PASTA, t.ramo.split('/')[1], MONO],
+    ].filter(Boolean).map(([d, x, f]) => ({ d, t: x, f }));
+    const ver = (t) => ({ det: det(t), temDet: Object.values(s.mostra).some(Boolean), ...ST[t.s], nome: t.nome, nota: s.grupo === 'status' ? t.p : t.nota, corNota: s.grupo === 'projeto' && (t.s === 'voce' || t.s === 'erro') ? ST[t.s].cor : 'var(--mute)', atual: t.id === at.id ? 'true' : undefined, fundo: t.id === at.id ? 'var(--pane)' : 'transparent', borda: t.id === at.id ? 'var(--c3)' : 'var(--line)', abrir: () => { this.setState({ sel: t.id, arq: 0 }); } });
+    const grupos = s.grupo === 'projeto'
+      ? ['loja-web', 'api-pagamentos', 'app-mobile'].map((p) => [p, s.t.filter((t) => t.p === p)])
+      : [['Aguarda você', 'voce'], ['Falhou', 'erro'], ['Rodando', 'run'], ['Na fila', 'fila'], ['Concluída', 'ok']].map(([r, k]) => [r, s.t.filter((t) => t.s === k)]);
+    const v = {};
+    for (const k of ['arq', 'git', 'pr', 'term']) { const on = s.aba === k; v['aba_' + k] = () => this.setState({ aba: k }); v['eh_' + k] = on; v['bg_' + k] = on ? 'var(--sel)' : 'transparent'; v['cor_' + k] = on ? 'var(--ink)' : 'var(--mute)'; }
+    const pix = at.id === 'pix', mud = pix && !s.feito;
+    const vis = []; let corta = 99;
+    ARV.forEach((a, i) => { if (a[1] > corta) return; corta = 99; if (a[2] && s.fechadas[i]) corta = a[1]; vis.push([a, i]); });
+    const manda = () => { const x = s.texto.trim(); if (x) this.fala(x); };
+    return {
+      raiz: (el) => { if (el) this.raiz = el; }, tema: 'fx app ' + (this.state.tema ?? this.props.tema ?? DEF.tema), mac: (this.props.sistema ?? DEF.sistema) === 'mac', janelaDir: (this.props.sistema ?? DEF.sistema) !== 'mac',
+      ...v, grupos: grupos.filter((g) => g[1].length).map(([nome, l]) => ({ nome, n: l.length, itens: l.map(ver) })),
+      ehProjeto: s.grupo === 'projeto', ehStatus: s.grupo === 'status', vis: s.vis, visFundo: s.vis ? 'var(--sel)' : 'transparent', abreVis: () => this.setState({ vis: !s.vis }), fechaVis: () => this.setState({ vis: false }), teclaVis: (e) => { if (e.key === 'Escape') this.setState({ vis: false }); },
+      ...Object.fromEntries(['modelo', 'conta', 'branch', 'worktree'].flatMap((k) => [['v_' + k, !!s.mostra[k]], ['tv_' + k, () => this.setState({ mostra: { ...s.mostra, [k]: !s.mostra[k] } })]])),
+      porProjeto: () => this.setState({ grupo: 'projeto' }), porStatus: () => this.setState({ grupo: 'status' }),
+      nova: () => { const id = 'n' + Date.now(); this.setState((z) => ({ t: [{ id, p: at.p, nome: 'Nova thread', s: 'voce', nota: 'Escreva o que precisa', md: S('cp', 'opus', 'medium'), et: '', ramo: 'main', m: [] }, ...z.t], sel: id })); setTimeout(() => this.ta && this.ta.focus(), 50); },
+      titulo: at.nome, projeto: at.p, contexto: [at.p, at.et && 'etapa ' + at.et].filter(Boolean).join(', '),
+      vazia: !at.m.length, msgs: at.m, atual: ST[at.s], agora: at.agora && at.s !== 'ok' && at.s !== 'voce' ? at.agora : '', agoraCor: at.s === 'erro' ? 'var(--red)' : 'var(--mute)',
+      rodando: at.s === 'run', parar: () => { clearTimeout(this.tm); this.muda(at.id, () => ({ s: 'voce', nota: 'Parada por você', agora: '' })); },
+      aprovar: () => { this.muda(at.id, (x) => ({ s: 'run', et: 'Implementation', md: S('gm', 'neon', 'high'), nota: 'Começando a implementar', agora: 'Começando a implementar', m: [...x.m.filter((q) => !q.plano), { eu: 'Plano aprovado.' }] })); },
+      focar: () => this.ta && this.ta.focus(), campo: (el) => { this.ta = el; }, rolo: (el) => { if (el) this.el = el; },
+      dica: at.s === 'fila' ? 'Adicionar contexto antes de começar' : 'Escrever para o ' + conta(at.md).p, texto: s.texto, digitar: (e) => this.setState({ texto: e.target.value }),
+      tecla: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); manda(); } }, enviar: (e) => { e.preventDefault(); manda(); },
+      modNome: nomeMod(at.md), modExtra: [nomeNiv(at.md), varias(at.md) && conta(at.md).nome].filter(Boolean).join(', '), gMod: this.gat('chat'), abreMod: () => this.abre('chat'),
+      ...this.seletor(() => at.md, (k, md) => this.muda(at.id, () => ({ md })), () => 'Vale na próxima mensagem', () => 'Modelo'),
+      arvore: vis.map(([a, i]) => ({ nome: a[0], marca: (pix && a[3]) || '', recuo: 8 + a[1] * 18 + 'px', seta: a[2] ? 1 : 0, gira: a[2] && !s.fechadas[i] ? 'rotate(90deg)' : 'none', exp: a[2] ? !s.fechadas[i] : undefined, abrir: () => a[2] && this.setState({ fechadas: { ...s.fechadas, [i]: !s.fechadas[i] } }) })),
+      ramo: at.ramo, temMudanca: mud, semMudanca: !mud, semMudancaTxt: pix ? 'Tudo em commit. O agente continua trabalhando na mesma branch.' : at.pr ? 'Tudo em commit. Acompanhe pelo PR.' : 'Nenhuma mudança fora de commit.',
+      mudancas: MUD.map((c, i) => ({ ...c, menos: c.menos ? '−' + c.menos : '', on: s.arq === i, fundo: s.arq === i ? 'var(--free)' : 'transparent', ver: () => this.setState({ arq: i }) })),
+      difNome: MUD[s.arq].nome, dif: MUD[s.arq].d.map((l) => ({ s: l[0], t: l.slice(1), fundo: l[0] === '+' ? 'var(--soft)' : l[0] === '-' ? 'var(--rsoft)' : 'transparent', cor: l[0] === '+' ? 'var(--acc)' : 'var(--red)' })),
+      commitTxt: s.commit, commitDig: (e) => this.setState({ commit: e.target.value }), commitar: (e) => { e.preventDefault(); if (s.commit.trim()) this.setState({ feito: true }); },
+      pr: at.pr, semPr: !at.pr, prAberto: !!at.pr && at.pr.estado !== 'mesclado',
+      linhas: (s.linhas[at.id] || []).map((l) => ({ t: l[0] || ' ', cor: l[1] ? 'var(--ink)' : 'var(--mute)' })), cmd: s.cmd, cmdDig: (e) => this.setState({ cmd: e.target.value }),
+      rodar: (e) => { e.preventDefault(); const c = s.cmd.trim(); if (!c) return; this.setState({ cmd: '', linhas: { ...s.linhas, [at.id]: c === 'clear' ? [] : [...(s.linhas[at.id] || []), ['', 0], ['$ ' + c, 1], ['Protótipo: comando não executado.', 0]] } }); this.desce(); },
+    };
+  }
+}
+</script>
+</body>
+</html>

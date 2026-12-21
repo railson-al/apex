@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Quadro com plano para aprovar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.fx{--side:#F1F3F3;--pane:#FCFDFD;--ink:#1A1D1E;--mute:#5C6366;--line:#E1E5E6;--hover:#E6E9EA;--sel:#E1E5E6;--acc:#0B7560;--on:#FFFFFF;--soft:#E0F1EB;--warn:#80530A;--red:#B3261E;--rsoft:#FAE9E7;--c1:#3A4043;--c2:#6D7478;--c3:#9DA4A7;--c4:#C6CBCD;--free:#E9ECED;--veil:rgba(20,24,25,.36)}
+.fx.escuro{--side:#151718;--pane:#1D2021;--ink:#ECEFEF;--mute:#A2A9AB;--line:#303537;--hover:#272B2C;--sel:#2B3031;--acc:#4CC5A5;--on:#08251D;--soft:#1C3830;--warn:#E2B266;--red:#FF9C92;--rsoft:#3B2422;--c1:#CBD1D3;--c2:#959C9F;--c3:#6A7275;--c4:#495053;--free:#2A2E30;--veil:rgba(0,0,0,.55);color-scheme:dark}
+.fx button,.fx input,.fx select,.fx textarea{font:inherit;color:inherit}
+.fx button,.fx select{cursor:pointer}
+.fx button:disabled{cursor:default;opacity:.6}
+.fx option{background:var(--pane);color:var(--ink)}
+.fx ::placeholder{color:var(--mute);opacity:1}
+.fx :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.fx .campo:focus-visible{outline-offset:-1px}
+.nav,.row,.ghost,.wc,.card{transition:background-color .15s,border-color .15s}
+.nav:hover,.row:hover,.ghost:hover,.wc:hover{background-color:var(--hover)!important}
+.card:hover{border-color:var(--c3)!important}
+.solid{transition:opacity .15s,transform .15s}.solid:hover{opacity:.88}.solid:active{transform:scale(.98)}
+.rise{animation:rise .28s ease-out}
+.slide{animation:slide .28s cubic-bezier(.2,.8,.2,1)}
+.spin{animation:spin 1.6s linear infinite}
+.fx [style*='overflow-x: auto']{scrollbar-width:thin;scrollbar-color:var(--c4) transparent}
+.pop{box-shadow:0 16px 48px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.06)}
+.app{height:100vh}
+.rol{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--c4) transparent}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes slide{from{transform:translateX(32px);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:900px){.app{height:auto;min-height:100vh;flex-wrap:wrap}.app>aside{flex:1 1 100%!important;flex-direction:column!important}.app>main{flex:1 1 100%!important}.split{flex-direction:column}.vis{left:12px!important;top:60px!important}.split>*{flex:none!important;width:100%!important;border-left:0!important}}
+@media (prefers-reduced-motion: reduce){.rise,.slide,.spin{animation:none}.solid,.nav,.row,.ghost,.wc,.card{transition:none}}
+</style>
+</helmet>
+<div class="{{tema}}" ref="{{raiz}}" style="position: relative; box-sizing: border-box; display: flex; background: var(--side); color: var(--ink); font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.45; overflow: hidden">
+<aside style="flex: 0 0 68px; box-sizing: border-box; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 4px">
+<div aria-label="Apex" style="height: 36px; display: grid; place-items: center; font-size: 17px; font-weight: 600">A</div>
+<nav aria-label="Principal" style="flex: 1; display: flex; flex-direction: column; gap: 4px"><a class="nav" href="Main.dc.html" aria-label="Threads" title="Threads" style="display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 5h16v11H10l-5 4v-4H4z"></path></svg></a><a class="nav" href="Quadro.dc.html" aria-label="Quadro" title="Quadro" aria-current="page" style="display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--sel)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 4h4.5v16H4zM10 4h4.5v10H10zM16 4h4v13h-4z"></path></svg></a><span style="flex: 1"></span><a class="nav" href="Config.dc.html" aria-label="Configurações" title="Configurações" style="display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0"></path></svg></a></nav>
+</aside>
+<main style="flex: 1 1 0; min-width: 0; box-sizing: border-box; margin: 8px 8px 8px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; justify-content: flex-end; padding: 8px 8px 0; min-height: 24px"><sc-if value="{{janelaDir}}" hint-placeholder-val="{{true}}"><div style="display: flex; gap: 4px; flex: none"><button class="wc" aria-label="Minimizar" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 12h12"></path></svg></button><button class="wc" aria-label="Maximizar" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 7h10v10H7z"></path></svg></button><button class="wc" aria-label="Fechar" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 7l10 10M17 7L7 17"></path></svg></button></div></sc-if></div>
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 0 24px 20px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25">Quadro</h1><p style="margin: 0; color: var(--mute)">{{resumo}}</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><select class="ghost" aria-label="Projeto" value="{{filtro}}" onChange="{{filtrar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent; padding: 0 10px"><option value="">Todos os projetos</option><option value="loja-web">loja-web</option><option value="api-pagamentos">api-pagamentos</option><option value="app-mobile">app-mobile</option></select><button class="solid" onClick="{{abrirNova}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 0; background: var(--acc); color: var(--on)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 5v14M5 12h14"></path></svg>Nova tarefa</button></div>
+</header>
+<div style="flex: 1; min-height: 0; overflow-x: auto; padding: 0 24px 20px; display: grid; grid-template-columns: repeat(7, minmax(172px, 1fr)); gap: 10px">
+<sc-for list="{{raias}}" as="r" hint-placeholder-count="7">
+<section onDragOver="{{r.sobre}}" onDrop="{{r.soltar}}" style="min-width: 0; min-height: 0; box-sizing: border-box; border-radius: 12px; background: var(--side); padding: 10px 8px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; display: flex; justify-content: space-between; padding: 0 4px; font-size: 14px; font-weight: 600"><span>{{r.nome}}</span><span style="font-weight: 400; color: var(--mute)">{{r.n}}</span></h2>
+<sc-if value="{{r.modelo}}" hint-placeholder-val="{{true}}"><button type="button" class="ghost" ref="{{r.ref}}" onClick="{{r.trocar}}" aria-haspopup="dialog" aria-label="{{r.rotulo}}" style="display: flex; align-items: center; gap: 6px; text-align: left; width: 100%; min-height: 30px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; color: var(--mute); padding: 0 4px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.modelo}}</span><span style="display: inline-flex; color: var(--mute); margin-left: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 10l5 5 5-5"></path></svg></span></button></sc-if>
+<sc-if value="{{r.dica}}" hint-placeholder-val="{{false}}"><div style="min-height: 30px; padding: 0 4px; display: flex; align-items: center; font-size: 13px; color: var(--mute)">{{r.dica}}</div></sc-if>
+<div class="rol" style="flex: 1; min-height: 80px; display: flex; flex-direction: column; gap: 8px; padding-top: 4px">
+<sc-for list="{{r.itens}}" as="t" hint-placeholder-count="2">
+<button class="card" draggable="true" onDragStart="{{t.pegar}}" onClick="{{t.abrir}}" style="flex: none; text-align: left; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid {{t.borda}}; border-radius: 10px; background: var(--pane); display: flex; flex-direction: column; gap: 8px"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: var(--mute)">{{t.p}}</span><span style="font-weight: 500; text-wrap: pretty">{{t.nome}}</span></span><sc-if value="{{t.nota}}" hint-placeholder-val="{{true}}"><span style="display: flex; gap: 6px; font-size: 13px; line-height: 1.35; color: {{t.corNota}}"><span style="display: inline-flex; padding-top: 1px"><span class="{{t.spin}}" style="display: inline-flex; flex: none; align-self: flex-start; width: 15px; height: 15px; color: {{t.cor}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{t.icon}}"></path></svg></span></span><span>{{t.nota}}</span></span></sc-if></button>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</div>
+</main>
+<sc-if value="{{aberta}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0; background: var(--veil); display: flex; box-sizing: border-box; justify-content: flex-end; padding: 8px">
+<section class="slide" role="dialog" aria-modal="true" aria-labelledby="td" style="width: 100%; max-width: 560px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); box-shadow: 0 24px 64px rgba(0,0,0,.22); display: flex; flex-direction: column; overflow: hidden">
+<header style="padding: 20px 16px 16px 28px; display: flex; align-items: flex-start; gap: 12px"><div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><h2 id="td" style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance">{{d.nome}}</h2><p style="margin: 0; color: var(--mute)">{{d.p}}, etapa {{d.raia}}</p></div><button class="wc" aria-label="Fechar painel" onClick="{{fechar}}" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 7l10 10M17 7L7 17"></path></svg></button></header>
+<div class="rol" style="flex: 1; min-height: 0; padding-top: 4px; padding-bottom: 24px; padding-left: 28px; padding-right: 28px; display: flex; flex-direction: column; gap: 24px">
+<p style="margin: 0; text-wrap: pretty">{{d.desc}}</p>
+<sc-if value="{{temPlano}}" hint-placeholder-val="{{true}}">
+<section style="display: flex; flex-direction: column; gap: 10px"><h3 style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">Plano do {{modPlano}}</h3><ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px"><li>Incluir preço mínimo e máximo na consulta do índice.</li><li>Criar o controle de faixa na lateral da busca.</li><li>Guardar a faixa na URL, para o link poder ser compartilhado.</li><li>Testar faixa vazia, invertida e sem resultado.</li></ol></section>
+<section style="display: flex; flex-direction: column; gap: 8px"><h3 style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">Arquivos que vão mudar</h3><div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.8">lib/busca/consulta.ts<br>components/busca/FaixaDePreco.tsx<br>app/busca/page.tsx</div></section>
+<section style="display: flex; flex-direction: column; gap: 8px"><h3 style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">O que a pesquisa encontrou</h3><p style="margin: 0; text-wrap: pretty">O índice de produtos já guarda o preço. Não precisa de consulta nova ao banco, só de mais um filtro na que já existe.</p></section>
+<label style="display: flex; flex-direction: column; gap: 8px"><span style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">Quer mudar algo no plano?</span><textarea class="campo" rows="3" value="{{ajuste}}" onChange="{{ajustar}}" placeholder="Por exemplo: deixe o filtro no topo, não na lateral" style="box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane); padding: 10px 12px; resize: vertical"></textarea></label>
+</sc-if>
+<sc-if value="{{temPr}}" hint-placeholder-val="{{false}}">
+<section><h3 style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute); margin-bottom: 4px">PR 184 para main</h3><div style="display: flex; align-items: center; gap: 10px; min-height: 36px; border-bottom: 1px solid var(--line)"><span style="display: inline-flex; color: var(--acc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style="flex: 1">Build Android e iOS</span><span style="font-size: 13px; color: var(--mute)">5 min</span></div><div style="display: flex; align-items: center; gap: 10px; min-height: 36px; border-bottom: 1px solid var(--line)"><span style="display: inline-flex; color: var(--acc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style="flex: 1">Testes</span><span style="font-size: 13px; color: var(--mute)">62 passaram</span></div><div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span style="display: inline-flex; color: var(--acc)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style="flex: 1">Revisão do {{modReview}}</span><span style="font-size: 13px; color: var(--mute)">Sem pendências</span></div></section>
+<section style="display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between"><h3 style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">3 arquivos alterados</h3><span style="font-size: 13px; font-variant-numeric: tabular-nums"><span style="color: var(--acc)">+41</span> <span style="color: var(--red)">−67</span></span></div>
+<div style="border: 1px solid var(--line); border-radius: 12px; overflow: hidden"><div style="padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 500">src/telas/Login.tsx</div><div style="overflow-x: auto; padding: 6px 0; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12px; line-height: 1.8"><sc-for list="{{dif}}" as="l" hint-placeholder-count="10"><div style="display: flex; gap: 10px; padding: 0 14px; white-space: pre; min-width: max-content; background: {{l.fundo}}"><span style="color: {{l.cor}}; width: 8px">{{l.s}}</span><span>{{l.t}}</span></div></sc-for></div></div>
+<div style="display: flex; justify-content: space-between; padding: 0 14px"><span>src/telas/CampoTelefone.tsx</span><span style="font-size: 13px; color: var(--mute)">+22 −3</span></div><div style="display: flex; justify-content: space-between; padding: 0 14px"><span>src/telas/Login.test.tsx</span><span style="font-size: 13px; color: var(--mute)">+13 −0</span></div></section>
+</sc-if>
+<sc-if value="{{simples}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{d.nota}}" hint-placeholder-val="{{true}}"><div style="display: flex; align-items: center; gap: 10px; color: {{d.cor}}"><span class="{{d.spin}}" style="display: inline-flex; flex: none; align-self: flex-start; width: 16px; height: 16px; color: {{d.cor}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{d.icon}}"></path></svg></span><span>{{d.nota}}</span></div></sc-if>
+<label style="display: flex; flex-direction: column; gap: 8px"><span style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">Etapa</span><select class="campo" value="{{d.r}}" onChange="{{mover}}" style="box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"><option value="backlog">Backlog</option><option value="todo">To do</option><option value="search">Searching</option><option value="plan">Planning</option><option value="impl">Implementation</option><option value="review">Review</option></select></label>
+</sc-if>
+</div>
+<footer style="padding-top: 16px; padding-bottom: 16px; padding-left: 28px; padding-right: 28px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<sc-if value="{{temPr}}" hint-placeholder-val="{{false}}"><a class="ghost" href="ThreadsStatus.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent; margin-right: auto">Abrir thread</a></sc-if><sc-if value="{{naoPr}}" hint-placeholder-val="{{true}}"><a class="ghost" href="Main.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent; margin-right: auto">Abrir thread</a></sc-if>
+<sc-if value="{{temPlano}}" hint-placeholder-val="{{true}}"><button class="ghost" onClick="{{refazer}}" disabled="{{semAjuste}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent">Pedir mudança</button><button class="solid" onClick="{{aprovar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 0; background: var(--acc); color: var(--on)">Aprovar e implementar</button></sc-if>
+<sc-if value="{{temPr}}" hint-placeholder-val="{{false}}"><button class="ghost" onClick="{{devolver}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent">Devolver</button><button class="solid" onClick="{{mesclar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 0; background: var(--acc); color: var(--on)">Mesclar na main</button></sc-if>
+</footer>
+</section></div></sc-if>
+<sc-if value="{{novaOn}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0; background: var(--veil); display: flex; box-sizing: border-box; align-items: center; justify-content: center; padding: 16px">
+<form class="rise" role="dialog" aria-modal="true" aria-labelledby="tn" onSubmit="{{criar}}" style="width: 100%; max-width: 560px; box-sizing: border-box; padding: 28px; border-radius: 16px; background: var(--pane); border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0,0,0,.22); display: flex; flex-direction: column; gap: 18px">
+<h2 id="tn" style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.015em">Nova tarefa</h2>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Título</span><input class="campo" value="{{nt}}" onChange="{{ntDig}}" style="box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">O que precisa ser feito</span><textarea class="campo" rows="4" value="{{nd}}" onChange="{{ndDig}}" style="box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane); padding: 10px 12px; resize: vertical"></textarea></label>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-weight: 500">Projeto</span><select class="campo" value="{{np}}" onChange="{{npDig}}" style="box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"><option value="loja-web">loja-web</option><option value="api-pagamentos">api-pagamentos</option><option value="app-mobile">app-mobile</option></select></label>
+<fieldset style="margin: 0; padding: 0; border: 0; min-width: 0"><legend style="padding: 0 0 8px; font-weight: 500">Modelos desta tarefa</legend><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: var(--mute)">Searching</span><button type="button" class="ghost" ref="{{g_search}}" onClick="{{m_search}}" aria-haspopup="dialog" aria-label="Modelo de Searching" style="display: flex; align-items: center; gap: 6px; text-align: left; box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n_search}}</span><span style="display: inline-flex; color: var(--mute); margin-left: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 10l5 5 5-5"></path></svg></span></button></div><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: var(--mute)">Planning</span><button type="button" class="ghost" ref="{{g_plan}}" onClick="{{m_plan}}" aria-haspopup="dialog" aria-label="Modelo de Planning" style="display: flex; align-items: center; gap: 6px; text-align: left; box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n_plan}}</span><span style="display: inline-flex; color: var(--mute); margin-left: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 10l5 5 5-5"></path></svg></span></button></div><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: var(--mute)">Implementation</span><button type="button" class="ghost" ref="{{g_impl}}" onClick="{{m_impl}}" aria-haspopup="dialog" aria-label="Modelo de Implementation" style="display: flex; align-items: center; gap: 6px; text-align: left; box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n_impl}}</span><span style="display: inline-flex; color: var(--mute); margin-left: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 10l5 5 5-5"></path></svg></span></button></div><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: var(--mute)">Review</span><button type="button" class="ghost" ref="{{g_review}}" onClick="{{m_review}}" aria-haspopup="dialog" aria-label="Modelo de Review" style="display: flex; align-items: center; gap: 6px; text-align: left; box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane)"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n_review}}</span><span style="display: inline-flex; color: var(--mute); margin-left: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 10l5 5 5-5"></path></svg></span></button></div></div></fieldset>
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding-top: 6px"><button type="button" class="ghost" onClick="{{fechar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent; margin-right: auto">Cancelar</button><button type="button" class="ghost" onClick="{{guardar}}" disabled="{{semTitulo}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent">Guardar no backlog</button><button type="submit" class="solid" disabled="{{semTitulo}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 0; background: var(--acc); color: var(--on)">Colocar na fila</button></div>
+</form></div></sc-if>
+<sc-if value="{{aviso}}" hint-placeholder-val="{{false}}"><div class="rise" role="status" style="position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 12px 20px; border-radius: 12px; background: var(--ink); color: var(--pane); font-weight: 500">{{aviso}}</div></sc-if>
+<sc-if value="{{pkOn}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0">
+<button tabindex="-1" aria-label="Fechar seletor" onClick="{{pkFecha}}" style="position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: transparent; cursor: default"></button>
+<section class="pop rol" role="dialog" aria-label="{{pkTitulo}}" tabindex="-1" ref="{{pn}}" onKeyDown="{{pkTecla}}" style="position: absolute; left: {{pos.left}}; top: {{pos.top}}; bottom: {{pos.bottom}}; width: {{pos.w}}; max-height: {{pos.max}}; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); outline: 0">
+<div style="display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 176px; box-sizing: border-box; padding: 12px 8px; background: var(--side); display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; padding: 0 10px 6px; font-size: 13px; font-weight: 500; color: var(--mute)">Conta</h2>
+<sc-for list="{{pkContas}}" as="c" hint-placeholder-count="5"><button type="button" class="row" aria-pressed="{{c.on}}" onClick="{{c.ir}}" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 46px; background: {{c.fundo}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35"><span style="font-weight: 500">{{c.p}}</span><span style="font-size: 13px; color: var(--mute)">{{c.nome}}</span></span><span style="font-size: 12px; color: var(--mute)">{{c.uso}}</span></button></sc-for>
+<a class="nav" href="Config.dc.html" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 34px; text-decoration: none; font-size: 13px; color: var(--mute); margin-top: auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 5v14M5 12h14"></path></svg>Conectar conta</a>
+</div>
+<div style="flex: 2 1 320px; min-width: 0; box-sizing: border-box; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; padding: 0 10px 6px; font-size: 13px; font-weight: 500; color: var(--mute)">{{pkTitulo}}</h2>
+<sc-if value="{{pkRes}}" hint-placeholder-val="{{false}}"><button type="button" class="row" aria-pressed="{{pkEsp}}" onClick="{{pkEspera}}" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 46px; background: {{pkEspFundo}}"><span style="flex: 1; display: flex; flex-direction: column; line-height: 1.35"><span style="font-weight: 500">Esperar</span><span style="font-size: 13px; color: var(--mute)">Não troca de modelo</span></span></button></sc-if>
+<sc-for list="{{pkModelos}}" as="m" hint-placeholder-count="4"><button type="button" class="row" aria-pressed="{{m.on}}" onClick="{{m.ir}}" style="display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 46px; background: {{m.fundo}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35"><span style="font-weight: 500">{{m.nome}}</span><span style="font-size: 13px; color: var(--mute)">{{m.para}}</span></span><sc-if value="{{m.on}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; color: var(--acc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if></button></sc-for>
+</div>
+</div>
+<div style="border-top: 1px solid var(--line); padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px"><h2 style="margin: 0; font-size: 13px; font-weight: 500; color: var(--mute)">Raciocínio do {{pkDe}}</h2><span style="color: var(--mute)">{{pkNota}}</span></div>
+<div role="group" aria-label="Raciocínio" style="display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--free)"><sc-for list="{{pkNiveis}}" as="n" hint-placeholder-count="5"><button type="button" aria-pressed="{{n.on}}" onClick="{{n.ir}}" style="flex: 1 1 0; min-width: 0; min-height: 32px; border: 0; border-radius: 8px; padding: 0 4px; font-size: 13px; font-weight: 500; white-space: nowrap; background: {{n.fundo}}; color: {{n.cor}}">{{n.nome}}</button></sc-for></div>
+<p style="margin: 0; font-size: 13px; color: var(--mute)">{{pkExplica}}</p>
+</div>
+</section></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema": {"editor": "enum", "options": ["claro", "escuro"], "default": "claro"}, "sistema": {"editor": "enum", "options": ["linux", "windows", "mac"], "default": "linux"}, "tela": {"editor": "enum", "options": ["quadro", "plano", "pr", "nova"], "default": "plano"}, "$preview": {"width": 1440, "height": 900}}'>
+const DEF = {"tema": "claro", "sistema": "linux", "tela": "plano"};
+const CIRC = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18';
+const ST = {
+  run: { rot: 'Rodando', icon: 'M21 12a9 9 0 1 1-6.2-8.56', cor: 'var(--acc)', spin: 'spin' },
+  voce: { rot: 'Aguarda você', icon: CIRC + 'M12 8v4.5M12 16h.01', cor: 'var(--warn)', spin: '' },
+  fila: { rot: 'Na fila', icon: CIRC + 'M12 7.5V12l3 2', cor: 'var(--mute)', spin: '' },
+  ok: { rot: 'Concluída', icon: CIRC + 'M8.5 12.2l2.4 2.4 4.6-4.8', cor: 'var(--mute)', spin: '' },
+  erro: { rot: 'Falhou', icon: CIRC + 'M9 9l6 6M15 9l-6 6', cor: 'var(--red)', spin: '' },
+};
+const CONTAS = [
+  { id: 'cp', p: 'Claude', nome: 'Pessoal', uso: 'Livre' },
+  { id: 'ct', p: 'Claude', nome: 'Trabalho', uso: 'Em uso' },
+  { id: 'gp', p: 'ChatGPT', nome: 'Pessoal', uso: 'Em uso' },
+  { id: 'gm', p: 'Gemini', nome: 'Chave de API', uso: 'Em uso' },
+  { id: 'ds', p: 'DeepSeek', nome: 'Chave de API', uso: 'Livre' },
+];
+const N5 = ['low', 'medium', 'high', 'xhigh', 'max'];
+const MODELOS = {
+  Claude: [['opus', 'Opus 5.5', 'Programação e tarefas de várias etapas', N5, 'medium'], ['fable', 'Fable 5.2', 'As tarefas mais difíceis e longas', N5, 'medium'], ['sonnet', 'Sonnet 5.5', 'Tarefas leves e bem definidas', N5, 'medium'], ['haiku', 'Haiku 5.5', 'O mais rápido, para tarefas simples', N5, 'medium']],
+  ChatGPT: [['sol', 'GPT-6.2 Sol', 'Código e trabalho do dia a dia', N5, 'medium'], ['astra', 'GPT-6.3 Astra', 'Trabalho difícil, de ponta a ponta', N5, 'low'], ['terra', 'GPT-6.1 Terra', 'Rápido, bom com texto e telas', N5, 'medium'], ['luna', 'GPT-6 Luna', 'Tarefas repetidas e bem definidas', N5, 'high']],
+  Gemini: [['neon', 'Gemini Neon', 'Código complexo, com resposta rápida', ['low', 'medium', 'high', 'xhigh'], 'high'], ['carbon', 'Gemini Carbon', 'Raciocínio mais forte, para código difícil', ['low', 'medium', 'high'], 'medium'], ['helium', 'Gemini Helium', 'Muitas tarefas em paralelo', ['minimal', 'low', 'medium', 'high', 'xhigh'], 'high']],
+  DeepSeek: [['pro', 'DeepSeek V4 Pro', 'O modelo maior, para código', ['low', 'high', 'max'], 'high'], ['flash', 'DeepSeek V4.1 Flash', 'Mais rápido e barato', ['low', 'high', 'max'], 'high']],
+};
+const NIVEL = {
+  minimal: ['Mínimo', 'Quase não pensa antes de responder. Para respostas imediatas.'],
+  low: ['Baixo', 'Rápido e econômico. Para tarefas curtas e bem definidas.'],
+  medium: ['Médio', 'Equilibra velocidade e profundidade.'],
+  high: ['Alto', 'Pensa mais antes de agir. Para tarefas com várias etapas.'],
+  xhigh: ['Muito alto', 'Para problemas difíceis. Demora mais e gasta mais cota.'],
+  max: ['Máximo', 'O raciocínio mais profundo. Só quando os outros não resolvem.'],
+};
+const S = (c, m, n) => ({ c, m, n });
+const conta = (s) => CONTAS.find((x) => x.id === s.c);
+const modelo = (s) => MODELOS[conta(s).p].find((x) => x[0] === s.m);
+const nomeMod = (s) => (s ? modelo(s)[1] : 'Esperar');
+const nomeNiv = (s) => (s ? NIVEL[s.n][0] : '');
+const varias = (s) => CONTAS.filter((x) => x.p === conta(s).p).length > 1;
+const rotulo = (s) => (s ? nomeMod(s) + ', ' + nomeNiv(s) : 'Esperar');
+class Base extends DCLogic {
+  // Cada botão que abre o seletor se registra aqui, para o painel abrir ao lado dele.
+  gat(k) { this.g = this.g || {}; this.gr = this.gr || {}; return this.gr[k] || (this.gr[k] = (el) => { if (el) this.g[k] = el; }); }
+  lugar(k) {
+    const b = this.g && this.g[k], r = this.raiz; if (!b || !r) return null;
+    const a = b.getBoundingClientRect(), z = r.getBoundingClientRect(), e = z.width / r.offsetWidth || 1;
+    const W = Math.min(540, r.offsetWidth - 24), H = r.offsetHeight, topo = (a.top - z.top) / e, base = (a.bottom - z.top) / e;
+    const cima = base + 410 > H && topo > H - base, x = Math.max(12, Math.min((a.left - z.left) / e, r.offsetWidth - W - 12));
+    return { left: x + 'px', w: W + 'px', top: cima ? 'auto' : base + 6 + 'px', bottom: cima ? H - topo + 6 + 'px' : 'auto', max: (cima ? topo : H - base) - 18 + 'px' };
+  }
+  abre(k) { this.setState({ pk: k, pos: this.lugar(k) || this.state.pos }); setTimeout(() => this.pn && this.pn.focus(), 30); }
+  fechaPk() { const b = this.g && this.g[this.state.pk]; this.setState({ pk: null }); if (b) b.focus(); }
+  // ler(k) e gravar(k, sel) vêm de cada tela.
+  seletor(ler, gravar, nota, titulo) {
+    const k = this.state.pk, s = k ? ler(k) : null, res = !!k && k.startsWith('r_'), q = s || S('cp', 'opus', 'medium');
+    const c = conta(q), m = modelo(q), poe = (x) => gravar(k, x);
+    return {
+      pkOn: !!k, pos: this.state.pos || {}, pn: (el) => { this.pn = el; }, pkFecha: () => this.fechaPk(), pkTecla: (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.fechaPk(); } },
+      pkTitulo: k ? titulo(k) : '', pkNota: k ? nota(k) : '', pkRes: res, pkEsp: res && !s, pkEspera: () => poe(null), pkEspFundo: res && !s ? 'var(--sel)' : 'transparent',
+      pkContas: CONTAS.map((x) => { const on = !!s && x.id === q.c; return { ...x, on, fundo: on ? 'var(--sel)' : 'transparent', ir: () => { const l = MODELOS[x.p], mesmo = s && x.p === c.p; poe(mesmo ? { ...q, c: x.id } : S(x.id, l[0][0], l[0][4])); } }; }),
+      pkModelos: MODELOS[c.p].map((x) => { const on = !!s && x[0] === q.m; return { nome: x[1], para: x[2], on, fundo: on ? 'var(--sel)' : 'transparent', ir: () => poe(S(q.c, x[0], x[3].includes(q.n) ? q.n : x[4])) }; }),
+      pkNiveis: m[3].map((n) => { const on = !!s && n === q.n; return { nome: NIVEL[n][0], on, fundo: on ? 'var(--pane)' : 'transparent', cor: on ? 'var(--ink)' : 'var(--mute)', ir: () => poe({ ...q, n }) }; }),
+      pkExplica: s ? NIVEL[q.n][1] : 'A tarefa fica parada até a conta principal liberar.', pkDe: m[1],
+    };
+  }
+}
+
+const RAIAS = [['backlog', 'Backlog', 'Não executa'], ['todo', 'To do', 'Entra sozinha'], ['search', 'Searching'], ['plan', 'Planning'], ['impl', 'Implementation'], ['review', 'Review'], ['done', 'Done', 'PR aberto']];
+const NOME = Object.fromEntries(RAIAS.map((r) => [r[0], r[1]]));
+const T0 = [
+  { id: 'csv', r: 'backlog', p: 'loja-web', nome: 'Exportar pedidos em CSV', s: 'fila', nota: '', desc: 'A loja precisa baixar os pedidos do mês em uma planilha.' },
+  { id: 'offline', r: 'backlog', p: 'app-mobile', nome: 'Abrir pedidos sem internet', s: 'fila', nota: '', desc: 'Guardar os últimos pedidos no aparelho para consulta sem conexão.' },
+  { id: 'boleto', r: 'todo', p: 'api-pagamentos', nome: 'Testes do módulo de boletos', s: 'fila', nota: 'Espera o ChatGPT liberar', desc: 'Escrever os testes que faltam no módulo de boletos.' },
+  { id: 'notif', r: 'todo', p: 'app-mobile', nome: 'Notificação de entrega', s: 'fila', nota: 'Segunda na fila', desc: 'Avisar o cliente quando o pedido sair para entrega.' },
+  { id: 'cupom', r: 'search', p: 'loja-web', nome: 'Cupom por categoria', s: 'run', nota: 'Lendo as regras de desconto', desc: 'O cupom precisa valer só para algumas categorias.' },
+  { id: 'filtro', r: 'plan', p: 'loja-web', nome: 'Filtro de preço na busca', s: 'voce', nota: 'Plano pronto para aprovar', desc: 'Filtrar a busca por faixa de preço, sem deixar a página mais lenta.' },
+  { id: 'limite', r: 'plan', p: 'api-pagamentos', nome: 'Limite de tentativas no cartão', s: 'run', nota: 'Escrevendo o plano', desc: 'Bloquear o cartão depois de 5 tentativas recusadas em 10 minutos.' },
+  { id: 'pix', r: 'impl', p: 'loja-web', nome: 'Checkout com Pix', s: 'run', nota: 'Editando a tela do QR code', desc: 'Adicionar Pix no checkout, com QR code que expira em 15 minutos e confirmação pelo webhook.' },
+  { id: 'repasse', r: 'impl', p: 'api-pagamentos', nome: 'Renomear tabela de repasses', s: 'erro', nota: 'A migração não rodou', desc: 'Renomear a tabela repasse para transferencia. Parou porque a view relatorio_mensal depende dela.' },
+  { id: 'webhook', r: 'review', p: 'api-pagamentos', nome: 'Webhook de estorno duplicado', s: 'run', nota: 'Revisando, 2ª volta', desc: 'Alguns estornos entram duas vezes. A primeira revisão achou um caso sem teste e devolveu para Implementation.' },
+  { id: 'login', r: 'done', p: 'app-mobile', nome: 'Tela de login lenta', s: 'voce', nota: 'PR 184 para revisar', desc: 'O app carregava a lista inteira de países antes de desenhar a tela. Agora ela só carrega quando a pessoa toca no campo de telefone.' },
+];
+const DIF = [' export function Login() {', '-  const paises = usePaises()', '-  const padrao = paises.find(', '-    (p) => p.codigo === regiao)', '-  if (!paises) return <Carregando />', '+  const padrao = paisDaRegiao(regiao)', ' ', '   return (', '     <Formulario>', '-      <CampoTelefone paises={paises} />', '+      <CampoTelefone padrao={padrao} />'];
+const AO = { backlog: ['fila', ''], todo: ['fila', 'Na fila'], search: ['run', 'Começando a pesquisa'], plan: ['run', 'Escrevendo o plano'], impl: ['run', 'Começando a implementar'], review: ['run', 'Começando a revisão'] };
+const TELA = { quadro: {}, plano: { sel: 'filtro' }, pr: { sel: 'login' }, nova: { nova: true } };
+class Component extends Base {
+  state = { pk: null, pos: null, t: T0, sel: null, nova: false, filtro: '', ajuste: '', nt: '', nd: '', np: 'loja-web', mod: { search: S('gp', 'sol', 'medium'), plan: S('cp', 'opus', 'high'), impl: S('gm', 'neon', 'high'), review: S('ct', 'opus', 'medium') }, nm: {}, aviso: '', ...TELA[this.props.tela ?? DEF.tela] };
+  componentDidUpdate(prev) { if (prev.tela !== this.props.tela && this.props.tela) this.setState({ sel: null, nova: false, ...TELA[this.props.tela] }); }
+  componentWillUnmount() { clearTimeout(this.tm); }
+  avisa(aviso) { clearTimeout(this.tm); this.setState({ aviso }); this.tm = setTimeout(() => this.setState({ aviso: '' }), 3200); }
+  leva(id, r, extra) { this.setState((s) => ({ t: s.t.map((x) => (x.id === id && x.r !== r ? { ...x, r, s: AO[r][0], nota: AO[r][1] } : x)).map((x) => (x.id === id && extra ? { ...x, ...extra } : x)) })); }
+  renderVals() {
+    const s = this.state, d = s.t.find((x) => x.id === s.sel), conta = (k) => s.t.filter((x) => x.s === k).length;
+    const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+    const fecha = { sel: null, nova: false, ajuste: '' };
+    const cria = (r) => { const nome = s.nt.trim(); if (!nome) return; this.setState({ ...fecha, nt: '', nd: '', nm: {}, t: [...s.t, { id: 'n' + Date.now(), r, p: s.np, nome, s: 'fila', nota: r === 'todo' ? 'Na fila' : '', desc: s.nd.trim() || 'Sem descrição.' }] }); };
+    const temPlano = !!d && d.id === 'filtro' && d.r === 'plan' && d.s === 'voce', temPr = !!d && d.r === 'done';
+    const v = {};
+    for (const k of ['search', 'plan', 'impl', 'review']) { v['n_' + k] = rotulo(s.nm[k] ?? s.mod[k]); v['m_' + k] = () => this.abre('n_' + k); v['g_' + k] = this.gat('n_' + k); }
+    const et = (k) => k.slice(2);
+    return {
+      raiz: (el) => { if (el) this.raiz = el; }, tema: 'fx app ' + (this.state.tema ?? this.props.tema ?? DEF.tema), mac: (this.props.sistema ?? DEF.sistema) === 'mac', janelaDir: (this.props.sistema ?? DEF.sistema) !== 'mac',
+      ...v, resumo: [pl(conta('run'), 'agente trabalhando', 'agentes trabalhando'), pl(conta('voce') + conta('erro'), 'tarefa espera você', 'tarefas esperam você')].join(', ') + '.',
+      filtro: s.filtro, filtrar: (e) => this.setState({ filtro: e.target.value }),
+      raias: RAIAS.map(([r, nome, dica]) => {
+        const it = s.t.filter((x) => x.r === r && (!s.filtro || x.p === s.filtro));
+        return { nome, n: it.length, dica, modelo: s.mod[r] && rotulo(s.mod[r]), rotulo: 'Modelo de ' + nome, ref: this.gat('m_' + r), trocar: () => this.abre('m_' + r),
+          sobre: (e) => { if (r !== 'done') e.preventDefault(); }, soltar: (e) => { e.preventDefault(); if (this.mao && r !== 'done') this.leva(this.mao, r); this.mao = null; },
+          itens: it.map((x) => ({ ...x, ...ST[x.s], nome: x.nome, corNota: x.s === 'voce' || x.s === 'erro' ? ST[x.s].cor : 'var(--mute)', borda: 'var(--line)', pegar: () => { this.mao = x.id; }, abrir: () => this.setState({ sel: x.id, ajuste: '' }) })) };
+      }),
+      aberta: !!d, d: d ? { ...d, ...ST[d.s], raia: NOME[d.r] } : {}, temPlano, temPr, naoPr: !temPr, simples: !!d && !temPlano && !temPr,
+      modPlano: nomeMod(s.mod.plan), modReview: nomeMod(s.mod.review),
+      ...this.seletor((k) => (k[0] === 'n' ? s.nm[et(k)] ?? s.mod[et(k)] : s.mod[et(k)]), (k, x) => this.setState(k[0] === 'n' ? { nm: { ...s.nm, [et(k)]: x } } : { mod: { ...s.mod, [et(k)]: x } }), (k) => (k[0] === 'n' ? 'Só nesta tarefa' : 'Vale para as próximas tarefas'), (k) => 'Modelo de ' + NOME[et(k)]), fechar: () => this.setState(fecha), mover: (e) => this.leva(s.sel, e.target.value),
+      ajuste: s.ajuste, ajustar: (e) => this.setState({ ajuste: e.target.value }), semAjuste: !s.ajuste.trim(),
+      refazer: () => { this.leva(s.sel, 'plan', { s: 'run', nota: 'Refazendo o plano' }); this.setState(fecha); },
+      aprovar: () => { this.leva(s.sel, 'impl'); this.setState(fecha); },
+      devolver: () => { this.leva(s.sel, 'impl', { nota: 'Voltou da revisão' }); this.setState(fecha); },
+      mesclar: () => { this.setState({ ...fecha, t: s.t.filter((x) => x.id !== s.sel) }); this.avisa('PR 184 mesclado. A tarefa saiu do quadro.'); },
+      dif: DIF.map((l) => ({ s: l[0], t: l.slice(1), fundo: l[0] === '+' ? 'var(--soft)' : l[0] === '-' ? 'var(--rsoft)' : 'transparent', cor: l[0] === '+' ? 'var(--acc)' : 'var(--red)' })),
+      novaOn: s.nova, abrirNova: () => this.setState({ nova: true, sel: null }), nt: s.nt, ntDig: (e) => this.setState({ nt: e.target.value }), nd: s.nd, ndDig: (e) => this.setState({ nd: e.target.value }), np: s.np, npDig: (e) => this.setState({ np: e.target.value }),
+      semTitulo: !s.nt.trim(), criar: (e) => { e.preventDefault(); cria('todo'); }, guardar: () => cria('backlog'), aviso: s.aviso,
+    };
+  }
+}
+</script>
+</body>
+</html>
