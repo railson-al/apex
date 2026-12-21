@@ -170,6 +170,7 @@ fn dispatch(st: &mut super::State) -> Vec<Account> {
         };
         let usable = st.accounts.get(&w.account).is_some_and(|a| {
             a.in_use < a.slots
+                && !st.updating.contains(&a.provider)
                 && match a.state {
                     AccountState::Ready => true,
                     // A limit whose time has passed is as good as gone.

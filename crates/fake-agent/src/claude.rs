@@ -110,6 +110,21 @@ impl Claude {
                         emit(&reply);
                         Event::Other
                     }
+                    Some("get_usage") => {
+                        match crate::usage_mode("CLAUDE_CONFIG_DIR").as_str() {
+                            "error" => emit(&json!({"type": "control_response", "response": {
+                                "subtype": "error", "request_id": id,
+                                "error": "Unsupported control request: get_usage"}})),
+                            "none" => Self::respond(&id, &json!({"rate_limits_available": false})),
+                            _ => {
+                                let mut reply: Value =
+                                    serde_json::from_str(crate::FIXTURE_USAGE).unwrap_or_default();
+                                reply["response"]["request_id"] = id;
+                                emit(&reply);
+                            }
+                        }
+                        Event::Other
+                    }
                     Some("interrupt") => {
                         Self::respond(&id, &json!({"still_queued": []}));
                         Event::Interrupt

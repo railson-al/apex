@@ -101,18 +101,60 @@ struct RawFile {
     change_type: Option<String>,
 }
 
-/// `2024-05-06T07:08:09Z` to Unix milliseconds. Days from civil date: H. Hinnant's algorithm.
-fn parse_time(text: &str) -> Option<Millis> {
+/// An ISO 8601 time (`2024-05-06T07:08:09Z`, with an optional fraction and a `+HH:MM`
+/// offset instead of the `Z`) to Unix milliseconds. Anything else is None. Days from civil
+/// date: H. Hinnant's algorithm.
+pub(crate) fn parse_time(text: &str) -> Option<Millis> {
+    let bytes = text.as_bytes();
+    let digit = |i: usize| bytes.get(i).filter(|b| b.is_ascii_digit()).is_some();
+    let sep = |i: usize, c: &[u8]| bytes.get(i).is_some_and(|b| c.contains(b));
+    let shape = [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18]
+        .into_iter()
+        .all(digit)
+        && sep(4, b"-")
+        && sep(7, b"-")
+        && sep(10, b"Tt ")
+        && sep(13, b":")
+        && sep(16, b":");
+    if !shape {
+        return None;
+    }
     let num = |a: usize, b: usize| -> Option<i64> { text.get(a..b)?.parse().ok() };
     let (y, m, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
     let (h, mi, s) = (num(11, 13)?, num(14, 16)?, num(17, 19)?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || h > 23 || mi > 59 || s > 60 {
+        return None;
+    }
+    // Fraction of a second (ignored), then `Z` or an offset from UTC.
+    let rest = text.get(19..)?;
+    let rest = match rest.strip_prefix('.') {
+        Some(fraction) => fraction.trim_start_matches(|c: char| c.is_ascii_digit()),
+        None => rest,
+    };
+    let offset_minutes = match rest.as_bytes() {
+        [] | [b'Z' | b'z'] => 0,
+        [sign @ (b'+' | b'-'), tail @ ..] => {
+            let tail = std::str::from_utf8(tail).ok()?;
+            let (oh, om) = tail.split_once(':')?;
+            let two_digits = |t: &str| t.len() == 2 && t.bytes().all(|b| b.is_ascii_digit());
+            if !two_digits(oh) || !two_digits(om) {
+                return None;
+            }
+            let minutes = oh.parse::<i64>().ok()? * 60 + om.parse::<i64>().ok()?;
+            if minutes > 14 * 60 + 59 {
+                return None;
+            }
+            if *sign == b'-' { -minutes } else { minutes }
+        }
+        _ => return None,
+    };
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
     let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
-    Some(((days * 24 + h) * 60 + mi) * 60_000 + s * 1000)
+    Some((((days * 24 + h) * 60 + mi - offset_minutes) * 60 + s) * 1000)
 }
 
 fn check(raw: RawCheck) -> PrCheck {
@@ -352,6 +394,30 @@ mod tests {
         assert_eq!(parse_time("1970-01-02T00:00:01Z"), Some(86_401_000));
         assert_eq!(parse_time("2024-03-01T00:00:00Z"), Some(1_709_251_200_000));
         assert_eq!(parse_time("nope"), None);
+        // What Claude prints: fraction and offset.
+        assert_eq!(
+            parse_time("2026-12-21T20:40:00+00:00"),
+            parse_time("2026-12-21T20:40:00Z")
+        );
+        assert_eq!(
+            parse_time("2026-12-21T20:40:00.123456Z"),
+            parse_time("2026-12-21T20:40:00Z")
+        );
+        assert_eq!(
+            parse_time("2026-12-21T17:40:00-03:00"),
+            parse_time("2026-12-21T20:40:00Z")
+        );
+        for odd in [
+            "2026-13-21T20:40:00Z",
+            "2026-12-21T25:40:00Z",
+            "2026-12-21T20:40:00+3",
+            "2026-12-21T20:40:00 junk",
+            "2026-+1-21T20:40:00Z",
+            "２０２６-12-21T20:40:00Z",
+            "",
+        ] {
+            assert_eq!(parse_time(odd), None, "{odd}");
+        }
     }
 
     fn repo(s: bool, m: bool, r: bool, d: &str) -> RepoMerge {

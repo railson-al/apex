@@ -5,7 +5,18 @@
 //!   codex app-server                           Codex JSON-RPC over stdio
 //!   claude auth status | auth login            login state (JSON `{"loggedIn":..., "email":..., "subscriptionType":...}`)
 //!   codex login | login status                 login state (plain text, exit code 1 when logged out)
-//!   --version
+//!   claude update | codex update              the official updater, steered by files beside the program
+//!                                              (the folder of argv[0], named `<program>.<file>`): `update-mode` is
+//!                                              `current` (default), `upgrade` (writes `update-to`, default 9.9.9-fake,
+//!                                              into `version`), `gate:<fifo>:<fifo>` (opens the first for writing, then
+//!                                              reads the second to its end),
+//!                                              `fail` (error on stderr, exit 1), `noisy` (colors and a flood
+//!                                              before it fails) or `hang` / `hang:/path/fifo` (a grandchild
+//!                                              that holds the fifo, then waits for ever)
+//!   --version                                  prints the file `<program>.version` beside the program when there is one
+//! Usage (`get_usage`, `account/rateLimits/read`): the file `fake-usage` in CLAUDE_CONFIG_DIR / CODEX_HOME
+//! picks the answer: `error` (the program refuses), `old` (Codex: method not found), `none` (no limits),
+//! or nothing for the recorded one.
 //! Logged out means the file `fake-logged-out` exists in CLAUDE_CONFIG_DIR / CODEX_HOME;
 //! the login commands delete it.
 //!
@@ -68,6 +79,7 @@ const FIXTURE_CLAUDE: &str =
     include_str!("../../core/tests/fixtures/claude_write_with_permission.jsonl");
 const FIXTURE_CODEX: &str =
     include_str!("../../core/tests/fixtures/codex_write_with_approval.jsonl");
+const FIXTURE_USAGE: &str = include_str!("../../core/tests/fixtures/claude_get_usage.json");
 pub(crate) const LOGGED_OUT_FILE: &str = "fake-logged-out";
 /// What the fake says about who is logged in. Never a real address.
 pub(crate) const FAKE_EMAIL: &str = "fake.user@example.com";
@@ -414,6 +426,69 @@ impl Input {
     }
 }
 
+/// Where the control file `name` of this program is: `<program>.<name>` in its folder.
+/// `claude` and `codex` are links to this binary in one folder, so each has its own.
+fn beside_path(name: &str) -> Option<std::path::PathBuf> {
+    let me = std::env::args().next()?;
+    let me = Path::new(&me);
+    let file = me.file_name()?.to_string_lossy();
+    Some(me.parent()?.join(format!("{file}.{name}")))
+}
+
+fn beside_program(name: &str) -> Option<String> {
+    std::fs::read_to_string(beside_path(name)?).ok()
+}
+
+/// The official updater. See the top of the file for what steers it.
+fn update() {
+    let mode = beside_program("update-mode").unwrap_or_default();
+    let (mode, arg) = mode.trim().split_once(':').unwrap_or((mode.trim(), ""));
+    match mode {
+        "upgrade" => {
+            let to = beside_program("update-to").unwrap_or_else(|| "9.9.9-fake".into());
+            if let Some(path) = beside_path("version") {
+                let _ = std::fs::write(path, to.trim());
+            }
+            println!("Updated to {}", to.trim());
+        }
+        "fail" => {
+            eprintln!("Checking for updates...");
+            eprintln!("error: could not reach https://user:hunter2@updates.example.invalid/latest");
+            std::process::exit(1);
+        }
+        "noisy" => {
+            for i in 0..20_000 {
+                println!("progress {i} of a very long download that keeps on printing");
+            }
+            eprintln!("\u{1b}[31merror:\u{1b}[0m disk is full");
+            std::process::exit(1);
+        }
+        "hang" => {
+            spawn_child((!arg.is_empty()).then_some(arg));
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(1000));
+            }
+        }
+        "gate" => {
+            // Tells the test it started (the open returns when the test reads the first
+            // FIFO), then waits for the test to write to and close the second one.
+            let (started, release) = arg.split_once(':').unwrap_or_default();
+            drop(std::fs::OpenOptions::new().write(true).open(started));
+            let _ = std::fs::read(release);
+            println!("Already up to date");
+        }
+        _ => println!("Already up to date"),
+    }
+}
+
+/// What `fake-usage` says in the config folder of the account.
+fn usage_mode(var: &str) -> String {
+    config_dir(var)
+        .and_then(|d| std::fs::read_to_string(d.join("fake-usage")).ok())
+        .map(|m| m.trim().to_owned())
+        .unwrap_or_default()
+}
+
 fn config_dir(var: &str) -> Option<std::path::PathBuf> {
     std::env::var_os(var).map(Into::into)
 }
@@ -441,8 +516,12 @@ async fn main() {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     let called_codex = std::env::args().next().is_some_and(|a| a.contains("codex"));
     match words.as_slice() {
-        ["--version"] if called_codex => println!("codex-cli 0.0.0-fake"),
-        ["--version"] => println!("0.0.0-fake (Claude Code)"),
+        ["--version"] => match beside_program("version") {
+            Some(version) => println!("{}", version.trim()),
+            None if called_codex => println!("codex-cli 0.0.0-fake"),
+            None => println!("0.0.0-fake (Claude Code)"),
+        },
+        ["update"] => update(),
         ["auth", "status", ..] => {
             let ok = logged_in("CLAUDE_CONFIG_DIR");
             println!(

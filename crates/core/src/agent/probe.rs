@@ -12,7 +12,7 @@ use super::{AgentEnv, codex, model_info};
 use crate::error::{Error, Result};
 use crate::model::{ModelInfo, Provider};
 
-const TIMEOUT: Duration = Duration::from_secs(20);
+pub(super) const TIMEOUT: Duration = Duration::from_secs(20);
 const CLAUDE_REQUEST: &str = "apex-probe";
 
 /// What the program said about the account. `email` is private: `Debug` hides it.
@@ -42,7 +42,7 @@ const MAX_PLAN: usize = 40;
 
 /// Provider output is untrusted: only a string, no control characters, trimmed, bounded.
 /// Blank is nothing.
-fn clean(value: Option<&Value>, max: usize) -> Option<String> {
+pub(super) fn clean(value: Option<&Value>, max: usize) -> Option<String> {
     let text: String = value?
         .as_str()?
         .chars()
@@ -90,6 +90,15 @@ pub async fn probe(provider: Provider, program: &Path, env: &AgentEnv) -> Result
             Provider::Codex => codex(program, env).await,
         }
     };
+    within_timeout(run, env).await
+}
+
+/// Runs a conversation with a program for `TIMEOUT` at most. A message the program wrote
+/// never carries the account's key.
+pub(super) async fn within_timeout<T>(
+    run: impl std::future::Future<Output = Result<T>>,
+    env: &AgentEnv,
+) -> Result<T> {
     tokio::time::timeout(TIMEOUT, run)
         .await
         .map_err(|_| Error::Agent("probe timed out".into()))?
@@ -100,14 +109,14 @@ pub async fn probe(provider: Provider, program: &Path, env: &AgentEnv) -> Result
 }
 
 /// Request/response over the child's pipes. Dropping it kills the process tree.
-struct Conn {
+pub(super) struct Conn {
     stdin: ChildStdin,
     lines: LineReader<ChildStdout>,
     _tree: crate::platform::ProcessTree,
 }
 
 impl Conn {
-    async fn open(
+    pub(super) async fn open(
         provider: Provider,
         program: &Path,
         args: &[String],
@@ -127,14 +136,14 @@ impl Conn {
         })
     }
 
-    async fn write(&mut self, v: &Value) -> Result<()> {
+    pub(super) async fn write(&mut self, v: &Value) -> Result<()> {
         self.stdin.write_all(format!("{v}\n").as_bytes()).await?;
         self.stdin.flush().await?;
         Ok(())
     }
 
     /// Reads until a line satisfies `want`; the provider's other chatter is skipped.
-    async fn read_until(&mut self, want: impl Fn(&Value) -> bool) -> Result<Value> {
+    pub(super) async fn read_until(&mut self, want: impl Fn(&Value) -> bool) -> Result<Value> {
         loop {
             match self.lines.next(MAX_LINE).await? {
                 Some(Line::Text(t)) => {
@@ -150,14 +159,18 @@ impl Conn {
         }
     }
 
-    async fn rpc(&mut self, id: i64, method: &str, params: Value) -> Result<Value> {
+    /// The whole reply of a JSON-RPC call, an error reply included.
+    pub(super) async fn request(&mut self, id: i64, method: &str, params: Value) -> Result<Value> {
         self.write(&json!({"id": id, "method": method, "params": params}))
             .await?;
-        let reply = self
-            .read_until(|v| {
-                v.get("method").is_none() && v.get("id").and_then(Value::as_i64) == Some(id)
-            })
-            .await?;
+        self.read_until(|v| {
+            v.get("method").is_none() && v.get("id").and_then(Value::as_i64) == Some(id)
+        })
+        .await
+    }
+
+    pub(super) async fn rpc(&mut self, id: i64, method: &str, params: Value) -> Result<Value> {
+        let reply = self.request(id, method, params).await?;
         match reply.get("error") {
             Some(e) => Err(Error::Agent(format!(
                 "{method}: {}",
@@ -166,40 +179,66 @@ impl Conn {
             None => Ok(reply.get("result").cloned().unwrap_or(Value::Null)),
         }
     }
-}
 
-async fn claude(program: &Path, env: &AgentEnv) -> Result<Probe> {
-    let args: Vec<String> = [
-        "-p",
-        "--input-format",
-        "stream-json",
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--strict-mcp-config",
-        "--settings",
-        r#"{"disableAllHooks":true}"#,
-    ]
-    .map(String::from)
-    .into();
-    let models = async {
-        let mut conn = Conn::open(Provider::Claude, program, &args, env).await?;
-        conn.write(
-            &json!({"type": "control_request", "request_id": CLAUDE_REQUEST,
-            "request": {"subtype": "initialize"}}),
+    /// Starts a Codex app server and does the handshake. The next request id is 2.
+    pub(super) async fn codex_open(program: &Path, env: &AgentEnv) -> Result<Self> {
+        let args = codex::server_args(env.api_key.is_some());
+        let mut conn = Self::open(Provider::Codex, program, &args, env).await?;
+        let info = json!({"name": "apex", "title": "Apex", "version": env!("CARGO_PKG_VERSION")});
+        conn.rpc(
+            1,
+            "initialize",
+            json!({"clientInfo": info, "capabilities": null}),
         )
         .await?;
+        conn.write(&json!({"method": "initialized"})).await?;
+        Ok(conn)
+    }
+
+    /// Starts Claude's stream-json conversation and asks it to `initialize`. Returns the
+    /// connection and the program's answer.
+    pub(super) async fn claude_open(program: &Path, env: &AgentEnv) -> Result<(Self, Value)> {
+        let args: Vec<String> = [
+            "-p",
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--strict-mcp-config",
+            "--settings",
+            r#"{"disableAllHooks":true}"#,
+        ]
+        .map(String::from)
+        .into();
+        let mut conn = Self::open(Provider::Claude, program, &args, env).await?;
         let reply = conn
-            .read_until(|v| {
-                text(v, "type") == Some("control_response")
-                    && v.pointer("/response/request_id").and_then(Value::as_str)
-                        == Some(CLAUDE_REQUEST)
-            })
+            .control(CLAUDE_REQUEST, json!({"subtype": "initialize"}))
             .await?;
         if text(reply.get("response").unwrap_or(&Value::Null), "subtype") != Some("success") {
             return Err(Error::Agent("claude refused initialize".into()));
         }
-        Ok(claude_models(
+        Ok((conn, reply))
+    }
+
+    /// One Claude `control_request` and its `control_response`, whole.
+    pub(super) async fn control(&mut self, request_id: &str, request: Value) -> Result<Value> {
+        self.write(
+            &json!({"type": "control_request", "request_id": request_id, "request": request}),
+        )
+        .await?;
+        self.read_until(|v| {
+            text(v, "type") == Some("control_response")
+                && v.pointer("/response/request_id").and_then(Value::as_str) == Some(request_id)
+        })
+        .await
+    }
+}
+
+async fn claude(program: &Path, env: &AgentEnv) -> Result<Probe> {
+    let models = async {
+        let (_conn, reply) = Conn::claude_open(program, env).await?;
+        Ok::<_, Error>(claude_models(
             reply.pointer("/response/response").unwrap_or(&Value::Null),
         ))
     };
@@ -255,16 +294,7 @@ pub(crate) fn claude_models(response: &Value) -> Vec<ModelInfo> {
 }
 
 async fn codex(program: &Path, env: &AgentEnv) -> Result<Probe> {
-    let args = codex::server_args(env.api_key.is_some());
-    let mut conn = Conn::open(Provider::Codex, program, &args, env).await?;
-    let info = json!({"name": "apex", "title": "Apex", "version": env!("CARGO_PKG_VERSION")});
-    conn.rpc(
-        1,
-        "initialize",
-        json!({"clientInfo": info, "capabilities": null}),
-    )
-    .await?;
-    conn.write(&json!({"method": "initialized"})).await?;
+    let mut conn = Conn::codex_open(program, env).await?;
     let mut id = 1;
     if let Some(key) = &env.api_key {
         id += 1;

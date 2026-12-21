@@ -151,6 +151,9 @@ pub fn run() {
             commands::clean_worktrees,
             commands::export_data,
             commands::delete_all_data,
+            commands::account_usage,
+            commands::refresh_models,
+            commands::update_program,
             commands::open_logs_dir,
         ])
         .build(tauri::generate_context!());

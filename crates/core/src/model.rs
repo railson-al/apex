@@ -546,6 +546,41 @@ wire! {
         pub version: Option<String>,
     }
 
+    /// How much of a subscription is used, as the provider's own program says. No windows
+    /// means the provider does not say (an older program, or a plan with no limits).
+    #[serde(rename_all = "camelCase")]
+    pub struct AccountUsage {
+        pub windows: Vec<UsageWindow>,
+        #[cfg_attr(test, ts(type = "number"))]
+        pub read_at: Millis,
+    }
+
+    #[serde(rename_all = "camelCase")]
+    pub struct UsageWindow {
+        pub kind: UsageKind,
+        /// 0 to 100.
+        pub used_percent: f64,
+        /// When the window starts again. Null when the provider does not say.
+        #[cfg_attr(test, ts(type = "number | null"))]
+        pub resets_at: Option<Millis>,
+    }
+
+    /// Which limit a window is. There is no daily one: the short window is the 5 hours.
+    #[serde(tag = "type", rename_all = "snake_case")]
+    pub enum UsageKind {
+        FiveHours,
+        Week,
+        /// The weekly limit of one model family. `name` is the provider's own display name.
+        WeekOfModel { name: String },
+    }
+
+    /// The versions a program update found, as `--version` printed them.
+    #[serde(rename_all = "camelCase")]
+    pub struct ProgramUpdate {
+        pub before: Option<String>,
+        pub after: Option<String>,
+    }
+
     #[serde(rename_all = "camelCase")]
     pub struct NewThread {
         pub project_id: ProjectId,

@@ -45,6 +45,7 @@ mod probe;
 mod testing;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -55,6 +56,7 @@ use tokio::task::JoinHandle;
 
 pub use crate::accounts::{AgentEnv, Secret};
 pub use probe::{Probe, probe};
+pub use usage::usage;
 
 use crate::error::{Error, Result};
 use crate::model::{
