@@ -29,7 +29,7 @@ describe("positionBetween", () => {
 
 describe("board data", () => {
   it("hides merged tasks, filters by project and sorts by position", () => {
-    expect(boardTasks(all, null)).toHaveLength(11);
+    expect(boardTasks(all, null)).toHaveLength(12);
     expect(boardTasks(all, "loja-web").every((t) => t.projectId === "loja-web")).toBe(true);
     expect(byStage(boardTasks(all, null)).todo.map((t) => t.id)).toEqual(["boleto", "notif"]);
   });
@@ -41,7 +41,7 @@ describe("board data", () => {
     expect(byStage(boardTasks([kept], null)).done).toEqual([kept]);
   });
   it("counts running agents and tasks that wait for the user", () => {
-    expect(summary(boardTasks(all, null))).toEqual({ working: 4, waiting: 3 });
+    expect(summary(boardTasks(all, null))).toEqual({ working: 4, waiting: 4 });
   });
 });
 

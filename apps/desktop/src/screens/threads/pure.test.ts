@@ -12,7 +12,7 @@ describe("grouping", () => {
   const all = threads(1_700_000_000_000);
   it("groups by project in store order and leaves the backlog to the board", () => {
     const g = groupThreads(all, projects(), "project");
-    expect(g.map((x) => [x.key, x.items.length])).toEqual([["loja-web", 4], ["api-pagamentos", 4], ["app-mobile", 2]]);
+    expect(g.map((x) => [x.key, x.items.length])).toEqual([["loja-web", 4], ["api-pagamentos", 5], ["app-mobile", 2]]);
     expect(g[0]?.items.map((x) => x.id)).toEqual(["pix", "filtro", "cupom", "next"]);
   });
   it("keeps a project without threads, so a new project can be used", () => {
@@ -21,7 +21,7 @@ describe("grouping", () => {
   });
   it("groups by status in the prototype's order and drops empty groups", () => {
     const g = groupThreads(all, projects(), "status");
-    expect(g.map((x) => [x.key, x.items.length])).toEqual([["needs_you", 2], ["failed", 1], ["running", 4], ["queued", 2], ["done", 1]]);
+    expect(g.map((x) => [x.key, x.items.length])).toEqual([["needs_you", 3], ["failed", 1], ["running", 4], ["queued", 2], ["done", 1]]);
     expect(groupThreads(all.filter((x) => x.status === "done"), projects(), "status").map((x) => x.key)).toEqual(["done"]);
   });
   it("does not reorder when a thread is updated", () => {

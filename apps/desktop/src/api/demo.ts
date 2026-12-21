@@ -4,6 +4,7 @@ import type {
   Settings, Snapshot, Stage, Thread, ThreadId,
 } from "../types";
 import type { Backend } from "./backend";
+import { reviewStopped } from "../threadState";
 import * as d from "./demoData";
 
 export type DemoBackend = Backend & { dispose(): void };
@@ -139,7 +140,7 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
     const id = `n${++counter}`;
     const t: Thread = {
       id, description: "", status: "queued", note: { type: "none" }, permission: settings.defaultPermission, stage: null, position: threads.size + 1,
-      branch: null, worktree: null, base: null, stageModels: {}, reviewRounds: 0, plan: null, research: null, pr: null,
+      branch: null, worktree: null, base: null, stageModels: {}, reviewRounds: 0, plan: null, research: null, review: null, pr: null,
       createdAt: Date.now(), updatedAt: Date.now(), ...fields,
     };
     threads.set(id, t);
@@ -302,6 +303,20 @@ export function createDemoBackend(options: DemoOptions = {}): DemoBackend {
       push(id, { type: "user", text: "Plano aprovado." });
       push(id, { type: "stage_start", stage: "implementation", selection: impl });
       patch(id, { stage: "implementation", status: "running", selection: impl, note: { type: "starting" } });
+    },
+    approveReview: async (id) => {
+      const t = thread(id);
+      if (!reviewStopped(t)) throw new Error("the review is not waiting for your decision");
+      push(id, { type: "approved_anyway" });
+      const number = 190 + threads.size;
+      const review = t.review && { ...t.review, verdict: "approved_anyway" as const };
+      patch(id, {
+        stage: "done", status: "needs_you", note: { type: "pr_open", number }, review,
+        pr: {
+          number, url: `https://github.com/demo/${t.projectId}/pull/${number}`, title: t.title, base: "main", state: "open", checks: [], files: [],
+          reviewedBy: "claude", reviewSummary: t.review?.summary ?? null, openedAt: Date.now(),
+        },
+      });
     },
     requestPlanChange: async (id, text) => {
       push(id, { type: "user", text });

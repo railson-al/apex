@@ -49,6 +49,8 @@ export type { Provider } from "./bindings/Provider";
 export type { PrState } from "./bindings/PrState";
 export type { PullRequest } from "./bindings/PullRequest";
 export type { RequestId } from "./bindings/RequestId";
+export type { ReviewReport } from "./bindings/ReviewReport";
+export type { ReviewVerdict } from "./bindings/ReviewVerdict";
 export type { Selection } from "./bindings/Selection";
 export type { Settings } from "./bindings/Settings";
 export type { Snapshot } from "./bindings/Snapshot";

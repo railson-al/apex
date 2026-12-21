@@ -74,6 +74,8 @@ export interface Backend {
   createTask(task: NewTask): Promise<Thread>;
   moveTask(id: ThreadId, stage: Stage, position?: number): Promise<void>;
   approvePlan(id: ThreadId): Promise<void>;
+  /** Review stopped the task after too many rounds: take it on as if it had approved. The PR lists what the review still held against it. Rejects in any other state. */
+  approveReview(id: ThreadId): Promise<void>;
   requestPlanChange(id: ThreadId, text: string): Promise<void>;
   returnTask(id: ThreadId, text?: string): Promise<void>;
   mergePr(id: ThreadId): Promise<void>;
@@ -126,7 +128,7 @@ export const BACKEND_METHODS = [
   "snapshot", "threadItems", "addProject", "trustProject", "removeProject", "setAllowedAccounts",
   "connectAccount", "setAccountKey", "loginAccount", "cancelLogin", "setAccountSlots", "updateAccount", "disconnectAccount",
   "listBranches", "createThread", "sendMessage", "stopThread", "deleteThread", "setThreadSelection", "setThreadPermission", "answerPermission",
-  "createTask", "moveTask", "approvePlan", "requestPlanChange", "returnTask", "mergePr", "resumeThread",
+  "createTask", "moveTask", "approvePlan", "approveReview", "requestPlanChange", "returnTask", "mergePr", "resumeThread",
   "openThread", "gitStatus", "fileDiff", "commit", "listDir", "prRefresh", "prFileDiff",
   "terminalOpen", "terminalWrite", "terminalResize", "terminalClose",
   "updateSettings", "updateBoard", "dataUsage", "cleanWorktrees", "exportData", "deleteAllData", "openLogsDir",

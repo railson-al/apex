@@ -5,6 +5,8 @@ import { activityText, noteText } from "../../i18n/describe";
 import { getStore, useAccounts, useItem, useThreadItems } from "../../store";
 import type { ItemId, Thread, ToolCall } from "../../types";
 import { StatusIcon } from "../../components/StatusIcon";
+import { ReviewStoppedCard } from "../../components/ReviewCard";
+import { reviewStopped } from "../../threadState";
 import { ItemView, type ThreadContext, ThreadCtx } from "./Items";
 
 const NEAR_BOTTOM = 48;
@@ -102,6 +104,7 @@ export function Conversation({ thread, onChangePlan, empty }: Props) {
         <ThreadCtx.Provider value={ctx}>
           {ids.map((id) => <ItemView key={id} id={id} />)}
         </ThreadCtx.Provider>
+        {reviewStopped(thread) && <ReviewStoppedCard thread={thread} />}
         <LiveLine thread={thread} lastId={ids.at(-1) ?? null} />
       </div>
     </div>

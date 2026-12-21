@@ -16,8 +16,8 @@ describe("demo backend", () => {
     expect(s.projects.map((p) => p.name)).toEqual(["loja-web", "api-pagamentos", "app-mobile"]);
     expect(s.accounts).toHaveLength(5);
     expect(s.accounts.every((a) => a.provider === "claude" || a.provider === "codex")).toBe(true);
-    expect(s.threads).toHaveLength(12); // the 10 threads of the sidebar plus 2 backlog tasks
-    expect(s.threads.filter((t) => t.stage !== null && t.pr?.state !== "merged")).toHaveLength(11); // the board
+    expect(s.threads).toHaveLength(13); // the 11 threads of the sidebar plus 2 backlog tasks
+    expect(s.threads.filter((t) => t.stage !== null && t.pr?.state !== "merged")).toHaveLength(12); // the board
     expect(s.threads.find((t) => t.id === "login")?.pr?.number).toBe(184);
     expect(s.board?.stages.searching?.reserve?.model).toBe("pro");
     expect(s.settings.language).toBe("pt-BR");
@@ -82,6 +82,19 @@ describe("demo backend", () => {
     expect(seen.at(-1)).toMatchObject({ thread: { status: "needs_you", note: { type: "stopped_by_user" } } });
     await demo.mergePr("login");
     expect(seen.at(-1)).toMatchObject({ thread: { status: "done", pr: { state: "merged" } } });
+  });
+
+  it("approving a task that Review stopped opens its PR and says so in the conversation; any other task refuses", async () => {
+    const demo = createDemoBackend({ now: 1_700_000_000_000 });
+    const seen: CoreEvent[] = [];
+    demo.subscribe((e) => seen.push(e));
+    await expect(demo.approveReview("pix")).rejects.toThrow(/not waiting/);
+    await demo.approveReview("bancos");
+    const task = (await demo.snapshot()).threads.find((t) => t.id === "bancos");
+    expect(task).toMatchObject({ stage: "done", status: "needs_you", note: { type: "pr_open" }, review: { verdict: "approved_anyway" } });
+    expect(task?.pr?.state).toBe("open");
+    expect(seen.some((e) => e.type === "item" && e.item.body.type === "approved_anyway")).toBe(true);
+    await expect(demo.approveReview("bancos")).rejects.toThrow(/not waiting/);
   });
 
   it("a model picked in a task is kept for the stage its next run starts in, as the engine does", async () => {

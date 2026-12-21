@@ -59,6 +59,24 @@ export const board: Record<keyof typeof en, Msg> = {
   "board.pr.merged": "PR {number} mesclado. A tarefa saiu do quadro.",
   "board.pr.mergedKept": "PR {number} mesclado. A pasta {path} foi mantida porque tem mudanças sem commit, então a tarefa continua no quadro.",
   "board.pr.diffError": "Não deu para carregar as mudanças deste arquivo.",
+  "board.pr.approvedAnyway": "A revisão não aprovou este PR e você aprovou mesmo assim. O que ela ainda apontava na mudança está listado no PR.",
+
+  "board.review.title": "A revisão não aprovou",
+  "board.review.problems": "Pontos em aberto",
+  "board.review.manual": "Para verificar à mão",
+  "board.review.manualHint": "A revisão não conseguiu checar isto no ambiente dela: suas credenciais, serviços reais, um ambiente completo ou a rede. Só você pode.",
+  "board.review.approveAnyway": "Aprovar mesmo assim",
+  "board.review.confirmTitle": "Aprovar mesmo assim?",
+  "board.review.confirmText": {
+    one: "A revisão devolveu esta tarefa {count} vez e ainda não aprovou. Se continuar, a branch é enviada e um PR é aberto com os pontos em aberto da revisão listados nele.",
+    other: "A revisão devolveu esta tarefa {count} vezes e ainda não aprovou. Se continuar, a branch é enviada e um PR é aberto com os pontos em aberto da revisão listados nele.",
+  },
+  "board.review.noProblems": "A revisão não listou nenhum problema específico.",
+  "board.review.confirmManual": {
+    one: "O PR também vai listar a {count} verificação para fazer à mão.",
+    other: "O PR também vai listar as {count} verificações para fazer à mão.",
+  },
+  "board.review.confirm": "Aprovar e abrir o PR",
 
   "board.new.title": "Nova tarefa",
   "board.new.name": "Título",

@@ -67,6 +67,7 @@ export const threads: Record<keyof typeof en, Msg> = {
   "threads.plan.title": "Plano",
   "threads.plan.approve": "Aprovar plano",
   "threads.plan.change": "Pedir mudança",
+  "threads.review.approvedAnyway": "Você aprovou a tarefa, embora a revisão não tenha aprovado.",
   "threads.permission.title": "Pedido de permissão",
   "threads.permission.allow": "Permitir",
   "threads.permission.allowSession": "Permitir nesta conversa",

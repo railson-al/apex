@@ -38,6 +38,7 @@ export function createTauriBackend(): Backend {
     createTask: (task) => invoke("create_task", { task }),
     moveTask: (id, stage, position) => invoke("move_task", { id, stage, position }),
     approvePlan: (id) => invoke("approve_plan", { id }),
+    approveReview: (id) => invoke("approve_review", { id }),
     requestPlanChange: (id, text) => invoke("request_plan_change", { id, text }),
     returnTask: (id, text) => invoke("return_task", { id, text }),
     mergePr: (id) => invoke("merge_pr", { id }),

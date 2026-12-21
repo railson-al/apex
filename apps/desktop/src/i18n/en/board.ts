@@ -57,6 +57,24 @@ export const board = {
   "board.pr.merged": "PR {number} merged. The task left the board.",
   "board.pr.mergedKept": "PR {number} merged. The folder {path} was kept because it has uncommitted changes, so the task stays on the board.",
   "board.pr.diffError": "Could not load the changes of this file.",
+  "board.pr.approvedAnyway": "The review did not approve this PR; you approved it anyway. What it still held against the change is listed in the PR.",
+
+  "board.review.title": "Review did not approve",
+  "board.review.problems": "Open points",
+  "board.review.manual": "To verify manually",
+  "board.review.manualHint": "The review could not check these from its environment: your credentials, real services, a full environment or the network. Only you can.",
+  "board.review.approveAnyway": "Approve anyway",
+  "board.review.confirmTitle": "Approve anyway?",
+  "board.review.confirmText": {
+    one: "Review sent this task back {count} time and still did not approve it. If you go on, the branch is pushed and a PR is opened with the review's open points listed in it.",
+    other: "Review sent this task back {count} times and still did not approve it. If you go on, the branch is pushed and a PR is opened with the review's open points listed in it.",
+  },
+  "board.review.noProblems": "The review did not list any specific problem.",
+  "board.review.confirmManual": {
+    one: "The PR will also list the {count} check to do by hand.",
+    other: "The PR will also list the {count} checks to do by hand.",
+  },
+  "board.review.confirm": "Approve and open the PR",
 
   "board.new.title": "New task",
   "board.new.name": "Title",

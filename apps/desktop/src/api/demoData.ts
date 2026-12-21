@@ -15,6 +15,7 @@ import type {
   Plan,
   Project,
   PullRequest,
+  ReviewReport,
   Selection,
   Settings,
   Stage,
@@ -129,7 +130,7 @@ export const programs = () => [
 // ---- threads and board tasks
 type Spec = {
   id: string; project: string; title: string; description: string; status: Status; note: Note; sel: Selection;
-  stage: Stage; branch?: string; rounds?: number; plan?: Plan; research?: string; pr?: PullRequest; age: number;
+  stage: Stage; branch?: string; rounds?: number; plan?: Plan; research?: string; review?: ReviewReport; pr?: PullRequest; age: number;
 };
 const work = (kind: Activity["kind"] | null, target = ""): Note => ({ type: "working", activity: kind ? { kind, target } : null });
 const PLAN_FILTRO: Plan = {
@@ -161,6 +162,24 @@ export function pullRequests(now: number): Record<string, PullRequest> {
   };
 }
 
+/** What Review said about the bank integration, which it could not run against a real account. */
+const REVIEW_BANCOS: ReviewReport = {
+  verdict: "rejected",
+  summary: "O código de sincronização está certo, mas o teste do caso de token expirado não cobre a renovação e a tela de erro ainda mostra o texto técnico.",
+  problems: ["Falta um teste para a renovação do token expirado.", "A tela de erro mostra a mensagem do provedor sem traduzir."],
+  manualChecks: [
+    "Rodar o teste de conexão com a conta real do Pluggy (precisa das suas credenciais).",
+    "Subir o ambiente completo e abrir a tela de bancos no navegador.",
+    "Rodar os testes que precisam do banco de dados do projeto.",
+  ],
+};
+const REVIEW_LOGIN: ReviewReport = {
+  verdict: "approved",
+  summary: "Sem pendências. Sugere medir o tempo de abertura em um aparelho antigo antes de publicar.",
+  problems: [],
+  manualChecks: ["Medir o tempo de abertura da tela em um aparelho Android antigo."],
+};
+
 const SPECS: Spec[] = [
   { id: "csv", project: "loja-web", title: "Exportar pedidos em CSV", description: "A loja precisa baixar os pedidos do mês em uma planilha.", status: "queued", note: { type: "none" }, sel: sel("cp", "opus", "medium"), stage: "backlog", age: 9 * 86_400_000 },
   { id: "offline", project: "app-mobile", title: "Abrir pedidos sem internet", description: "Guardar os últimos pedidos no aparelho para consulta sem conexão.", status: "queued", note: { type: "none" }, sel: sel("cp", "opus", "medium"), stage: "backlog", age: 8 * 86_400_000 },
@@ -170,9 +189,10 @@ const SPECS: Spec[] = [
   { id: "next", project: "loja-web", title: "Atualizar Next.js", description: "Atualizar o Next.js para a versão estável mais recente.", status: "done", note: { type: "pr_merged", number: 181 }, sel: sel("cp", "sonnet", "medium"), stage: "done", age: 3 * 86_400_000 },
   { id: "limite", project: "api-pagamentos", title: "Limite de tentativas no cartão", description: "Bloquear o cartão depois de 5 tentativas recusadas em 10 minutos.", status: "running", note: work(null), sel: sel("ct", "opus", "high"), stage: "planning", branch: "apex/limite-cartao", age: 15 * MIN },
   { id: "webhook", project: "api-pagamentos", title: "Webhook de estorno duplicado", description: "Alguns estornos entram duas vezes. A primeira revisão achou um caso sem teste e devolveu para Implementation.", status: "running", note: work(null), sel: sel("ct", "opus", "medium"), stage: "review", branch: "apex/estorno-duplicado", rounds: 1, age: 3 * 3_600_000 },
+  { id: "bancos", project: "api-pagamentos", title: "Integração com bancos (Pluggy)", description: "Conectar as contas dos clientes pelo Pluggy e sincronizar os extratos.", status: "needs_you", note: { type: "too_many_rounds", rounds: 3 }, sel: sel("ct", "opus", "medium"), stage: "review", branch: "apex/integracao-bancos", rounds: 3, review: REVIEW_BANCOS, age: 70 * MIN },
   { id: "repasse", project: "api-pagamentos", title: "Renomear tabela de repasses", description: "Renomear a tabela repasse para transferencia. Parou porque a view relatorio_mensal depende dela.", status: "failed", note: { type: "failed", message: "A migração não rodou" }, sel: sel("gm", "neon", "high"), stage: "implementation", branch: "apex/renomear-repasses", age: 2 * 3_600_000 },
   { id: "boleto", project: "api-pagamentos", title: "Testes do módulo de boletos", description: "Escrever os testes que faltam no módulo de boletos.", status: "queued", note: { type: "waiting_account", account_id: "gp", resets_at: null }, sel: sel("gp", "sol", "medium"), stage: "todo", age: 30 * MIN },
-  { id: "login", project: "app-mobile", title: "Tela de login lenta", description: "O app carregava a lista inteira de países antes de desenhar a tela. Agora ela só carrega quando a pessoa toca no campo de telefone.", status: "needs_you", note: { type: "pr_open", number: 184 }, sel: sel("cp", "opus", "medium"), stage: "done", branch: "apex/login-lento", age: 25 * MIN },
+  { id: "login", project: "app-mobile", title: "Tela de login lenta", description: "O app carregava a lista inteira de países antes de desenhar a tela. Agora ela só carrega quando a pessoa toca no campo de telefone.", status: "needs_you", note: { type: "pr_open", number: 184 }, sel: sel("cp", "opus", "medium"), stage: "done", branch: "apex/login-lento", review: REVIEW_LOGIN, age: 25 * MIN },
   { id: "notif", project: "app-mobile", title: "Notificação de entrega", description: "Avisar o cliente quando o pedido sair para entrega.", status: "queued", note: { type: "in_queue", position: 2 }, sel: sel("gp", "sol", "medium"), stage: "todo", age: 10 * MIN },
 ];
 
@@ -184,7 +204,7 @@ export function threads(now: number): Thread[] {
     branch: s.branch ?? (s.stage === "backlog" ? null : "main"),
     worktree: s.branch ? `/home/dev/.apex/worktrees/${s.project}/${s.branch.split("/")[1]}` : null,
     base: s.branch ? { type: "remote", name: "main" } : null,
-    stageModels: {}, reviewRounds: s.rounds ?? 0, plan: s.plan ?? null, research: s.research ?? null,
+    stageModels: {}, reviewRounds: s.rounds ?? 0, plan: s.plan ?? null, research: s.research ?? null, review: s.review ?? null,
     pr: prs[s.id] ?? null, createdAt: now - s.age - 5 * MIN, updatedAt: now - s.age,
   }));
 }
@@ -255,6 +275,10 @@ export function conversations(): Record<string, ItemBody[]> {
         call("c2", "command", "gh pr create --base main"),
       ]),
       agent("A revisão terminou sem pendências. Falta você olhar o PR e mesclar."),
+    ],
+    bancos: [
+      user("Conecta as contas dos clientes pelo Pluggy e sincroniza os extratos."),
+      agent("A revisão voltou a tarefa três vezes. Na última, ela disse que o código está certo, mas pediu um teste para o token expirado e a tradução da mensagem de erro."),
     ],
     notif: [user("Avisa o cliente quando o pedido sair para entrega.")],
   };

@@ -175,6 +175,13 @@ textarea.input { padding: 10px 12px; resize: vertical; }
 .dlg { width: 100%; max-width: 480px; box-sizing: border-box; padding: 28px; border-radius: 16px; background: var(--pane); border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, .22); display: flex; flex-direction: column; gap: 18px; outline: 0; }
 .dlg.wide { max-width: 560px; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 10px; }
+/* what a review said: its verdict, what is wrong, what is left for the user (board panel, conversation, approve dialog) */
+.rv-sec { display: flex; flex-direction: column; gap: 8px; }
+.rv-sec h3, .rv-sec p { margin: 0; }
+.rv-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; text-wrap: pretty; }
+.rv-body { display: flex; flex-direction: column; gap: 16px; }
+.rv-summary { margin: 0; text-wrap: pretty; }
+.rv-scroll { max-height: 40vh; }
 .sheet { width: 100%; max-width: 560px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); box-shadow: 0 24px 64px rgba(0, 0, 0, .22); display: flex; flex-direction: column; overflow: hidden; outline: 0; }
 .sheet-head { padding: 20px 16px 16px 28px; display: flex; align-items: flex-start; gap: 12px; }
 .sheet-body { flex: 1; min-height: 0; padding: 4px 28px 24px; display: flex; flex-direction: column; gap: 24px; }

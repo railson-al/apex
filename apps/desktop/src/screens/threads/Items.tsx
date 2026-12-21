@@ -22,6 +22,7 @@ function useThreadCtx(): ThreadContext {
 
 /** One conversation item. It reads its own content, so a text delta re-renders only the message it belongs to. */
 export const ItemView = memo(function ItemView({ id }: { id: ItemId }) {
+  const t = useT();
   const item = useItem(id);
   if (!item) return null;
   const body = item.body;
@@ -38,6 +39,8 @@ export const ItemView = memo(function ItemView({ id }: { id: ItemId }) {
       return <PermissionCard request={body.request} />;
     case "stage_start":
       return <StageStart stage={body.stage} selection={body.selection} />;
+    case "approved_anyway":
+      return <p className="perm-done cv"><span style={{ display: "inline-flex", color: "var(--mute)" }}><Icon name="check" size={16} /></span><span>{t("threads.review.approvedAnyway")}</span></p>;
     case "error":
       return <p className="msg-error cv"><Icon name="failed" size={16} />{body.message}</p>;
   }

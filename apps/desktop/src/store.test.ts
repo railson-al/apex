@@ -14,7 +14,7 @@ describe("store: snapshot and events", () => {
   it("loads the snapshot and applies thread, project and account events", async () => {
     const { store, emit } = await started();
     expect(store.status).toBe("ready");
-    expect(store.threads).toHaveLength(12);
+    expect(store.threads).toHaveLength(13);
     const pix = store.thread("pix") as Thread;
 
     const seen = vi.fn();
@@ -22,11 +22,11 @@ describe("store: snapshot and events", () => {
     emit({ type: "thread", thread: { ...pix, title: "Renamed" } });
     expect(store.thread("pix")?.title).toBe("Renamed");
     expect(seen).toHaveBeenCalledTimes(1);
-    expect(store.threads).toHaveLength(12);
+    expect(store.threads).toHaveLength(13);
 
     emit({ type: "thread_removed", thread_id: "pix" });
     expect(store.thread("pix")).toBeUndefined();
-    expect(store.threads).toHaveLength(11);
+    expect(store.threads).toHaveLength(12);
 
     const before = store.accounts.length;
     emit({ type: "account_removed", account_id: "cp" });
@@ -49,7 +49,7 @@ describe("store: snapshot and events", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(() => emit({ type: "from_the_future" } as never)).not.toThrow();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("unknown core event"), "from_the_future");
-    expect(store.threads).toHaveLength(12);
+    expect(store.threads).toHaveLength(13);
     warn.mockRestore();
   });
 
@@ -165,7 +165,7 @@ describe("store: reload", () => {
     emit({ type: "reload" });
     await reread;
     expect(store.settings.theme).toBe("dark");
-    expect(store.threads).toHaveLength(11);
+    expect(store.threads).toHaveLength(12);
     expect(store.item("pix-1")?.body).toEqual({ type: "agent", text: "after the gap" });
   });
 });

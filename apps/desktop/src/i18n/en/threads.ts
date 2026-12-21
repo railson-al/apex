@@ -67,6 +67,7 @@ export const threads = {
   "threads.plan.title": "Plan",
   "threads.plan.approve": "Approve plan",
   "threads.plan.change": "Request changes",
+  "threads.review.approvedAnyway": "You approved the task although the review did not.",
   "threads.permission.title": "Permission request",
   "threads.permission.allow": "Allow",
   "threads.permission.allowSession": "Allow in this conversation",

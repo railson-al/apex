@@ -3,6 +3,7 @@ import { api } from "../../api";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { DiffView } from "../../components/DiffView";
+import { ApproveAnywayDialog, ManualChecks, ReviewSummary } from "../../components/ReviewCard";
 import { Icon, type IconName } from "../../components/Icon";
 import { Select } from "../../components/Select";
 import { StatusIcon } from "../../components/StatusIcon";
@@ -11,7 +12,7 @@ import { useLocale, useT } from "../../i18n";
 import { useFormat } from "../../i18n/format";
 import { noteText } from "../../i18n/describe";
 import { nav } from "../../nav";
-import { canResume, isWorking } from "../../threadState";
+import { canResume, isWorking, reviewStopped } from "../../threadState";
 import { useAccounts, useBoard, useProjectBoards, useProjects } from "../../store";
 import { showToast } from "../../toast";
 import type { Account, CheckState, ChangedFile, FileDiff, Permission, PullRequest, Selection, Stage, Thread } from "../../types";
@@ -36,6 +37,7 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
   const projectBoards = useProjectBoards();
   const [text, setText] = useState("");
   const [returning, setReturning] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<PullRequest | null>(null);
@@ -43,6 +45,7 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
   const stage = thread.stage;
   const planVariant = stage === "planning" && thread.plan !== null && thread.note.type === "plan_ready";
   const needsResume = canResume(thread);
+  const stopped = reviewStopped(thread);
   // A returned task keeps its old PR, which lacks the new commits, until the new version is published: while it works (or waits for a slot), or when its publish failed or was stopped, merging would be wrong, so the status line wins.
   const prVariant = stage === "done" && thread.pr !== null && thread.pr.state !== "merged" && !needsResume && !isWorking(thread);
   const pr = fresh ?? thread.pr;
@@ -95,6 +98,7 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
   const reviewModel = modelName(accounts, thread.stageModels.review ?? cfg?.stages.review?.selection);
 
   return (
+    <>
     <Dialog variant="side" onClose={onClose} labelledBy="bd-task">
       <header className="sheet-head">
         <div className="col" style={{ flex: 1, minWidth: 0, gap: 4 }}>
@@ -152,6 +156,12 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
               </div>
             )}
             {keptPath !== null && <p>{t("board.panel.kept", { path: keptPath })}</p>}
+            {stopped && thread.review && (
+              <section className="rv-sec" aria-label={t("board.review.title")}>
+                <h3 className="h-sec">{t("board.review.title")}</h3>
+                <ReviewSummary review={thread.review} />
+              </section>
+            )}
             {!folderKept(thread) && (
               <div className="bd-field">
                 <span>{t("board.panel.stageLabel")}</span>
@@ -172,7 +182,10 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
           <Button disabled={busy} onClick={() => stop()}>{t("board.panel.stop")}</Button>
         )}
         {!planVariant && !prVariant && needsResume && (
-          <Button variant="solid" disabled={busy} onClick={() => act(() => api.resumeThread(id))}>{t("board.panel.resume")}</Button>
+          <Button variant={stopped ? undefined : "solid"} disabled={busy} onClick={() => act(() => api.resumeThread(id))}>{t("board.panel.resume")}</Button>
+        )}
+        {stopped && (
+          <Button variant="solid" disabled={busy} onClick={() => setApproving(true)}>{t("board.review.approveAnyway")}</Button>
         )}
         {planVariant && (
           <>
@@ -193,6 +206,8 @@ export function TaskPanel({ thread, onClose, onMove }: Props) {
         ))}
       </footer>
     </Dialog>
+    {approving && <ApproveAnywayDialog thread={thread} onClose={() => setApproving(false)} onDone={onClose} />}
+    </>
   );
 }
 
@@ -221,6 +236,8 @@ function PrBody({ thread, pr, reviewModel, returning, text, setText }: { thread:
           </div>
         )}
       </section>
+      {thread.review?.verdict === "approved_anyway" && <p className="rv-summary">{t("board.pr.approvedAnyway")}</p>}
+      {thread.review && <ManualChecks checks={thread.review.manualChecks} />}
       <section className="bd-sec">
         <div className="bd-total">
           <h3 className="h-sec">{t("board.pr.files", { count: pr.files.length })}</h3>

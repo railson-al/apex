@@ -48,7 +48,7 @@ describe("sidebar", () => {
   it("groups by project, hides backlog tasks and marks the open thread", async () => {
     await mount("pix");
     const side = screen.getByRole("complementary");
-    expect(within(side).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["loja-web4", "api-pagamentos4", "app-mobile2"]);
+    expect(within(side).getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["loja-web4", "api-pagamentos5", "app-mobile2"]);
     expect(within(side).queryByText("Exportar pedidos em CSV")).toBeNull();
     expect(within(side).getByRole("button", { name: /Checkout com Pix/ }).getAttribute("aria-current")).toBe("true");
   });
@@ -135,6 +135,27 @@ describe("conversation", () => {
     const approve = vi.spyOn(backend, "approvePlan");
     fireEvent.click(await screen.findByRole("button", { name: "Aprovar plano" }));
     expect(approve).toHaveBeenCalledWith("filtro");
+  });
+
+  it("a task Review stopped shows its card in the conversation, and approving it adds a line saying so", async () => {
+    const { backend } = await mount("bancos", { live: true });
+    const card = await screen.findByRole("region", { name: "A revisão não aprovou" });
+    expect(within(card).getByText("Falta um teste para a renovação do token expirado.")).toBeTruthy();
+    expect(within(card).getByRole("region", { name: "Para verificar à mão" })).toBeTruthy();
+    const approve = vi.spyOn(backend, "approveReview");
+    fireEvent.click(within(card).getByRole("button", { name: "Aprovar mesmo assim" }));
+    const ask = await screen.findByRole("dialog", { name: "Aprovar mesmo assim?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Aprovar e abrir o PR" }));
+    await waitFor(() => expect(approve).toHaveBeenCalledWith("bancos"));
+    expect(await screen.findByText("Você aprovou a tarefa, embora a revisão não tenha aprovado.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "A revisão não aprovou" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Aprovar mesmo assim?" })).toBeNull();
+  });
+
+  it("other tasks have no review card", async () => {
+    await mount("repasse");
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("region", { name: "A revisão não aprovou" })).toBeNull();
   });
 
   it("a plan change that fails keeps the text and stays a plan change", async () => {

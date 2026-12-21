@@ -41,7 +41,7 @@ const thread = async (id: string) => {
 describe("board columns", () => {
   it("shows the summary, the columns with counts and hints, and hides merged tasks", async () => {
     await open();
-    expect(screen.getByText("4 agentes trabalhando, 3 tarefas esperam você.")).toBeTruthy();
+    expect(screen.getByText("4 agentes trabalhando, 4 tarefas esperam você.")).toBeTruthy();
     expect(within(column("Backlog")).getByText("Não executa")).toBeTruthy();
     expect(within(column("To do")).getByText("2")).toBeTruthy();
     expect(screen.queryByText("Atualizar Next.js")).toBeNull();
@@ -188,6 +188,95 @@ describe("side panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mesclar na main" }));
     await waitFor(() => expect(merge).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(nav.get().taskId).toBeNull());
+  });
+
+  it("a task Review stopped shows what the review said and what is left to check by hand", async () => {
+    await open({ task: "bancos" });
+    const panel = screen.getByRole("dialog", { name: "Integração com bancos (Pluggy)" });
+    expect(within(panel).getByText("Parou após 3 voltas de revisão")).toBeTruthy();
+    expect(within(panel).getByText(/O código de sincronização está certo/)).toBeTruthy();
+    const points = within(panel).getByRole("region", { name: "Pontos em aberto" });
+    expect(within(points).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Falta um teste para a renovação do token expirado.",
+      "A tela de erro mostra a mensagem do provedor sem traduzir.",
+    ]);
+    const manual = within(panel).getByRole("region", { name: "Para verificar à mão" });
+    expect(within(manual).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(manual).getByText(/conta real do Pluggy/)).toBeTruthy();
+    // Both ways out are there: another round, or taking the task on.
+    expect(within(panel).getByRole("button", { name: "Retomar" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Aprovar mesmo assim" })).toBeTruthy();
+  });
+
+  it("Aprovar mesmo assim asks first, lists the open points and says a PR will open; Cancelar changes nothing", async () => {
+    await open({ task: "bancos" });
+    const approve = vi.spyOn(demo, "approveReview");
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar mesmo assim" }));
+    const ask = await screen.findByRole("dialog", { name: "Aprovar mesmo assim?" });
+    expect(within(ask).getByText(/devolveu esta tarefa 3 vezes e ainda não aprovou/)).toBeTruthy();
+    expect(within(ask).getByText(/um PR é aberto com os pontos em aberto da revisão listados nele/)).toBeTruthy();
+    expect(within(ask).getByText("Falta um teste para a renovação do token expirado.")).toBeTruthy();
+    expect(within(ask).getByText("A tela de erro mostra a mensagem do provedor sem traduzir.")).toBeTruthy();
+    expect(within(ask).getByText("O PR também vai listar as 3 verificações para fazer à mão.")).toBeTruthy();
+    expect(approve).not.toHaveBeenCalled();
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog", { name: "Aprovar mesmo assim?" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Integração com bancos (Pluggy)" })).toBeTruthy();
+    expect(approve).not.toHaveBeenCalled();
+    expect((await thread("bancos")).stage).toBe("review");
+  });
+
+  it("confirming approves once, closes the panel and the task moves to Done with its PR", async () => {
+    await open({ task: "bancos" });
+    const approve = vi.spyOn(demo, "approveReview");
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar mesmo assim" }));
+    const ask = await screen.findByRole("dialog", { name: "Aprovar mesmo assim?" });
+    const confirm = within(ask).getByRole("button", { name: "Aprovar e abrir o PR" });
+    fireEvent.click(confirm);
+    // A second click while it goes on does nothing.
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(nav.get().taskId).toBeNull());
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(approve).toHaveBeenCalledWith("bancos");
+    const task = await thread("bancos");
+    expect(task.stage).toBe("done");
+    expect(task.pr?.state).toBe("open");
+  });
+
+  it("a refusal stays in the dialog and the button works again", async () => {
+    await open({ task: "bancos" });
+    const approve = vi.spyOn(demo, "approveReview").mockRejectedValueOnce(new Error("o worktree tem mudanças sem commit"));
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar mesmo assim" }));
+    const ask = await screen.findByRole("dialog", { name: "Aprovar mesmo assim?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Aprovar e abrir o PR" }));
+    expect((await within(ask).findByRole("alert")).textContent).toBe("o worktree tem mudanças sem commit");
+    expect(nav.get().taskId).toBe("bancos");
+    fireEvent.click(within(ask).getByRole("button", { name: "Aprovar e abrir o PR" }));
+    await waitFor(() => expect(approve).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(nav.get().taskId).toBeNull());
+  });
+
+  it("no other state offers Aprovar mesmo assim", async () => {
+    await open({ task: "repasse" });
+    expect(screen.queryByRole("button", { name: "Aprovar mesmo assim" })).toBeNull();
+    cleanup();
+    demo.dispose();
+    await open({ task: "login" });
+    expect(screen.queryByRole("button", { name: "Aprovar mesmo assim" })).toBeNull();
+  });
+
+  it("PR: lists the manual checks of an approved review, and says when it was approved anyway", async () => {
+    await open({ task: "login" });
+    const manual = screen.getByRole("region", { name: "Para verificar à mão" });
+    expect(within(manual).getByText("Medir o tempo de abertura da tela em um aparelho Android antigo.")).toBeTruthy();
+    expect(screen.queryByText(/você aprovou mesmo assim/)).toBeNull();
+    cleanup();
+    demo.dispose();
+    await open({ task: "bancos" });
+    await act(async () => demo.approveReview("bancos"));
+    nav.setTask("bancos");
+    expect(await screen.findByText(/A revisão não aprovou este PR e você aprovou mesmo assim/)).toBeTruthy();
   });
 
   it("a failed task offers Retomar", async () => {
