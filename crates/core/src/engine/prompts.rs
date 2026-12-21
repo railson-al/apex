@@ -168,6 +168,20 @@ pub(crate) fn permission_answer_prompt(allowed: bool, what: &str) -> String {
     }
 }
 
+/// Several requests allowed at once, for a session that has to start again.
+pub(crate) fn permissions_allowed_prompt(what: &[String]) -> String {
+    match what {
+        [one] => permission_answer_prompt(true, one),
+        many => {
+            let list: Vec<String> = many.iter().map(|w| format!("- {w}")).collect();
+            format!(
+                "The user approved these actions:\n{}\nContinue with your work.",
+                list.join("\n")
+            )
+        }
+    }
+}
+
 /// Context for a session that cannot resume the old one: the conversation as plain text,
 /// the newest part when it is long.
 pub(crate) fn with_transcript(items: &[Item], text: &str) -> String {

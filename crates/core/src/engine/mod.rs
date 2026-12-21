@@ -24,6 +24,7 @@
 //!   channel. The channel holds 1024 events; a subscriber that falls behind gets `Lagged` and
 //!   must read the snapshot again, as after `Reload`.
 
+mod autoallow;
 mod board;
 mod project;
 mod prompts;

@@ -227,7 +227,10 @@ wire! {
     #[derive(Copy, Eq)]
     #[serde(rename_all = "snake_case")]
     pub enum Permission {
-        /// "Pergunta antes de editar", the default.
+        /// "Acesso total": the core answers every request that reaches it with Allow, except
+        /// the ones that push or talk to GitHub. The default of new threads and tasks.
+        Full,
+        /// "Pergunta antes de editar".
         Ask,
         /// "Edita sem perguntar". Valid for one thread, never a default.
         AutoEdit,
@@ -471,6 +474,8 @@ wire! {
         pub card_fields: Vec<CardField>,
         /// Paths typed by the user when a program is not found: claude, codex, git, gh.
         pub program_paths: BTreeMap<String, PathBuf>,
+        /// What new threads and board tasks start with. Saved threads keep their own.
+        pub default_permission: Permission,
     }
 
     #[derive(Copy, Eq)]
@@ -614,6 +619,7 @@ impl Default for Settings {
             group_by: GroupBy::Project,
             card_fields: Vec::new(),
             program_paths: BTreeMap::new(),
+            default_permission: Permission::Full,
         }
     }
 }

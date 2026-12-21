@@ -21,7 +21,7 @@ apex: run coding agents from the terminal
 
   apex accounts [add claude|codex NAME]
   apex projects [add PATH [--trust]]
-  apex run PROJECT \"prompt\" [--account A] [--model M] [--effort E] [--permission ask|auto|chat]
+  apex run PROJECT \"prompt\" [--account A] [--model M] [--effort E] [--permission full|ask|auto|chat]
   apex resume THREAD [\"text\"]
   apex threads
   apex task PROJECT \"title\" [\"description\"]
@@ -281,12 +281,14 @@ async fn program(engine: &Engine, name: &str, path: &str) -> Result<()> {
 
 // --------------------------------------------------------------- commands
 
+/// What the flag says. The terminal asks by default: the settings' default is for the app.
 fn permission(name: Option<&str>) -> Result<Permission> {
     Ok(match name {
         None | Some("ask") => Permission::Ask,
+        Some("full") => Permission::Full,
         Some("auto") => Permission::AutoEdit,
         Some("chat") => Permission::ChatOnly,
-        Some(other) => bail!("unknown permission {other}: use ask, auto or chat"),
+        Some(other) => bail!("unknown permission {other}: use full, ask, auto or chat"),
     })
 }
 
