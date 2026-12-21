@@ -139,7 +139,7 @@ Uma tarefa avança sozinha, mas para em dois pontos: a aprovação do plano e o 
 | Searching | Ler o projeto e a web | Resumo do que encontrou, com arquivos e links |
 | Planning | Só ler | Passos, arquivos que vão mudar e testes previstos |
 | Implementation | Editar e rodar comandos na cópia de trabalho | Commits e resultado dos testes |
-| Review | Ler e rodar testes | Aprovação ou lista de problemas |
+| Review | Ler e rodar testes | Aprovação ou lista de problemas, mais o que ela não conseguiu verificar e só o usuário pode (verificações manuais) |
 | Done | Nada; o núcleo faz push e abre o PR | Link do PR e verificações |
 
 ### Regras
@@ -147,7 +147,8 @@ Uma tarefa avança sozinha, mas para em dois pontos: a aprovação do plano e o 
 1. **Passagem entre etapas:** cada etapa começa uma sessão nova e recebe só o texto de saída das anteriores. É isso que permite trocar de provedor no meio.
 2. **Fila:** a ordem é a do To do. A tarefa entra quando há vaga na conta escolhida para Searching.
 3. **Limite atingido:** a tarefa usa a reserva da etapa, se a conta for permitida no projeto. Senão, espera.
-4. **Voltas:** depois de 3 idas e voltas entre Review e Implementation, a tarefa para e espera o usuário.
+4. **Voltas:** depois de 3 idas e voltas entre Review e Implementation, a tarefa para e espera o usuário, que pode pedir mais uma volta ou **aprovar mesmo assim**: o núcleo faz push e abre o PR como se o Review tivesse aprovado, com os pontos em aberto do último Review listados no PR.
+4a. **Veredito do Review:** só rejeita por problema real na mudança (bug, código que falta ou está errado, teste que dava para escrever e rodar no ambiente dele, teste que roda e falha, plano não seguido). O que depende de credenciais ou contas do usuário, de serviços externos reais, de um ambiente completo no ar, de navegador ou de rede bloqueada não é motivo para rejeitar: vai para a lista de verificações manuais, que aparece na tarefa e no PR (seção "To verify manually", com `- [ ]`), e o Review aprova se o código estiver certo. O Implementation nunca recebe essa lista.
 5. **Cópia de trabalho:** cada tarefa tem um worktree e uma branch `apex/<nome>`, criados ao sair do To do, a partir da branch padrão do `origin` (atualizada antes) ou da local, conforme as Configurações.
 6. **Merge:** quando o PR é mesclado, no app ou no GitHub, a tarefa sai do quadro e o worktree é removido. Mudança fora de commit impede a remoção e gera aviso.
 7. **Mover à mão:** pular etapas é permitido. Voltar descarta a saída das etapas seguintes, com confirmação.

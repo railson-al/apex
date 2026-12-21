@@ -93,7 +93,7 @@ set_account_slots(id, slots) | disconnect_account(id)
 create_thread(NewThread) -> Thread | send_message(thread_id, text) | stop_thread(id) | delete_thread(id)
 set_thread_selection(id, Selection) | set_thread_permission(id, Permission)
 answer_permission(thread_id, request_id, PermissionDecision)
-create_task(NewTask) -> Thread | move_task(id, Stage, position?) | approve_plan(id)
+create_task(NewTask) -> Thread | move_task(id, Stage, position?) | approve_plan(id) | approve_review(id)
 request_plan_change(id, text) | return_task(id, text?) | merge_pr(id) | resume_thread(id)
 open_thread(id?)   observa a pasta só da thread aberta
 git_status(id) | file_diff(id, path) | commit(id, message) | list_dir(id, path)
