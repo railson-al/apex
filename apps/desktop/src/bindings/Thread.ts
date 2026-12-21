@@ -6,6 +6,7 @@ import type { Permission } from "./Permission";
 import type { Plan } from "./Plan";
 import type { ProjectId } from "./ProjectId";
 import type { PullRequest } from "./PullRequest";
+import type { ReviewReport } from "./ReviewReport";
 import type { Selection } from "./Selection";
 import type { Stage } from "./Stage";
 import type { Status } from "./Status";
@@ -28,4 +29,9 @@ base: BaseRef | null,
 /**
  * Models chosen only for this task; other stages use the project's.
  */
-stageModels: { [key in AgentStage]?: Selection }, reviewRounds: number, plan: Plan | null, research: string | null, pr: PullRequest | null, createdAt: number, updatedAt: number, };
+stageModels: { [key in AgentStage]?: Selection }, reviewRounds: number, plan: Plan | null, research: string | null, 
+/**
+ * What the last Review said. Null before the first review and after the task went
+ * back to a stage before it. Threads saved before this existed load without it.
+ */
+review: ReviewReport | null, pr: PullRequest | null, createdAt: number, updatedAt: number, };

@@ -5,4 +5,4 @@ import type { Plan } from "./Plan";
 import type { Selection } from "./Selection";
 import type { ToolCall } from "./ToolCall";
 
-export type ItemBody = { "type": "user", text: string, } | { "type": "agent", text: string, } | { "type": "tools", calls: Array<ToolCall>, } | { "type": "plan", plan: Plan, } | { "type": "permission", request: PermissionRequest, } | { "type": "stage_start", stage: AgentStage, selection: Selection, } | { "type": "error", message: string, };
+export type ItemBody = { "type": "user", text: string, } | { "type": "agent", text: string, } | { "type": "tools", calls: Array<ToolCall>, } | { "type": "plan", plan: Plan, } | { "type": "permission", request: PermissionRequest, } | { "type": "stage_start", stage: AgentStage, selection: Selection, } | { "type": "approved_anyway" } | { "type": "error", message: string, };

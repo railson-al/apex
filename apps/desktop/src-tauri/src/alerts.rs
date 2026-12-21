@@ -97,6 +97,7 @@ mod tests {
             base: None,
             stage_models: BTreeMap::new(),
             review_rounds: 0,
+            review: None,
             plan: None,
             research: None,
             pr: None,

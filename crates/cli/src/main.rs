@@ -415,7 +415,7 @@ impl Printed {
                 }
                 None
             }
-            ItemBody::User { .. } | ItemBody::Plan { .. } => None,
+            ItemBody::User { .. } | ItemBody::Plan { .. } | ItemBody::ApprovedAnyway => None,
             ItemBody::StageStart { stage, .. } => {
                 if !quiet {
                     println!("\n== {stage:?}");

@@ -45,6 +45,7 @@ engine_commands! {
     create_task(task: NewTask) -> Thread;
     move_task(id: ThreadId, stage: Stage, position: Option<f64>) -> ();
     approve_plan(id: ThreadId) -> ();
+    approve_review(id: ThreadId) -> ();
     request_plan_change(id: ThreadId, text: String) -> ();
     return_task(id: ThreadId, text: Option<String>) -> ();
     merge_pr(id: ThreadId) -> ();

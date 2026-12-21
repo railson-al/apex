@@ -26,7 +26,11 @@ pub(crate) enum Mode {
 
 pub(crate) enum Step {
     Stage(AgentStage, Mode),
-    Publish,
+    /// Push and open the PR. `anyway`: the user took the task on although Review did not
+    /// approve it. What Review said then goes into the PR as open points.
+    Publish {
+        anyway: bool,
+    },
 }
 
 enum Flow {
@@ -219,6 +223,7 @@ impl Engine {
             base: None,
             stage_models: task.stage_models,
             review_rounds: 0,
+            review: None,
             plan: None,
             research: None,
             pr: None,
@@ -296,6 +301,55 @@ impl Engine {
             Step::Stage(AgentStage::Implementation, Mode::Fresh { feedback: None }),
         )
         .await
+    }
+
+    /// Review stopped the task after too many rounds, and the user takes it on as it is: the
+    /// branch is pushed and the PR opened as if Review had approved, with what Review still
+    /// held against the change listed in the PR as open points.
+    pub async fn approve_review(&self, id: ThreadId) -> Result<()> {
+        let inner = &self.inner;
+        // Under the gate a second click finds the task already publishing, and a stage that
+        // is still wrapping up finishes before the state is read.
+        let gate = inner.gate(&id)?;
+        let _order = gate.lock().await;
+        let (thread, _) = self.require_task(&id)?;
+        if !review_stopped(&thread) {
+            return Err(Error::Invalid(
+                "the review is not waiting for your decision".into(),
+            ));
+        }
+        let Some(wt) = thread.worktree.clone() else {
+            return Err(Error::Invalid("the task has no worktree to publish".into()));
+        };
+        if !tokio::fs::try_exists(&wt).await.unwrap_or(false) {
+            return Err(Error::WorktreeGone(wt));
+        }
+        // The pull request holds what was committed, which is what Review saw. Something
+        // changed since (the user, say) would be left out of it without a word.
+        if !git::tree_state(&wt).await?.is_clean() {
+            return Err(Error::Invalid(
+                "the worktree has uncommitted changes: commit or discard them first".into(),
+            ));
+        }
+        if thread.review.is_none() {
+            // A task stopped before reviews were kept as data: its text is all there is.
+            let summary = inner
+                .internal(&id)
+                .stages
+                .get(&AgentStage::Review)
+                .and_then(|r| r.output.clone())
+                .unwrap_or_default();
+            inner.mutate(&id, |t| {
+                t.review = Some(ReviewReport {
+                    verdict: ReviewVerdict::Rejected,
+                    summary,
+                    problems: Vec::new(),
+                    manual_checks: Vec::new(),
+                });
+            });
+        }
+        inner.add_item(&id, ItemBody::ApprovedAnyway).await?;
+        self.start_step(&id, Step::Publish { anyway: true }).await
     }
 
     pub async fn request_plan_change(&self, id: ThreadId, text: String) -> Result<()> {
@@ -426,7 +480,9 @@ impl Engine {
                     _ => false,
                 };
                 if publishing {
-                    self.start_step(&thread.id, Step::Publish).await
+                    // A task approved anyway publishes with its open points again.
+                    self.start_step(&thread.id, Step::Publish { anyway: false })
+                        .await
                 } else {
                     Err(Error::Invalid("there is nothing to resume".into()))
                 }
@@ -505,6 +561,8 @@ impl Engine {
                 if from.is_none_or(|f| f <= AgentStage::Implementation) {
                     t.review_rounds = 0;
                 }
+                // Review is the last stage, so every way back leaves it behind.
+                t.review = None;
             });
         }
         inner.mutate(&id, |t| {
@@ -607,6 +665,13 @@ pub(crate) fn message_step(thread: &Thread, text: &str) -> Result<Step> {
     }
 }
 
+/// Review sent the task back as often as the rules allow and it waits for the user.
+fn review_stopped(thread: &Thread) -> bool {
+    thread.stage == Some(Stage::Review)
+        && thread.status == Status::NeedsYou
+        && matches!(thread.note, Note::TooManyRounds { .. })
+}
+
 fn plan_waiting(thread: &Thread) -> bool {
     thread.stage == Some(Stage::Planning)
         && thread.status == Status::NeedsYou
@@ -621,7 +686,7 @@ pub(crate) async fn pipeline(mut cx: Ctx, first: Step) {
     loop {
         let flow = match step {
             Step::Stage(stage, mode) => run_stage(&mut cx, stage, mode).await,
-            Step::Publish => publish(&mut cx).await,
+            Step::Publish { anyway } => publish(&mut cx, anyway).await,
         };
         // A stop sent while git was committing (which is let finish) takes effect before
         // the next stage starts. What the user wrote stays queued for that stage.
@@ -736,6 +801,7 @@ fn stage_text(parsed: &Parsed) -> String {
             approved,
             problems,
             summary,
+            ..
         } => {
             let verdict = if *approved {
                 "Approved."
@@ -1221,10 +1287,27 @@ async fn finish_stage(
         Parsed::Review {
             approved,
             problems,
+            manual_checks,
             summary,
         } => {
+            let verdict = if approved {
+                ReviewVerdict::Approved
+            } else {
+                ReviewVerdict::Rejected
+            };
+            inner.mutate(tid, |t| {
+                t.review = Some(ReviewReport {
+                    verdict,
+                    summary: summary.clone(),
+                    problems: problems.clone(),
+                    manual_checks,
+                });
+            });
+            // A rejection saves with its new status; an approval goes on to publish, which
+            // may take a while: the verdict is on disk before that.
+            let _ = inner.save(tid).await;
             if approved {
-                return Flow::Next(Step::Publish);
+                return Flow::Next(Step::Publish { anyway: false });
             }
             let max = board.map_or(3, |b| b.max_rounds);
             let rounds = thread.review_rounds;
@@ -1258,7 +1341,7 @@ async fn finish_stage(
 
 /// Pushes the branch and opens the PR, or updates the one that exists. A failure leaves
 /// the task in Done with the reason; resuming it tries again.
-async fn publish(cx: &mut Ctx) -> Flow {
+async fn publish(cx: &mut Ctx, anyway: bool) -> Flow {
     let inner = cx.inner.clone();
     let tid = cx.tid.clone();
     let Some(thread) = inner.thread(&tid) else {
@@ -1275,9 +1358,15 @@ async fn publish(cx: &mut Ctx) -> Flow {
         t.stage = Some(Stage::Done);
         t.status = Status::Running;
         t.note = Note::Working { activity: None };
+        if anyway && let Some(review) = t.review.as_mut() {
+            review.verdict = ReviewVerdict::ApprovedAnyway;
+        }
     });
     inner.set_busy(&tid, true);
     let _ = inner.save(&tid).await;
+    // What the PR says about the review: read after the verdict above, and kept by the task,
+    // so publishing again after a failure says the same.
+    let report = inner.thread(&tid).and_then(|t| t.review);
     // Stop and close cut the push or the PR short: dropping the future kills git or gh with
     // all it started. What the user writes meanwhile waits for the end.
     let mut work = Box::pin(async {
@@ -1304,6 +1393,7 @@ async fn publish(cx: &mut Ctx) -> Flow {
                     thread.plan.as_ref(),
                     &out(AgentStage::Implementation),
                     &out(AgentStage::Review),
+                    report.as_ref(),
                 );
                 let draft = inner.board_for(&project.id).is_some_and(|b| b.draft_pr);
                 git::create_pr(gh.as_deref(), &wt, &thread.title, &body, &base, draft).await?

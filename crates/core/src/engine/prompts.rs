@@ -7,11 +7,14 @@
 
 use serde::Deserialize;
 
-use crate::model::{AgentStage, Item, ItemBody, Plan};
+use crate::model::{AgentStage, Item, ItemBody, Plan, ReviewReport, ReviewVerdict};
 
 const MAX_BLOCK: usize = 256 * 1024;
 const MAX_LIST: usize = 200;
 const MAX_TEXT: usize = 20_000;
+/// Manual checks are one-line items for a checklist: few and short, or nobody reads them.
+const MAX_CHECKS: usize = 20;
+const MAX_CHECK_CHARS: usize = 400;
 const TITLE_CHARS: usize = 48;
 const TRANSCRIPT_CHARS: usize = 16_000;
 
@@ -62,8 +65,26 @@ const IMPLEMENTATION_SHAPE: &str = r#"```json
 {"summary": "what you did", "commitMessage": "feat(scope): a Conventional Commit message", "tests": ["what you ran and the result"]}
 ```"#;
 const REVIEW_SHAPE: &str = r#"```json
-{"approved": true, "problems": [], "summary": "your verdict in a few lines"}
+{"approved": true, "problems": [], "manual_checks": [], "summary": "your verdict in a few lines"}
 ```"#;
+
+/// What a review may and may not hold against the change. The sandbox the review runs in is
+/// not the user's machine, so what only the user can check goes to the user, not back to
+/// Implementation, which would loop for ever.
+const REVIEW_SCOPE: &str = "Judge the code, and the tests that can run in this environment. \
+Anything that needs the user's credentials or accounts, a real external service, a running full \
+environment, a browser, or network access that this environment blocks is NOT a reason to reject \
+the change: it cannot be checked from here, and sending the change back would not fix it. List \
+each such check in \"manual_checks\", one short line saying what the user should do, and approve \
+if the code is right. Reject only for real problems in the change: bugs, missing or wrong code, \
+tests that could have been written and run here but were not, tests that can run here and fail, \
+or a plan that was not followed. Put each of those in \"problems\". The user does the manual \
+checks by hand: they are never sent back to the agent that writes the code.";
+
+/// Said to Implementation when it has a review to answer.
+const REVIEW_FEEDBACK_SCOPE: &str = "Answer the problems of the review, and only those. Do not try \
+to check what needs the user's credentials, accounts, real external services or a full \
+environment: the user does that by hand.";
 
 pub(crate) fn stage_prompt(stage: AgentStage, input: &StageInput<'_>) -> String {
     let mut out = String::new();
@@ -103,20 +124,26 @@ pub(crate) fn stage_prompt(stage: AgentStage, input: &StageInput<'_>) -> String 
              message with exactly one fenced json block of this shape, and nothing after it:\n\
              {PLAN_SHAPE}\n"
         )),
-        AgentStage::Implementation => out.push_str(&format!(
-            "Carry out the plan in the working directory: edit files and run commands, and \
-             run the tests that apply. Do not commit and do not push: the application commits \
-             for you. End your last message with exactly one fenced json block of this \
-             shape, and nothing after it:\n{IMPLEMENTATION_SHAPE}\n"
-        )),
+        AgentStage::Implementation => {
+            out.push_str(&format!(
+                "Carry out the plan in the working directory: edit files and run commands, and \
+                 run the tests that apply. Do not commit and do not push: the application \
+                 commits for you. End your last message with exactly one fenced json block of \
+                 this shape, and nothing after it:\n{IMPLEMENTATION_SHAPE}\n"
+            ));
+            if input.review.is_some() {
+                out.push_str(&format!("\n{REVIEW_FEEDBACK_SCOPE}\n"));
+            }
+        }
         AgentStage::Review => {
             let base = input.merge_base.unwrap_or("the default branch");
             out.push_str(&format!(
                 "Review the change made for this task. See it with `git diff {base}..HEAD` \
                  (and `git log {base}..HEAD`). Ignore uncommitted files. You may run the \
                  tests, but do not change any file. Approve only if the change does what the \
-                 task asks and is correct. End your last message with exactly one fenced json \
-                 block of this shape, and nothing after it:\n{REVIEW_SHAPE}\n"
+                 task asks and is correct.\n\n{REVIEW_SCOPE}\n\nEnd your last message with \
+                 exactly one fenced json block of this shape, and nothing after it:\n\
+                 {REVIEW_SHAPE}\n"
             ));
         }
     }
@@ -239,7 +266,15 @@ pub(crate) fn plan_text(plan: &Plan) -> String {
     )
 }
 
-pub(crate) fn pr_body(plan: Option<&Plan>, summary: &str, review: &str) -> String {
+/// The text of a pull request. `report` is the last review: when the user approved the task
+/// although it was not approved, the review's points are listed as still open, and whatever
+/// the review could not verify is a checklist for whoever merges.
+pub(crate) fn pr_body(
+    plan: Option<&Plan>,
+    summary: &str,
+    review: &str,
+    report: Option<&ReviewReport>,
+) -> String {
     let mut out = String::new();
     if let Some(plan) = plan {
         out.push_str("## Plan\n\n");
@@ -251,9 +286,40 @@ pub(crate) fn pr_body(plan: Option<&Plan>, summary: &str, review: &str) -> Strin
         out.push_str(summary.trim());
         out.push_str("\n\n");
     }
-    if !review.trim().is_empty() {
-        out.push_str("## Review\n\n");
-        out.push_str(review.trim());
+    match report {
+        Some(r) if r.verdict == ReviewVerdict::ApprovedAnyway => {
+            out.push_str("## Review not approved: open points\n\n");
+            out.push_str(
+                "The automated review did not approve this change. It was approved anyway by \
+                 the user, so these points may still be open.\n\n",
+            );
+            if !r.summary.trim().is_empty() {
+                out.push_str(r.summary.trim());
+                out.push_str("\n\n");
+            }
+            for problem in &r.problems {
+                out.push_str(&format!("- {}\n", problem.trim()));
+            }
+            if !r.problems.is_empty() {
+                out.push('\n');
+            }
+        }
+        _ if !review.trim().is_empty() => {
+            out.push_str("## Review\n\n");
+            out.push_str(review.trim());
+            out.push_str("\n\n");
+        }
+        _ => {}
+    }
+    if let Some(r) = report.filter(|r| !r.manual_checks.is_empty()) {
+        out.push_str("## To verify manually\n\n");
+        out.push_str("The review could not check these from its environment:\n\n");
+        for check in &r.manual_checks {
+            out.push_str(&format!("- [ ] {check}\n"));
+        }
+    }
+    out.truncate(out.trim_end().len());
+    if !out.is_empty() {
         out.push('\n');
     }
     out
@@ -273,6 +339,7 @@ pub(crate) enum Parsed {
     Review {
         approved: bool,
         problems: Vec<String>,
+        manual_checks: Vec<String>,
         summary: String,
     },
 }
@@ -307,8 +374,44 @@ struct ReviewOut {
     approved: bool,
     #[serde(default)]
     problems: Vec<String>,
+    /// Older outputs, and agents that have nothing to list, leave it out.
+    #[serde(default, alias = "manualChecks")]
+    manual_checks: Vec<String>,
     #[serde(default)]
     summary: String,
+}
+
+/// Manual checks come from an agent and end up in a checklist in a pull request: each is one
+/// line of plain text (no control characters, so it cannot start a new list item or heading),
+/// empty and repeated ones go, and the list and each line are cut to a size a person reads.
+fn clean_checks(raw: Vec<String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in raw {
+        let line: String = item
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect::<String>()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        if line.is_empty() {
+            continue;
+        }
+        let line = if line.chars().count() > MAX_CHECK_CHARS {
+            let mut cut: String = line.chars().take(MAX_CHECK_CHARS).collect();
+            cut.push('…');
+            cut
+        } else {
+            line
+        };
+        if !out.contains(&line) {
+            out.push(line);
+        }
+        if out.len() == MAX_CHECKS {
+            break;
+        }
+    }
+    out
 }
 
 /// The last fenced `json` block: its content and the byte range it covers with the fences.
@@ -383,6 +486,7 @@ pub(crate) fn parse(stage: AgentStage, text: &str) -> Result<Output, String> {
             Parsed::Review {
                 approved: p.approved,
                 problems: p.problems,
+                manual_checks: clean_checks(p.manual_checks),
                 summary: p.summary,
             }
         }
@@ -477,5 +581,184 @@ mod tests {
         let text = with_transcript(&items, "next");
         assert!(text.contains("recent answer") && text.ends_with("next"));
         assert!(!text.contains(&"a".repeat(100)));
+    }
+
+    fn input<'a>() -> StageInput<'a> {
+        StageInput {
+            title: "t",
+            description: "",
+            research: None,
+            plan: None,
+            implementation: None,
+            review: None,
+            previous: None,
+            feedback: None,
+            round: 1,
+            merge_base: Some("abc"),
+        }
+    }
+
+    fn review_json(extra: &str) -> String {
+        format!("```json\n{{\"approved\":true,\"problems\":[],\"summary\":\"ok\"{extra}}}\n```")
+    }
+
+    fn manual_checks_of(text: &str) -> Vec<String> {
+        match parse(AgentStage::Review, text).unwrap().parsed {
+            Parsed::Review { manual_checks, .. } => manual_checks,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_review_prompt_keeps_what_only_the_user_can_check_out_of_the_verdict() {
+        let prompt = stage_prompt(AgentStage::Review, &input());
+        // What cannot be verified here is not a reason to reject, it goes to the user...
+        for needle in [
+            "NOT a reason to reject",
+            "credentials",
+            "real external service",
+            "running full environment",
+            "browser",
+            "network access",
+            "manual_checks",
+            "approve if the code is right",
+        ] {
+            assert!(prompt.contains(needle), "{needle}: {prompt}");
+        }
+        // ...and a real problem still is one.
+        for needle in [
+            "bugs",
+            "tests that could have been written and run here",
+            "tests that can run here and fail",
+            "plan that was not followed",
+        ] {
+            assert!(prompt.contains(needle), "{needle}: {prompt}");
+        }
+        // The rest of the prompt is as it was, and the answer shape lists the new field.
+        assert!(prompt.contains("git diff abc..HEAD"));
+        assert!(prompt.contains("do not change any file"));
+        assert!(prompt.contains("\"manual_checks\": []"));
+        assert!(continue_prompt(AgentStage::Review, "x").contains("manual_checks"));
+        // No other stage hears about it.
+        assert!(!stage_prompt(AgentStage::Planning, &input()).contains("manual_checks"));
+    }
+
+    #[test]
+    fn implementation_is_not_asked_to_do_the_manual_checks() {
+        let plain = stage_prompt(AgentStage::Implementation, &input());
+        assert!(!plain.contains("by hand"));
+        let with_review = StageInput {
+            review: Some("Not approved.\nProblems:\n- add a newline"),
+            ..input()
+        };
+        let prompt = stage_prompt(AgentStage::Implementation, &with_review);
+        assert!(prompt.contains("add a newline"));
+        assert!(prompt.contains("Do not try to check what needs the user's credentials"));
+        assert!(prompt.contains("the user does that by hand"));
+    }
+
+    #[test]
+    fn manual_checks_are_optional_and_old_outputs_still_parse() {
+        assert!(manual_checks_of(&review_json("")).is_empty());
+        let checks = manual_checks_of(&review_json(r#","manual_checks":["run the real one"]"#));
+        assert_eq!(checks, ["run the real one"]);
+        // The camelCase spelling the other fields use is understood too.
+        let checks = manual_checks_of(&review_json(r#","manualChecks":["in a browser"]"#));
+        assert_eq!(checks, ["in a browser"]);
+        let bad = review_json(r#","manual_checks":"not a list""#);
+        assert!(parse(AgentStage::Review, &bad).is_err());
+    }
+
+    #[test]
+    fn manual_checks_are_cleaned_and_bounded() {
+        let many: Vec<String> = (0..MAX_CHECKS + 30)
+            .map(|n| format!("\"check {n}\""))
+            .collect();
+        let text = review_json(&format!(r#","manual_checks":[{}]"#, many.join(",")));
+        let checks = manual_checks_of(&text);
+        assert_eq!(checks.len(), MAX_CHECKS);
+        assert_eq!(checks.first().map(String::as_str), Some("check 0"));
+
+        let long = "é".repeat(MAX_CHECK_CHARS + 50);
+        let text = review_json(&format!(
+            r#","manual_checks":["  a\n\n## heading\u0007\u001b[31m\ttab ","", "   ", "dup", "dup", "{long}"]"#
+        ));
+        let checks = manual_checks_of(&text);
+        // One line each: a newline cannot start a heading or a list item in the PR.
+        assert_eq!(checks[0], "a ## heading [31m tab");
+        assert!(checks.iter().all(|c| !c.chars().any(char::is_control)));
+        assert_eq!(checks[1], "dup");
+        assert_eq!(checks.len(), 3);
+        assert_eq!(checks[2].chars().count(), MAX_CHECK_CHARS + 1);
+        assert!(checks[2].ends_with('…'));
+    }
+
+    fn report(verdict: ReviewVerdict, problems: &[&str], checks: &[&str]) -> ReviewReport {
+        ReviewReport {
+            verdict,
+            summary: "Wrong in two places.".into(),
+            problems: problems.iter().map(|s| (*s).to_owned()).collect(),
+            manual_checks: checks.iter().map(|s| (*s).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn the_pr_body_lists_the_manual_checks_as_a_checklist() {
+        let r = report(
+            ReviewVerdict::Approved,
+            &[],
+            &["Run it against the real account", "Open it in a browser"],
+        );
+        let body = pr_body(None, "Did it.", "Approved.\nlooks good", Some(&r));
+        assert!(
+            body.contains("## Review\n\nApproved.\nlooks good\n"),
+            "{body}"
+        );
+        assert!(
+            body.ends_with(
+                "## To verify manually\n\nThe review could not check these from its environment:\n\n\
+                 - [ ] Run it against the real account\n- [ ] Open it in a browser\n"
+            ),
+            "{body}"
+        );
+        assert!(!body.contains("open points"));
+        // Nothing to check by hand: no section.
+        let none = report(ReviewVerdict::Approved, &[], &[]);
+        let body = pr_body(None, "Did it.", "Approved.", Some(&none));
+        assert!(!body.contains("manually"), "{body}");
+        assert_eq!(
+            pr_body(None, "Did it.", "Approved.", None),
+            "## Summary\n\nDid it.\n\n## Review\n\nApproved.\n"
+        );
+        assert_eq!(pr_body(None, "", "", None), "");
+    }
+
+    #[test]
+    fn a_pr_approved_anyway_says_what_stays_open() {
+        let r = report(
+            ReviewVerdict::ApprovedAnyway,
+            &["no test for the retry", "wrong status code"],
+            &["Try the real login"],
+        );
+        let body = pr_body(
+            None,
+            "Did it.",
+            "Not approved.\nWrong in two places.",
+            Some(&r),
+        );
+        assert!(
+            body.contains("## Review not approved: open points\n\n"),
+            "{body}"
+        );
+        assert!(body.contains("approved anyway by the user"), "{body}");
+        assert!(
+            body.contains("Wrong in two places.\n\n- no test for the retry\n- wrong status code\n"),
+            "{body}"
+        );
+        assert!(body.contains("## To verify manually"), "{body}");
+        assert!(body.contains("- [ ] Try the real login"), "{body}");
+        // The review text is not printed twice.
+        assert!(!body.contains("## Review\n"), "{body}");
+        assert_eq!(body.matches("Wrong in two places.").count(), 1, "{body}");
     }
 }

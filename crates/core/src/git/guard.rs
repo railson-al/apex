@@ -222,6 +222,11 @@ pub async fn tree_state(dir: &Path) -> Result<TreeState> {
 }
 
 impl TreeState {
+    /// No tracked file differs from HEAD, staged or not.
+    pub fn is_clean(&self) -> bool {
+        self.files.is_empty()
+    }
+
     /// What changed between this snapshot (the earlier one) and `later`.
     pub fn changes_to(&self, later: &Self) -> TreeChange {
         let head = (self.head != later.head).then(|| (self.head.clone(), later.head.clone()));

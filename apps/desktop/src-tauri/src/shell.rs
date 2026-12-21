@@ -131,6 +131,7 @@ pub fn run() {
             commands::create_task,
             commands::move_task,
             commands::approve_plan,
+            commands::approve_review,
             commands::request_plan_change,
             commands::return_task,
             commands::merge_pr,

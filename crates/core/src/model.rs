@@ -316,6 +316,10 @@ wire! {
         pub review_rounds: u32,
         pub plan: Option<Plan>,
         pub research: Option<String>,
+        /// What the last Review said. Null before the first review and after the task went
+        /// back to a stage before it. Threads saved before this existed load without it.
+        #[serde(default)]
+        pub review: Option<ReviewReport>,
         pub pr: Option<PullRequest>,
         #[cfg_attr(test, ts(type = "number"))]
         pub created_at: Millis,
@@ -328,6 +332,28 @@ wire! {
         pub steps: Vec<String>,
         pub files: Vec<String>,
         pub tests: Vec<String>,
+    }
+
+    /// The verdict of a Review, kept apart from the text the next stage reads: the manual
+    /// checks are for the user and never go to an agent.
+    #[serde(rename_all = "camelCase")]
+    pub struct ReviewReport {
+        pub verdict: ReviewVerdict,
+        pub summary: String,
+        /// What is wrong with the change; empty when it was approved.
+        pub problems: Vec<String>,
+        /// What the review could not verify in its sandbox and only the user can check
+        /// (their credentials, real services, a full environment). Never a reason to reject.
+        pub manual_checks: Vec<String>,
+    }
+
+    #[derive(Copy, Eq)]
+    #[serde(rename_all = "snake_case")]
+    pub enum ReviewVerdict {
+        Approved,
+        Rejected,
+        /// Rejected, and the user took the task on after too many rounds.
+        ApprovedAnyway,
     }
 
     // ----------------------------------------------------- conversation items
@@ -354,6 +380,8 @@ wire! {
         Permission { request: PermissionRequest },
         /// A new stage started in a new session.
         StageStart { stage: AgentStage, selection: Selection },
+        /// The user took the task on although Review did not approve it.
+        ApprovedAnyway,
         Error { message: String },
     }
 

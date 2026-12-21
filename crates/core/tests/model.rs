@@ -273,6 +273,7 @@ fn a_thread_saved_before_the_base_was_recorded_still_loads() {
         }),
         stage_models: Default::default(),
         review_rounds: 0,
+        review: None,
         plan: None,
         research: None,
         pr: None,

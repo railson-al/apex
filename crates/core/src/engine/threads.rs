@@ -239,6 +239,7 @@ impl Engine {
             base: made.map(|m| m.base.clone()),
             stage_models: Default::default(),
             review_rounds: 0,
+            review: None,
             plan: None,
             research: None,
             pr: None,
