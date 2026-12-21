@@ -141,4 +141,5 @@ export const common = {
 
   "diff.truncated": "This change is too long, showing only the start.",
   "diff.binary": "Binary file.",
+  "diff.empty": "No changes in this file.",
 } satisfies Record<string, Msg>;

@@ -141,4 +141,5 @@ export const common: Record<keyof typeof en, Msg> = {
 
   "diff.truncated": "Mudança longa demais, mostrando só o começo.",
   "diff.binary": "Arquivo binário.",
+  "diff.empty": "Nenhuma mudança neste arquivo.",
 };

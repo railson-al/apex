@@ -1,12 +1,12 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { api } from "../../api";
-import { DiffView } from "../../components/DiffView";
+import { FileDiff } from "../../components/FileDiff";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useT } from "../../i18n";
 import { useThread } from "../../store";
 import { reportError } from "../../toast";
-import type { FileDiff, ThreadId } from "../../types";
+import type { ThreadId } from "../../types";
 import { useRemote } from "./useRemote";
 
 const split = (path: string) => {
@@ -19,22 +19,12 @@ export function GitTab({ threadId }: { threadId: ThreadId }) {
   const thread = useThread(threadId);
   const [status, reload] = useRemote(threadId, api.gitStatus, { files: true });
   const [picked, setPicked] = useState<string | null>(null);
-  const [diff, setDiff] = useState<FileDiff | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const files = status?.files ?? [];
   const selected = files.find((f) => f.path === picked) ?? files[0];
   const selectedPath = selected?.path;
   const signature = selected ? `${selected.added}/${selected.removed}` : "";
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the counts change when the file does
-  useEffect(() => {
-    setDiff(null);
-    if (!selectedPath) return;
-    let stale = false;
-    api.fileDiff(threadId, selectedPath).then((d) => { if (!stale) setDiff(d); }, reportError);
-    return () => { stale = true; };
-  }, [threadId, selectedPath, signature]);
 
   const commit = (e: FormEvent) => {
     e.preventDefault();
@@ -70,7 +60,7 @@ export function GitTab({ threadId }: { threadId: ThreadId }) {
           {selected && (
             <div className="git-diff">
               <div className="git-diff-head">{split(selected.path).name}</div>
-              {diff?.binary ? <p className="diff-note">{t("diff.binary")}</p> : diff && <DiffView lines={diff.lines} truncated={diff.truncated} />}
+              <FileDiff threadId={threadId} path={selected.path} refreshKey={signature} />
             </div>
           )}
           <form className="git-commit" onSubmit={commit}>
