@@ -35,6 +35,7 @@ const type = (text: string) => fireEvent.change(box(), { target: { value: text }
 const item = (threadId: string, seq: number, body: ItemBody): Item => ({ id: `${threadId}-${seq}`, threadId, seq, createdAt: seq, body });
 
 beforeEach(() => {
+  localStorage.clear();
   nav.openThreads();
 });
 afterEach(() => {
@@ -362,5 +363,44 @@ describe("right panel", () => {
     expect(await screen.findByText("Carrega a lista de países só quando precisa")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Revisar mudanças" }));
     expect(nav.get()).toMatchObject({ screen: "board", taskId: "login" });
+  });
+});
+
+describe("side columns", () => {
+  it("hides and brings back the sidebar from its button, from the header and with Ctrl+B, and remembers it", async () => {
+    await mount("pix");
+    const side = () => document.querySelector<HTMLElement>("[data-column='threads.sidebar']") as HTMLElement;
+    expect(screen.queryByRole("button", { name: /Mostrar barra lateral/ })).toBeNull();
+    fireEvent.click(within(side()).getByRole("button", { name: /Ocultar barra lateral/ }));
+    expect(side().hidden).toBe(true);
+    expect(JSON.parse(localStorage.getItem("apex.column.threads.sidebar") ?? "null")).toMatchObject({ collapsed: true });
+    const show = screen.getByRole("button", { name: /Mostrar barra lateral/ });
+    expect(within(screen.getByRole("banner")).getByRole("button", { name: /Mostrar barra lateral/ })).toBe(show); // in the content header
+    fireEvent.click(show);
+    expect(side().hidden).toBe(false);
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(side().hidden).toBe(true);
+    cleanup();
+    await mount("pix"); // a new session
+    expect(side().hidden).toBe(true);
+  });
+
+  it("the right panel has one way to close, and its restore button is in the header", async () => {
+    await mount("pix");
+    const panel = () => document.querySelector<HTMLElement>("[data-column='threads.panel']") as HTMLElement;
+    expect(screen.getAllByRole("button", { name: "Ocultar painel lateral" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar painel lateral" }));
+    expect(panel().hidden).toBe(true);
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Mostrar painel lateral" }));
+    expect(panel().hidden).toBe(false);
+    expect(within(panel()).getByRole("separator", { name: "Redimensionar painel lateral" }).getAttribute("aria-valuenow")).toBe("368");
+  });
+
+  it("the sidebar is resized with the keyboard", async () => {
+    await mount("pix");
+    const handle = screen.getByRole("separator", { name: "Redimensionar barra lateral" });
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(handle.getAttribute("aria-valuenow")).toBe("304");
+    expect((handle.parentElement as HTMLElement).style.getPropertyValue("--column-w")).toBe("304px");
   });
 });

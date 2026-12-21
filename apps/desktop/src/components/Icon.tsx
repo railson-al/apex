@@ -29,6 +29,8 @@ export const ICONS = {
   attach: "M19 11l-7.5 7.5a4 4 0 0 1-6-6L13 5a2.7 2.7 0 0 1 4 4l-7.5 7.5a1.3 1.3 0 0 1-2-2L14 8",
   send: "M12 19V5M6 11l6-6 6 6",
   stop: "M8 8h8v8H8z",
+  panelLeft: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9.5 4v16",
+  panelRight: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14.5 4v16",
   // status icons
   running: "M21 12a9 9 0 1 1-6.2-8.56",
   needsYou: `${CIRC}M12 8v4.5M12 16h.01`,

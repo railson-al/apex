@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
+import { ColumnButton, SideColumn, shortcutLabel, useColumnShortcut, useSideColumn } from "../../components/SideColumn";
 import { DRAG, WindowControls } from "../../components/WindowControls";
 import { demoParams } from "../../demoParams";
 import { useT } from "../../i18n";
@@ -69,12 +70,18 @@ function ThreadPane({ thread }: { thread: Thread }) {
   );
 }
 
+// The chat column keeps 440px (see .chat-wrap), the frame of the main area takes 10 more.
+const CENTRAL = 450;
+
 export function ThreadsScreen() {
   const t = useT();
   const threads = useThreads();
   const projects = useProjects();
   const settings = useSettings();
   const { threadId } = useNav();
+  const side = useSideColumn("threads.sidebar", { name: "sidebar", side: "left", default: 288, min: 220, max: 480, reserve: CENTRAL });
+  const panel = useSideColumn("threads.panel", { name: "panel", side: "right", default: 368, min: 300, max: 720, reserve: CENTRAL });
+  useColumnShortcut(side);
   const [viewOpen, setViewOpen] = useState(demoParams.view);
   const [tab, setTab] = useState<PanelTab>(demoParams.panel);
   // A new thread being written. It only counts while the thread that was open then is still the one selected.
@@ -99,21 +106,27 @@ export function ThreadsScreen() {
 
   return (
     <>
-      <Sidebar
-        groups={groups}
-        currentId={drafting ? null : selectedId}
-        viewOpen={viewOpen}
-        onView={setViewOpen}
-        onOpen={(id) => {
-          setDraft(null);
-          nav.openThread(id);
-        }}
-        onNew={startNew}
-      />
+      <SideColumn column={side}>
+        <Sidebar
+          column={side}
+          groups={groups}
+          currentId={drafting ? null : selectedId}
+          viewOpen={viewOpen}
+          onView={setViewOpen}
+          onOpen={(id) => {
+            setDraft(null);
+            nav.openThread(id);
+          }}
+          onNew={startNew}
+        />
+      </SideColumn>
       <main className="main">
         <header className="top" {...DRAG}>
+          {side.collapsed && <WindowControls side="left" />}
+          <ColumnButton column={side} action="show" shortcut={shortcutLabel()} />
           <h1 {...DRAG}>{current ? current.title : t("threads.new")}</h1>
           <span className="ctx" {...DRAG}>{context}</span>
+          {current && <ColumnButton column={panel} action="show" />}
           <WindowControls side="right" />
         </header>
         <div className="split">
@@ -131,7 +144,11 @@ export function ThreadsScreen() {
               />
             )}
           </section>
-          {current && <Panel key={current.id} threadId={current.id} tab={tab} onTab={setTab} />}
+          {current && (
+            <SideColumn column={panel}>
+              <Panel key={current.id} column={panel} threadId={current.id} tab={tab} onTab={setTab} />
+            </SideColumn>
+          )}
         </div>
       </main>
     </>

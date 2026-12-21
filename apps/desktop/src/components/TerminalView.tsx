@@ -66,12 +66,19 @@ export default function TerminalView({ threadId }: { threadId: ThreadId }) {
       if (early) early.push({ id: e.terminal_id, data: e.data });
       else if (e.terminal_id === id) term.write(e.data);
     });
+    // What the shell was last told, so a drag of the column sends only the grids that differ.
+    const size = () => `${term.cols}x${term.rows}`;
+    let sent = size();
     void api.terminalOpen(threadId, term.cols, term.rows).then((opened) => {
       if (closed) {
         void api.terminalClose(opened).catch(reportError);
         return;
       }
       id = opened;
+      if (size() !== sent) {
+        sent = size();
+        void api.terminalResize(opened, term.cols, term.rows).catch(reportError); // resized while it was opening
+      }
       for (const chunk of early ?? []) if (chunk.id === opened) term.write(chunk.data);
       early = null;
       if (closedEarly.has(opened)) {
@@ -82,9 +89,12 @@ export default function TerminalView({ threadId }: { threadId: ThreadId }) {
     const typed = term.onData((data) => id && void api.terminalWrite(id, data).catch(reportError));
 
     const resize = new ResizeObserver(() => {
-      if (el.clientWidth === 0 || el.clientHeight === 0) return; // hidden behind another tab
+      if (el.clientWidth === 0 || el.clientHeight === 0) return; // hidden behind another tab or a collapsed column
       fit.fit();
-      if (id) void api.terminalResize(id, term.cols, term.rows).catch(reportError);
+      if (id && size() !== sent) {
+        sent = size();
+        void api.terminalResize(id, term.cols, term.rows).catch(reportError);
+      }
     });
     resize.observe(el);
     // The theme is a class on the app root: follow it.

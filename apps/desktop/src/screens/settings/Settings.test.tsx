@@ -18,7 +18,7 @@ async function open(tab: SettingsTab) {
   render(<SettingsScreen />);
   await act(async () => {});
 }
-afterEach(() => { cleanup(); demo.dispose(); });
+afterEach(() => { cleanup(); demo.dispose(); localStorage.clear(); });
 const btn = (name: string | RegExp) => screen.getByRole("button", { name });
 
 describe("providers", () => {
@@ -234,5 +234,18 @@ describe("data, appearance, about", () => {
     const update = vi.spyOn(demo, "updateSettings");
     fireEvent.click(await screen.findByRole("button", { name: "Escolher caminho" }));
     await waitFor(() => expect(update.mock.calls[0]?.[0].programPaths).toEqual({ gh: "/opt/gh" }));
+  });
+});
+
+describe("settings menu column", () => {
+  it("collapses from its header and comes back from the page header", async () => {
+    await open("data");
+    const nav = () => document.querySelector<HTMLElement>("[data-column='settings.nav']") as HTMLElement;
+    fireEvent.click(btn("Ocultar menu das configurações"));
+    expect(nav().hidden).toBe(true);
+    fireEvent.click(btn("Mostrar menu das configurações"));
+    expect(nav().hidden).toBe(false);
+    fireEvent.keyDown(screen.getByRole("separator", { name: "Redimensionar menu das configurações" }), { key: "ArrowLeft" });
+    expect(nav().style.getPropertyValue("--column-w")).toBe("232px");
   });
 });

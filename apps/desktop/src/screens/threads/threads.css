@@ -17,7 +17,7 @@
 .fx .tl-empty { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px dashed var(--line); border-radius: 10px; background: transparent; color: var(--mute); font-size: 13px; text-align: left; }
 
 /* view options */
-.vo { position: absolute; left: 296px; top: 14px; width: 240px; box-sizing: border-box; padding: 12px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); outline: 0; }
+.vo { position: absolute; left: 296px; top: 14px; /* left is set from the sidebar edge */ width: 240px; box-sizing: border-box; padding: 12px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--pane); outline: 0; }
 .vo fieldset { margin: 0; padding: 0; border: 0; }
 .vo fieldset:first-child { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .vo fieldset:last-child { padding-top: 10px; }
@@ -81,8 +81,9 @@
 .composer .perm { min-height: 32px; max-width: 190px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; padding: 0 6px; color: var(--mute); }
 
 /* panel */
-.panel { flex: 0 1 368px; min-width: 300px; box-sizing: border-box; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
-.tabs { display: flex; gap: 2px; padding: 12px 14px 8px; }
+.panel { box-sizing: border-box; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+.tabs-bar { display: flex; align-items: center; gap: 4px; padding-right: 10px; }
+.tabs { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 12px 4px 8px 14px; }
 .fx .tab { min-height: 34px; padding: 0 11px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 500; background: transparent; color: var(--mute); }
 .tab[aria-selected="true"] { background: var(--sel); color: var(--ink); }
 .tabpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }

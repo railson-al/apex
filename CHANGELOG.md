@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Every dropdown in the app now looks and works like the model picker: one popover with the picker's rows and tick, a list that opens above the button when there is no room below, and the keyboard of a native select (arrows, Home, End, Enter, Space, Escape, typing a few letters). Escape inside a dialog closes only the open menu.
+- The threads sidebar, the right-hand panel and the settings menu can be resized by dragging their edge (or with the arrow keys when focused; double click restores the width) and hidden with a button; Ctrl+B (Cmd+B on macOS) toggles the sidebar, except in the terminal, which keeps its own Ctrl+B. Width and state are remembered, and the chat never gets narrower than a usable minimum when the window is small.
 - Desktop app: Tauri shell with a frameless window, remembered window size, `.deb` and AppImage packages.
 - Closing the window while agents run keeps them going in the tray (the window and its browser are released); without agents the app quits. A second launch brings the window back.
 - System notifications, also while in the tray, when a plan is ready, a PR is open, a permission is needed, a task fails or review sends it back too many times.

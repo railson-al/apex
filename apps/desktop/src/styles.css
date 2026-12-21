@@ -64,7 +64,7 @@ a:hover { color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .rise, .slide, .spin { animation: none; }
-  .solid, .nav, .row, .ghost, .wc, .card, .pk-connect { transition: none; }
+  .solid, .nav, .row, .ghost, .wc, .card, .pk-connect, .column-handle::after { transition: none; }
 }
 
 /* ---- text helpers ---- */
@@ -93,8 +93,8 @@ a:hover { color: inherit; }
 .num { font-variant-numeric: tabular-nums; }
 
 /* ---- window frame ---- */
-.side { flex: 0 0 288px; min-width: 0; box-sizing: border-box; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 14px; }
-.side.cfg { flex-basis: 248px; gap: 16px; }
+.side { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 14px; }
+.side.cfg { gap: 16px; }
 .rail { flex: 0 0 68px; box-sizing: border-box; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
 .rail-mark { height: 36px; display: grid; place-items: center; font-size: 17px; font-weight: 600; }
 .rail-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
@@ -104,7 +104,7 @@ a:hover { color: inherit; }
 .mac-dots button { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 6px; background: var(--c3); }
 .brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 12px; }
 .brand { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
-.brand-only { padding: 0 12px; min-height: 32px; display: flex; align-items: center; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.brand-only { padding: 0 4px 0 12px; min-height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .tools { display: flex; gap: 2px; }
 .ibtn { width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; display: grid; place-items: center; padding: 0; flex: none; }
 .ibtn[aria-expanded="true"] { background: var(--sel); }
@@ -117,10 +117,26 @@ a:hover { color: inherit; }
 .top { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); min-height: 52px; box-sizing: border-box; }
 .top h1 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top .ctx { flex: 1; min-width: 0; font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.winbar { display: flex; justify-content: flex-end; padding: 8px 8px 0; min-height: 32px; }
+.winbar { display: flex; justify-content: flex-end; align-items: center; padding: 8px 8px 0; min-height: 32px; }
+.winbar > .ibtn { margin-right: auto; } /* the "show column" button sits at the left */
 .wc-group { display: flex; gap: 4px; flex: none; }
 .wc { width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; display: grid; place-items: center; padding: 0; }
 .split { flex: 1; min-height: 0; display: flex; }
+
+/* ---- side columns: width from --column-w, hidden when collapsed, a handle on the inner edge ---- */
+.column { position: relative; flex: 0 1 var(--column-w); min-width: var(--column-min, 0); display: flex; min-height: 0; }
+.column[hidden] { display: none; }
+.column > :not(.column-handle) { flex: 1 1 0; min-width: 0; }
+.column-handle { position: absolute; z-index: 2; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
+.fx .column-handle:focus-visible { outline: 0; } /* the accent line is its focus ring */
+/* With the column gone the main area is the first thing in the window: keep the frame's margin. */
+.column[hidden] + .main { margin-left: 8px; }
+.column-left > .column-handle { right: -3px; }
+.column-right > .column-handle { left: -2px; }
+.column-handle::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: transparent; transition: background-color .15s; }
+.column-handle:hover::after, .column-handle:focus-visible::after, .column[data-dragging] > .column-handle::after { background: var(--acc); }
+.column[data-dragging] { user-select: none; }
+.column[data-dragging] * { transition: none !important; }
 
 /* ---- controls ---- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box; white-space: nowrap; border: 1px solid var(--line); background: transparent; }

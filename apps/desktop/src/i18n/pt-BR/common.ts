@@ -121,6 +121,17 @@ export const common: Record<keyof typeof en, Msg> = {
   "dropdown.search": "Buscar",
   "dropdown.empty": "Nada encontrado",
 
+  "column.resize": "Redimensionar {name}",
+  "column.sidebar": "barra lateral",
+  "column.sidebar.hide": "Ocultar barra lateral",
+  "column.sidebar.show": "Mostrar barra lateral",
+  "column.panel": "painel lateral",
+  "column.panel.hide": "Ocultar painel lateral",
+  "column.panel.show": "Mostrar painel lateral",
+  "column.settings": "menu das configurações",
+  "column.settings.hide": "Ocultar menu das configurações",
+  "column.settings.show": "Mostrar menu das configurações",
+
   "pr.merged": "mesclado",
   "pr.open": "aberto há {ago}",
   "pr.draft": "rascunho há {ago}",

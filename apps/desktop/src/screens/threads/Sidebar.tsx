@@ -1,10 +1,12 @@
-import { memo, useRef } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../../api";
 import { AccountMark } from "../../components/AccountMark";
 import { useAppRoot } from "../../components/AppRoot";
 import { useFocusTrap } from "../../components/Dialog";
 import { Icon, type IconName } from "../../components/Icon";
+import { rootScale } from "../../components/placement";
+import { ColumnButton, type SideColumnState, shortcutLabel } from "../../components/SideColumn";
 import { selectionSummary } from "../../components/ModelPicker";
 import { StatusIcon } from "../../components/StatusIcon";
 import { DRAG, WindowControls } from "../../components/WindowControls";
@@ -68,16 +70,21 @@ const ThreadCard = memo(function ThreadCard({ thread, current, byStatus, project
   );
 });
 
-function ViewOptions({ onClose }: { onClose: () => void }) {
+/** `edge`: the sidebar. The popover opens beside it, wherever its width has been set. */
+function ViewOptions({ edge, onClose }: { edge: HTMLElement | null; onClose: () => void }) {
   const t = useT();
   const root = useAppRoot();
+  const [left, setLeft] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (edge) setLeft((edge.getBoundingClientRect().right - root.getBoundingClientRect().left) / rootScale(root) + 8);
+  }, [edge, root]);
   const settings = useSettings();
   const node = useRef<HTMLElement | null>(null);
   const onKeyDown = useFocusTrap(node, onClose);
   return createPortal(
     <div className="pk-layer">
       <button type="button" tabIndex={-1} className="pk-close" aria-label={t("threads.view.close")} onClick={onClose} />
-      <section ref={node} className="pop vo" role="dialog" aria-label={t("threads.view.title")} tabIndex={-1} onKeyDown={onKeyDown}>
+      <section ref={node} className="pop vo" style={{ left }} role="dialog" aria-label={t("threads.view.title")} tabIndex={-1} onKeyDown={onKeyDown}>
         <fieldset>
           <legend>{t("threads.view.groupBy")}</legend>
           {GROUPS.map((g) => (
@@ -108,6 +115,8 @@ function ViewOptions({ onClose }: { onClose: () => void }) {
 }
 
 type Props = {
+  /** Gives the sidebar its "hide" button. */
+  column?: SideColumnState;
   groups: readonly Group[];
   currentId: string | null;
   viewOpen: boolean;
@@ -116,14 +125,15 @@ type Props = {
   onNew: (projectId: string | null) => void;
 };
 
-export function Sidebar({ groups, currentId, viewOpen, onView, onOpen, onNew }: Props) {
+export function Sidebar({ column, groups, currentId, viewOpen, onView, onOpen, onNew }: Props) {
   const t = useT();
   const accounts = useAccounts();
   const { groupBy, cardFields } = useSettings();
   const byStatus = groupBy === "status";
   const projectName = (id: string) => getStore().projects.find((p) => p.id === id)?.name ?? "";
+  const [aside, setAside] = useState<HTMLElement | null>(null);
   return (
-    <aside className="side">
+    <aside ref={setAside} className="side">
       <WindowControls side="left" />
       <div className="brand-row" {...DRAG}>
         <span className="brand">{t("common.appName")}</span>
@@ -132,6 +142,7 @@ export function Sidebar({ groups, currentId, viewOpen, onView, onOpen, onNew }: 
             <Icon name="filter" />
           </button>
           <button type="button" className="ghost ibtn" aria-label={t("threads.new")} title={t("threads.new")} onClick={() => onNew(null)}><Icon name="plus" /></button>
+          {column && <ColumnButton column={column} action="hide" shortcut={shortcutLabel()} />}
         </span>
       </div>
       <nav className="nav-list" aria-label={t("threads.nav")}>
@@ -152,7 +163,7 @@ export function Sidebar({ groups, currentId, viewOpen, onView, onOpen, onNew }: 
         ))}
       </div>
       <button type="button" className="nav" onClick={() => nav.openSettings()}><Icon name="settings" />{t("common.settings")}</button>
-      {viewOpen && <ViewOptions onClose={() => onView(false)} />}
+      {viewOpen && <ViewOptions edge={aside} onClose={() => onView(false)} />}
     </aside>
   );
 }

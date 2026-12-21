@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useRef, useState } from "react";
 import { LazyTerminal } from "../../components/LazyTerminal";
+import { ColumnButton, type SideColumnState } from "../../components/SideColumn";
 import { useT } from "../../i18n";
 import type { ThreadId } from "../../types";
 import { FilesTab } from "./FilesTab";
@@ -9,10 +10,10 @@ import { PrTab } from "./PrTab";
 export const TABS = ["files", "git", "pr", "terminal"] as const;
 export type PanelTab = (typeof TABS)[number];
 
-type Props = { threadId: ThreadId; tab: PanelTab; onTab: (tab: PanelTab) => void };
+type Props = { column: SideColumnState; threadId: ThreadId; tab: PanelTab; onTab: (tab: PanelTab) => void };
 
 /** The right panel. Give it `key={threadId}`: its open folders and terminal belong to one thread. */
-export function Panel({ threadId, tab, onTab }: Props) {
+export function Panel({ column, threadId, tab, onTab }: Props) {
   const t = useT();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const seeded = useRef(false);
@@ -31,23 +32,26 @@ export function Panel({ threadId, tab, onTab }: Props) {
   };
   return (
     <section className="panel" aria-label={t("threads.panel")}>
-      <div role="tablist" className="tabs" aria-label={t("threads.panel")} onKeyDown={onKeyDown}>
-        {TABS.map((k) => (
-          <button
-            key={k}
-            ref={(el) => { tabs.current[k] = el; }}
-            type="button"
-            role="tab"
-            id={`tab-${k}`}
-            aria-selected={tab === k}
-            aria-controls={`tabpanel-${k}`}
-            tabIndex={tab === k ? 0 : -1}
-            className="ghost tab"
-            onClick={() => onTab(k)}
-          >
-            {t(`threads.tab.${k}`)}
-          </button>
-        ))}
+      <div className="tabs-bar">
+        <div role="tablist" className="tabs" aria-label={t("threads.panel")} onKeyDown={onKeyDown}>
+          {TABS.map((k) => (
+            <button
+              key={k}
+              ref={(el) => { tabs.current[k] = el; }}
+              type="button"
+              role="tab"
+              id={`tab-${k}`}
+              aria-selected={tab === k}
+              aria-controls={`tabpanel-${k}`}
+              tabIndex={tab === k ? 0 : -1}
+              className="ghost tab"
+              onClick={() => onTab(k)}
+            >
+              {t(`threads.tab.${k}`)}
+            </button>
+          ))}
+        </div>
+        <ColumnButton column={column} action="hide" />
       </div>
       {TABS.map((k) => {
         const live = k === "terminal" ? terminalUsed : tab === k;

@@ -121,6 +121,17 @@ export const common = {
   "dropdown.search": "Search",
   "dropdown.empty": "No match",
 
+  "column.resize": "Resize {name}",
+  "column.sidebar": "sidebar",
+  "column.sidebar.hide": "Hide sidebar",
+  "column.sidebar.show": "Show sidebar",
+  "column.panel": "side panel",
+  "column.panel.hide": "Hide side panel",
+  "column.panel.show": "Show side panel",
+  "column.settings": "settings menu",
+  "column.settings.hide": "Hide settings menu",
+  "column.settings.show": "Show settings menu",
+
   "pr.merged": "merged",
   "pr.open": "opened {ago} ago",
   "pr.draft": "draft, opened {ago} ago",
