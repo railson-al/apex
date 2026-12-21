@@ -5,7 +5,7 @@
 .bd-head > .col { gap: 4px; }
 .bd-head p { margin: 0; color: var(--mute); }
 .bd-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-.bd-tools select.ghost { padding: 0 10px; }
+.bd-tools .dd-btn.ghost { padding: 0 10px; }
 .bd-cols { flex: 1; min-height: 0; overflow-x: auto; padding: 0 24px 20px; display: grid; grid-template-columns: repeat(7, minmax(172px, 1fr)); gap: 10px; scrollbar-width: thin; scrollbar-color: var(--c4) transparent; }
 .bd-col { min-width: 0; min-height: 0; box-sizing: border-box; border-radius: 12px; background: var(--side); padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; }
 .bd-col.over { outline: 2px dashed var(--c3); outline-offset: -2px; }

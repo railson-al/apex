@@ -118,6 +118,9 @@ export const common: Record<keyof typeof en, Msg> = {
   "picker.appliesNextTasks": "Vale para as próximas tarefas",
   "picker.appliesThisTask": "Só nesta tarefa",
 
+  "dropdown.search": "Buscar",
+  "dropdown.empty": "Nada encontrado",
+
   "pr.merged": "mesclado",
   "pr.open": "aberto há {ago}",
   "pr.draft": "rascunho há {ago}",

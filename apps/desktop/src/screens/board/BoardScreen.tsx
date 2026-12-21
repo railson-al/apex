@@ -2,6 +2,7 @@ import { type DragEvent, useEffect, useState } from "react";
 import { api } from "../../api";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { Dropdown } from "../../components/Dropdown";
 import { Icon } from "../../components/Icon";
 import { AccountMark, AccountTag } from "../../components/AccountMark";
 import { ModelPicker, selectionAccount, selectionSummary } from "../../components/ModelPicker";
@@ -122,10 +123,13 @@ export function BoardScreen() {
             <p>{t("board.summary", { working: t("board.summary.working", { count: working }), waiting: t("board.summary.waiting", { count: waiting }) })}</p>
           </div>
           <div className="bd-tools">
-            <select className="btn ghost" aria-label={t("board.filter.label")} value={filter ?? ""} onChange={(e) => setFilter(e.target.value || null)}>
-              <option value="">{t("board.filter.all")}</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <Dropdown
+              className="btn ghost"
+              aria-label={t("board.filter.label")}
+              value={filter ?? ""}
+              options={[{ value: "", label: t("board.filter.all") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
+              onChange={(id) => setFilter(id || null)}
+            />
             <Button variant="solid" disabled={!ready} onClick={() => nav.setNewTask(true)}><Icon name="plus" />{t("board.new")}</Button>
           </div>
         </header>

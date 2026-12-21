@@ -6,6 +6,7 @@ import { Toaster } from "../../components/Toast";
 import { nav } from "../../nav";
 import { initStore } from "../../store";
 import { BoardScreen } from "./BoardScreen";
+import { choose } from "../../test/dropdown";
 
 let demo: DemoBackend;
 async function open(opts: { task?: string; newTask?: boolean; before?: (d: DemoBackend) => void } = {}) {
@@ -62,7 +63,7 @@ describe("board columns", () => {
 
   it("filters by project", async () => {
     await open();
-    fireEvent.change(screen.getByRole("combobox", { name: "Projeto" }), { target: { value: "app-mobile" } });
+    choose(screen.getByRole("combobox", { name: "Projeto" }), "app-mobile");
     expect(screen.queryByText("Cupom por categoria")).toBeNull();
     expect(screen.getByText("Tela de login lenta")).toBeTruthy();
   });
@@ -78,7 +79,7 @@ describe("board columns", () => {
     await pick();
     expect(update.mock.calls[0]?.[0]).toBeNull();
     expect(update.mock.calls[0]?.[1]?.stages.review?.selection).toMatchObject({ model: "sonnet" });
-    fireEvent.change(screen.getByRole("combobox", { name: "Projeto" }), { target: { value: "loja-web" } });
+    choose(screen.getByRole("combobox", { name: "Projeto" }), "loja-web");
     await pick();
     expect(update.mock.calls[1]?.[0]).toBe("loja-web");
   });
@@ -133,7 +134,7 @@ describe("moving tasks", () => {
   it("the Stage select in the side panel is the keyboard alternative", async () => {
     await open({ task: "cupom" });
     const move = vi.spyOn(demo, "moveTask");
-    fireEvent.change(screen.getByRole("combobox", { name: "Etapa" }), { target: { value: "implementation" } });
+    choose(screen.getByRole("combobox", { name: "Etapa" }), "Implementation");
     expect(move).toHaveBeenCalledWith("cupom", "implementation", undefined);
   });
 });

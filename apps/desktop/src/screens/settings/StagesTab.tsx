@@ -59,13 +59,10 @@ export function StagesTab() {
     <>
       <PageHead title={t("settings.tab.stages")} subtitle={t("settings.stages.subtitle")} />
       <div className="pick-top">
-        <label className="pick-top">
-          <span className="lbl">{t("settings.stages.project")}</span>
-          <select className="input" style={{ width: 220, flex: "none" }} value={projectId ?? ""} onChange={(e) => setProjectId(e.target.value || null)}>
-            <option value="">{t("board.filter.all")}</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
+        <div className="pick-top">
+          <label className="lbl" htmlFor="stages-project">{t("settings.stages.project")}</label>
+          <Select id="stages-project" width={220} value={projectId ?? ""} options={[{ value: "", label: t("board.filter.all") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]} onChange={(id) => setProjectId(id || null)} />
+        </div>
         {project && <span className="sub">{own ? t("settings.stages.own") : t("settings.stages.inherits")}</span>}
         {project && own && <Button compact onClick={() => void api.updateBoard(project.id, null).catch(reportError)}>{t("settings.stages.useDefault")}</Button>}
       </div>

@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { api } from "../../api";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { Dropdown } from "../../components/Dropdown";
 import { useAddProject } from "../../components/addProject";
 import { Icon } from "../../components/Icon";
 import { AccountMark } from "../../components/AccountMark";
@@ -13,7 +14,6 @@ import { reportError } from "../../toast";
 import type { AgentStage, Selection } from "../../types";
 import { AGENT_STAGES, sameSelection, stageSelection } from "./boardLogic";
 
-const ADD = "\u0000add";
 type Props = { projectId: string | null; onClose: () => void };
 
 export function NewTaskDialog({ projectId, onClose }: Props) {
@@ -56,13 +56,17 @@ export function NewTaskDialog({ projectId, onClose }: Props) {
         <h2 id="bd-new" className="h-dlg">{t("board.new.title")}</h2>
         <label className="field"><span className="lbl">{t("board.new.name")}</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <label className="field"><span className="lbl">{t("board.new.description")}</span><textarea className="input" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-        <label className="field">
-          <span className="lbl">{t("board.new.project")}</span>
-          <select className="input" value={project} onChange={(e) => { if (e.target.value === ADD) add.start(); else { setProject(e.target.value); setChosen({}); } }}>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            <option value={ADD}>{t("board.new.addProject")}</option>
-          </select>
-        </label>
+        <div className="field">
+          <label className="lbl" htmlFor="bd-new-project">{t("board.new.project")}</label>
+          <Dropdown
+            id="bd-new-project"
+            className="input"
+            value={project}
+            options={projects.map((p) => ({ value: p.id, label: p.name }))}
+            actions={[{ label: t("board.new.addProject"), icon: "plus", onSelect: add.start }]}
+            onChange={(id) => { setProject(id); setChosen({}); }}
+          />
+        </div>
         <fieldset className="fieldset">
           <legend>{t("board.new.models")}</legend>
           <div className="bd-fields">

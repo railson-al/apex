@@ -5,6 +5,7 @@ import { createDemoBackend, type DemoBackend } from "../../api/demo";
 import { nav, type SettingsTab } from "../../nav";
 import { initStore } from "../../store";
 import { SettingsScreen } from "./SettingsScreen";
+import { choose } from "../../test/dropdown";
 
 vi.mock("./native", () => ({ pickFile: async () => "/opt/gh", pickSavePath: async () => "/tmp/x.json", appVersion: async () => "0.1.0", openLogsFolder: async () => {} }));
 
@@ -128,7 +129,7 @@ describe("providers", () => {
 });
 
 describe("stages and models", () => {
-  const project = (id: string) => fireEvent.change(screen.getByRole("combobox", { name: "Projeto" }), { target: { value: id } });
+  const project = (name: string) => choose(screen.getByRole("combobox", { name: "Projeto" }), name);
 
   it("edits the default rules, then a project's own rules, and clears them with Usar o padrão", async () => {
     await open("stages");
@@ -139,7 +140,7 @@ describe("stages and models", () => {
     await act(async () => {});
     project("loja-web");
     expect(screen.queryByRole("button", { name: "Usar o padrão" })).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Voltas entre Review e Implementation" }), { target: { value: "5" } });
+    choose(screen.getByRole("combobox", { name: "Voltas entre Review e Implementation" }), "5 voltas");
     expect(update.mock.calls[1]?.[0]).toBe("loja-web");
     expect(update.mock.calls[1]?.[1]?.maxRounds).toBe(5);
     fireEvent.click(await screen.findByRole("button", { name: "Usar o padrão" }));
@@ -205,7 +206,7 @@ describe("data, appearance, about", () => {
     const update = vi.spyOn(demo, "updateSettings");
     fireEvent.click(btn("Escuro"));
     expect(update.mock.calls[0]?.[0].theme).toBe("dark");
-    fireEvent.change(screen.getByRole("combobox", { name: "Idioma" }), { target: { value: "en" } });
+    choose(screen.getByRole("combobox", { name: "Idioma" }), "English");
     expect(update.mock.calls[1]?.[0].language).toBe("en");
   });
 

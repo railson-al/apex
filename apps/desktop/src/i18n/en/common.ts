@@ -118,6 +118,9 @@ export const common = {
   "picker.appliesNextTasks": "Applies to the next tasks",
   "picker.appliesThisTask": "This task only",
 
+  "dropdown.search": "Search",
+  "dropdown.empty": "No match",
+
   "pr.merged": "merged",
   "pr.open": "opened {ago} ago",
   "pr.draft": "draft, opened {ago} ago",

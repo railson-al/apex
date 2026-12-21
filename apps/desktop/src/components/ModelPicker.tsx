@@ -6,6 +6,7 @@ import type { Account, AccountColor, ModelInfo, Selection } from "../types";
 import { AccountMark } from "./AccountMark";
 import { useAppRoot } from "./AppRoot";
 import { Icon } from "./Icon";
+import { placePopover } from "./placement";
 
 // ---- selection rules (pure, tested)
 const modelOf = (account: Account | undefined, id: string): ModelInfo | undefined => account?.models.find((m) => m.id === id);
@@ -74,25 +75,8 @@ function accountUse(t: T, a: Account): string {
 
 // ---- placement (the prototype's `lugar()`)
 const PANEL_HEIGHT_GUESS = 410;
-function place(anchor: HTMLElement | null, root: HTMLElement): CSSProperties {
-  if (!anchor) return { left: 12, top: "auto", bottom: 92, width: 540, maxHeight: 700 };
-  const a = anchor.getBoundingClientRect();
-  const z = root.getBoundingClientRect();
-  const width = root.offsetWidth || window.innerWidth;
-  const scale = z.width / (root.offsetWidth || z.width || 1) || 1; // the window may be zoomed
-  const W = Math.min(540, width - 24);
-  const H = root.offsetHeight || window.innerHeight;
-  const top = (a.top - z.top) / scale;
-  const bottom = (a.bottom - z.top) / scale;
-  const above = bottom + PANEL_HEIGHT_GUESS > H && top > H - bottom;
-  return {
-    left: Math.max(12, Math.min((a.left - z.left) / scale, width - W - 12)),
-    width: W,
-    top: above ? "auto" : bottom + 6,
-    bottom: above ? H - top + 6 : "auto",
-    maxHeight: (above ? top : H - bottom) - 18,
-  };
-}
+const place = (anchor: HTMLElement | null, root: HTMLElement): CSSProperties =>
+  placePopover(anchor, root, { width: 540, height: PANEL_HEIGHT_GUESS, fallback: { left: 12, top: "auto", bottom: 92, width: 540, maxHeight: 700 } });
 
 type Props = {
   /** Heading of the model column, also the dialog's name ("Modelo", "Reserva de Searching"). */

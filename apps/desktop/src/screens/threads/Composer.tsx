@@ -2,6 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { type KeyboardEvent, type Ref, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button";
+import { Dropdown } from "../../components/Dropdown";
 import { Icon } from "../../components/Icon";
 import { AccountMark } from "../../components/AccountMark";
 import { ModelPicker, selectionAccount, selectionLabel } from "../../components/ModelPicker";
@@ -139,17 +140,13 @@ export function Composer(p: Props) {
             <span className="mute">{label.extra}</span>
             <span className="chev"><Icon name="chevronDown" size={16} /></span>
           </button>
-          <select
+          <Dropdown
             className="ghost perm"
             aria-label={t("threads.composer.permission")}
             value={p.permission}
-            onChange={(e) => {
-              const next = PERMISSIONS.find((x) => x === e.target.value);
-              if (next) p.onPermission(next);
-            }}
-          >
-            {PERMISSIONS.map((x) => <option key={x} value={x}>{t(`permission.${x}`)}</option>)}
-          </select>
+            options={PERMISSIONS.map((x) => ({ value: x, label: t(`permission.${x}`) }))}
+            onChange={p.onPermission}
+          />
           <span className="grow" />
           {p.running ? (
             <Button compact onClick={p.onStop}><Icon name="stop" size={16} />{t("threads.composer.stop")}</Button>

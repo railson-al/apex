@@ -40,7 +40,6 @@ a:hover { color: inherit; }
 .fx button, .fx input, .fx select, .fx textarea { font: inherit; color: inherit; }
 .fx button, .fx select { cursor: pointer; }
 .fx button:disabled { cursor: default; opacity: .6; }
-.fx option { background: var(--pane); color: var(--ink); }
 .fx ::placeholder { color: var(--mute); opacity: 1; }
 .fx :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .fx .campo:focus-visible, .fx .input:focus-visible { outline-offset: -1px; }
@@ -179,6 +178,26 @@ textarea.input { padding: 10px 12px; resize: vertical; }
 .pk .use { font-size: 12px; color: var(--mute); }
 .pk .tick { display: inline-flex; color: var(--acc); }
 .pk-connect { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 9px; padding: 6px 10px; box-sizing: border-box; min-height: 34px; text-decoration: none; font-size: 13px; color: var(--mute); margin-top: auto; }
+/* ---- dropdown: the picker's surface, rows and tick, for one list ---- */
+.dd-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }
+.dd-btn.input { display: flex; }
+.dd-btn .dd-val { display: block; flex: 1 1 auto; }
+.dd-layer { z-index: 6; }
+.dd { display: flex; flex-direction: column; padding: 6px; overflow: hidden; }
+.dd-list { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-height: 0; }
+.dd-search { padding: 0 0 6px; }
+.dd-search .input { min-height: 36px; border-radius: 9px; background: transparent; }
+.dd-search .input::-webkit-search-cancel-button { display: none; }
+.pk .dd-opt { min-height: 36px; cursor: pointer; flex: none; }
+.pk .dd-opt.two { min-height: 46px; }
+.pk .dd-opt[aria-selected="true"] { background: var(--sel); }
+.pk .dd-opt.act { background-color: var(--hover) !important; }
+.pk .dd-opt[aria-disabled="true"] { opacity: .5; cursor: default; }
+.pk .dd-opt[aria-disabled="true"]:hover { background-color: transparent !important; }
+.pk .dd-opt.act-row { font-size: 13px; color: var(--mute); }
+.pk .dd-opt.long { content-visibility: auto; contain-intrinsic-size: auto 36px; }
+.dd-rule { flex: none; margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
+.dd-empty { padding: 10px; font-size: 13px; color: var(--mute); }
 .pk-foot { border-top: 1px solid var(--line); padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
 .pk-foot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--mute); }
 .pk-foot-head h2 { padding: 0; }

@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { api } from "../../api";
 import { Button } from "../../components/Button";
-import { Icon } from "../../components/Icon";
+import { Dropdown } from "../../components/Dropdown";
 import { selectAccount } from "../../components/ModelPicker";
 import { TrustDialog } from "../../components/TrustDialog";
 import { useAddProject } from "../../components/addProject";
@@ -13,7 +13,6 @@ import { reportError } from "../../toast";
 import type { Permission, Project, Selection, ThreadId } from "../../types";
 import { Composer, clearDraft, setDraft } from "./Composer";
 
-const ADD = "\u0000add";
 const SLOT = "\u0000";
 
 /** "What shall we do in {project}?", with the project as given (plain text or a select). */
@@ -93,17 +92,15 @@ export function NewThread({ projectId, onProject, onCreated }: Props) {
         <>
           <EmptyHeading
             project={
-              <span className="proj-pick">
-                <select
-                  aria-label={t("threads.project")}
-                  value={project.id}
-                  onChange={(e) => (e.target.value === ADD ? add.start() : onProject(e.target.value))}
-                >
-                  {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  <option value={ADD}>{t("threads.addProject")}…</option>
-                </select>
-                <Icon name="chevronDown" size={20} />
-              </span>
+              <Dropdown
+                className="proj-pick"
+                chevron={20}
+                aria-label={t("threads.project")}
+                value={project.id}
+                options={projects.map((p) => ({ value: p.id, label: p.name }))}
+                actions={[{ label: `${t("threads.addProject")}…`, icon: "plus", onSelect: add.start }]}
+                onChange={onProject}
+              />
             }
           />
           {blocked && (

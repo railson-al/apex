@@ -9,6 +9,7 @@ import { fakeBackend } from "../../test/fakeBackend";
 import type { Item, ItemBody } from "../../types";
 import * as md from "./markdown";
 import { ThreadsScreen } from "./ThreadsScreen";
+import { choose } from "../../test/dropdown";
 
 const pickDirectory = vi.fn();
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: (...a: unknown[]) => pickDirectory(...a) }));
@@ -206,7 +207,7 @@ describe("composer", () => {
   it("saves the permission and the model chip reads the thread's selection", async () => {
     const { backend } = await mount("filtro");
     const set = vi.spyOn(backend, "setThreadPermission");
-    fireEvent.change(screen.getByRole("combobox", { name: "Permissão" }), { target: { value: "chat_only" } });
+    choose(screen.getByRole("combobox", { name: "Permissão" }), "Só conversa");
     expect(set).toHaveBeenCalledWith("filtro", "chat_only");
     expect(screen.getByRole("button", { name: "Modelo, conta e raciocínio" }).textContent).toContain("Opus 5.5");
   });
@@ -246,11 +247,11 @@ describe("new thread", () => {
     const trust = vi.spyOn(backend, "trustProject");
     fireEvent.click(screen.getByRole("button", { name: "Nova thread" }));
     expect(screen.getByRole("heading", { level: 2, name: /O que vamos fazer em/ })).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Projeto" }), { target: { value: "\u0000add" } });
+    choose(screen.getByRole("combobox", { name: "Projeto" }), /Adicionar projeto/);
     const dialog = await screen.findByRole("dialog", { name: /Confiar em novo/ });
     fireEvent.click(within(dialog).getByRole("button", { name: "Confiar e abrir" }));
     await waitFor(() => expect(trust).toHaveBeenCalled());
-    await waitFor(() => expect((screen.getByRole("combobox", { name: "Projeto" }) as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("novo"));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Projeto" }).textContent).toBe("novo"));
     expect(create).not.toHaveBeenCalled();
     type("Primeira mensagem");
     fireEvent.keyDown(box(), { key: "Enter" });
@@ -265,7 +266,7 @@ describe("new thread", () => {
     const { backend } = await mount("pix", { live: true });
     const create = vi.spyOn(backend, "createThread");
     fireEvent.click(screen.getByRole("button", { name: "Nova thread" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Projeto" }), { target: { value: "\u0000add" } });
+    choose(screen.getByRole("combobox", { name: "Projeto" }), /Adicionar projeto/);
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }));
     type("quero isso");
     fireEvent.keyDown(box(), { key: "Enter" });
@@ -313,7 +314,7 @@ describe("new thread", () => {
     const { backend } = await mount("pix", { live: true });
     await act(async () => void (await backend.addProject("/home/dev/vazio")));
     fireEvent.click(within(screen.getByRole("complementary")).getAllByRole("button", { name: "Nova thread" }).at(-1) as HTMLElement);
-    expect((screen.getByRole("combobox", { name: "Projeto" }) as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("vazio");
+    expect(screen.getByRole("combobox", { name: "Projeto" }).textContent).toBe("vazio");
   });
 });
 
