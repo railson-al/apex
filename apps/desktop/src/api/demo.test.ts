@@ -19,7 +19,7 @@ describe("demo backend", () => {
     expect(s.threads).toHaveLength(13); // the 11 threads of the sidebar plus 2 backlog tasks
     expect(s.threads.filter((t) => t.stage !== null && t.pr?.state !== "merged")).toHaveLength(12); // the board
     expect(s.threads.find((t) => t.id === "login")?.pr?.number).toBe(184);
-    expect(s.board?.stages.searching?.reserve?.model).toBe("pro");
+    expect(s.board?.stages.searching?.reserve?.model).toBe("astra");
     expect(s.settings.language).toBe("pt-BR");
   });
 

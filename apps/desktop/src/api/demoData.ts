@@ -27,8 +27,8 @@ import type {
 const MIN = 60_000;
 export const sel = (accountId: string, model: string, effort: string | null): Selection => ({ accountId, model, effort });
 
-// ---- accounts. Only two providers exist in v1, so the prototype's Gemini and DeepSeek accounts
-// are a Claude and a Codex account that carry those models, to keep every row of the picker.
+// ---- accounts. The API-key accounts carry models whose levels differ from the subscriptions'
+// so the picker's level fallback can be seen in the demo.
 const N5 = ["low", "medium", "high", "xhigh", "max"];
 const m = (id: string, name: string, description: string, efforts: string[], defaultEffort: string): ModelInfo => ({
   id, name, description, efforts, defaultEffort,
@@ -45,14 +45,14 @@ const CHATGPT = [
   m("terra", "GPT-6.1 Terra", "Rápido, bom com texto e telas", N5, "medium"),
   m("luna", "GPT-6 Luna", "Tarefas repetidas e bem definidas", N5, "high"),
 ];
-const GEMINI = [
-  m("neon", "Gemini Neon", "Código complexo, com resposta rápida", ["low", "medium", "high", "xhigh"], "high"),
-  m("carbon", "Gemini Carbon", "Raciocínio mais forte, para código difícil", ["low", "medium", "high"], "medium"),
-  m("helium", "Gemini Helium", "Muitas tarefas em paralelo", ["minimal", "low", "medium", "high", "xhigh"], "high"),
+const CLAUDE_KEY = [
+  m("opus", "Opus 5.5", "Programação e tarefas de várias etapas", ["low", "medium", "high", "xhigh"], "high"),
+  m("sonnet", "Sonnet 5.5", "Tarefas leves e bem definidas", ["low", "medium", "high"], "medium"),
+  m("haiku", "Haiku 5.5", "O mais rápido, para tarefas simples", ["minimal", "low", "medium", "high", "xhigh"], "high"),
 ];
-const DEEPSEEK = [
-  m("pro", "DeepSeek V4 Pro", "O modelo maior, para código", ["low", "high", "max"], "high"),
-  m("flash", "DeepSeek V4.1 Flash", "Mais rápido e barato", ["low", "high", "max"], "high"),
+const CHATGPT_KEY = [
+  m("astra", "GPT-6.3 Astra", "Trabalho difícil, de ponta a ponta", ["low", "high", "max"], "high"),
+  m("terra", "GPT-6.1 Terra", "Rápido, bom com texto e telas", ["low", "high", "max"], "high"),
 ];
 export const MODELS_BY_PROVIDER = { claude: CLAUDE, codex: CHATGPT } as const;
 
@@ -65,8 +65,8 @@ export const accounts = (): Account[] => [
   acct("cp", "claude", "subscription", "Pessoal", 1, 0, CLAUDE, { email: "ana@example.com", plan: "pro", color: "teal" }),
   acct("ct", "claude", "subscription", "Trabalho", 2, 1, CLAUDE, { email: "ana.souza@example.org", plan: "max", color: "purple" }),
   acct("gp", "codex", "subscription", "Pessoal", 1, 1, CHATGPT, { email: "ana@example.com", plan: "plus", color: "orange" }),
-  acct("gm", "claude", "api_key", "Chave de API", 1, 1, GEMINI),
-  acct("ds", "codex", "api_key", "Chave de API", 1, 0, DEEPSEEK),
+  acct("gm", "claude", "api_key", "Chave de API", 1, 1, CLAUDE_KEY),
+  acct("ds", "codex", "api_key", "Chave de API", 1, 0, CHATGPT_KEY),
 ];
 
 export const projects = (): Project[] =>
@@ -88,9 +88,9 @@ export const branches = (projectId: string): Branches => {
 
 export const board = (): BoardConfig => ({
   stages: {
-    searching: { selection: sel("gp", "sol", "medium"), reserve: sel("ds", "pro", "high") },
+    searching: { selection: sel("gp", "sol", "medium"), reserve: sel("ds", "astra", "high") },
     planning: { selection: sel("cp", "opus", "high"), reserve: sel("ct", "opus", "high") },
-    implementation: { selection: sel("gm", "neon", "high"), reserve: sel("ct", "sonnet", "medium") },
+    implementation: { selection: sel("gm", "opus", "high"), reserve: sel("ct", "sonnet", "medium") },
     review: { selection: sel("ct", "opus", "medium"), reserve: null },
   },
   approvePlan: true,
@@ -183,14 +183,14 @@ const REVIEW_LOGIN: ReviewReport = {
 const SPECS: Spec[] = [
   { id: "csv", project: "loja-web", title: "Exportar pedidos em CSV", description: "A loja precisa baixar os pedidos do mês em uma planilha.", status: "queued", note: { type: "none" }, sel: sel("cp", "opus", "medium"), stage: "backlog", age: 9 * 86_400_000 },
   { id: "offline", project: "app-mobile", title: "Abrir pedidos sem internet", description: "Guardar os últimos pedidos no aparelho para consulta sem conexão.", status: "queued", note: { type: "none" }, sel: sel("cp", "opus", "medium"), stage: "backlog", age: 8 * 86_400_000 },
-  { id: "pix", project: "loja-web", title: "Checkout com Pix", description: "Adicionar Pix no checkout, com QR code que expira em 15 minutos e confirmação pelo webhook.", status: "running", note: work("edit", "a tela do QR code"), sel: sel("gm", "neon", "high"), stage: "implementation", branch: "apex/checkout-pix", age: 50 * MIN },
+  { id: "pix", project: "loja-web", title: "Checkout com Pix", description: "Adicionar Pix no checkout, com QR code que expira em 15 minutos e confirmação pelo webhook.", status: "running", note: work("edit", "a tela do QR code"), sel: sel("gm", "opus", "high"), stage: "implementation", branch: "apex/checkout-pix", age: 50 * MIN },
   { id: "filtro", project: "loja-web", title: "Filtro de preço na busca", description: "Filtrar a busca por faixa de preço, sem deixar a página mais lenta.", status: "needs_you", note: { type: "plan_ready" }, sel: sel("cp", "opus", "high"), stage: "planning", branch: "apex/filtro-preco", plan: PLAN_FILTRO, research: "O índice de produtos já guarda o preço. Não precisa de consulta nova ao banco, só de mais um filtro na que já existe.", age: 40 * MIN },
   { id: "cupom", project: "loja-web", title: "Cupom por categoria", description: "O cupom precisa valer só para algumas categorias.", status: "running", note: work("read", "as regras de desconto"), sel: sel("gp", "sol", "medium"), stage: "searching", branch: "apex/cupom-categoria", age: 20 * MIN },
   { id: "next", project: "loja-web", title: "Atualizar Next.js", description: "Atualizar o Next.js para a versão estável mais recente.", status: "done", note: { type: "pr_merged", number: 181 }, sel: sel("cp", "sonnet", "medium"), stage: "done", age: 3 * 86_400_000 },
   { id: "limite", project: "api-pagamentos", title: "Limite de tentativas no cartão", description: "Bloquear o cartão depois de 5 tentativas recusadas em 10 minutos.", status: "running", note: work(null), sel: sel("ct", "opus", "high"), stage: "planning", branch: "apex/limite-cartao", age: 15 * MIN },
   { id: "webhook", project: "api-pagamentos", title: "Webhook de estorno duplicado", description: "Alguns estornos entram duas vezes. A primeira revisão achou um caso sem teste e devolveu para Implementation.", status: "running", note: work(null), sel: sel("ct", "opus", "medium"), stage: "review", branch: "apex/estorno-duplicado", rounds: 1, age: 3 * 3_600_000 },
   { id: "bancos", project: "api-pagamentos", title: "Integração com bancos (Pluggy)", description: "Conectar as contas dos clientes pelo Pluggy e sincronizar os extratos.", status: "needs_you", note: { type: "too_many_rounds", rounds: 3 }, sel: sel("ct", "opus", "medium"), stage: "review", branch: "apex/integracao-bancos", rounds: 3, review: REVIEW_BANCOS, age: 70 * MIN },
-  { id: "repasse", project: "api-pagamentos", title: "Renomear tabela de repasses", description: "Renomear a tabela repasse para transferencia. Parou porque a view relatorio_mensal depende dela.", status: "failed", note: { type: "failed", message: "A migração não rodou" }, sel: sel("gm", "neon", "high"), stage: "implementation", branch: "apex/renomear-repasses", age: 2 * 3_600_000 },
+  { id: "repasse", project: "api-pagamentos", title: "Renomear tabela de repasses", description: "Renomear a tabela repasse para transferencia. Parou porque a view relatorio_mensal depende dela.", status: "failed", note: { type: "failed", message: "A migração não rodou" }, sel: sel("gm", "opus", "high"), stage: "implementation", branch: "apex/renomear-repasses", age: 2 * 3_600_000 },
   { id: "boleto", project: "api-pagamentos", title: "Testes do módulo de boletos", description: "Escrever os testes que faltam no módulo de boletos.", status: "queued", note: { type: "waiting_account", account_id: "gp", resets_at: null }, sel: sel("gp", "sol", "medium"), stage: "todo", age: 30 * MIN },
   { id: "login", project: "app-mobile", title: "Tela de login lenta", description: "O app carregava a lista inteira de países antes de desenhar a tela. Agora ela só carrega quando a pessoa toca no campo de telefone.", status: "needs_you", note: { type: "pr_open", number: 184 }, sel: sel("cp", "opus", "medium"), stage: "done", branch: "apex/login-lento", review: REVIEW_LOGIN, age: 25 * MIN },
   { id: "notif", project: "app-mobile", title: "Notificação de entrega", description: "Avisar o cliente quando o pedido sair para entrega.", status: "queued", note: { type: "in_queue", position: 2 }, sel: sel("gp", "sol", "medium"), stage: "todo", age: 10 * MIN },

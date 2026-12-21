@@ -151,7 +151,7 @@ describe("stages and models", () => {
   it("a reserve can be set to Esperar", async () => {
     await open("stages");
     const update = vi.spyOn(demo, "updateBoard");
-    expect(screen.getByRole("button", { name: "Reserva de Searching" }).textContent).toContain("DeepSeek V4 Pro");
+    expect(screen.getByRole("button", { name: "Reserva de Searching" }).textContent).toContain("GPT-6.3 Astra");
     fireEvent.click(screen.getByRole("button", { name: "Reserva de Searching" }));
     const picker = await screen.findByRole("dialog", { name: "Reserva de Searching" });
     fireEvent.click(within(picker).getByRole("button", { name: /Esperar/ }));

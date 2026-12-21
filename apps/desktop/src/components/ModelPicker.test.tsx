@@ -45,18 +45,18 @@ describe("ModelPicker", () => {
   });
 
   it("a level the new model does not offer falls back to that model's default", () => {
-    // Gemini Neon offers low..xhigh, not max; DeepSeek Pro offers low, high, max.
-    const neon = accounts.find((a) => a.id === "gm")?.models.find((m) => m.id === "neon");
-    const pro = accounts.find((a) => a.id === "ds")?.models.find((m) => m.id === "pro");
-    expect(selectModel(sel("gm", "carbon", "medium"), neon ?? never())).toEqual(sel("gm", "neon", "medium"));
-    expect(selectModel(sel("ds", "flash", "max"), pro ?? never())).toEqual(sel("ds", "pro", "max"));
-    expect(selectModel(sel("gm", "helium", "minimal"), neon ?? never())).toEqual(sel("gm", "neon", "high"));
+    // Opus on the key account offers low..xhigh, not max; Astra offers low, high, max.
+    const opus = accounts.find((a) => a.id === "gm")?.models.find((m) => m.id === "opus");
+    const astra = accounts.find((a) => a.id === "ds")?.models.find((m) => m.id === "astra");
+    expect(selectModel(sel("gm", "sonnet", "medium"), opus ?? never())).toEqual(sel("gm", "opus", "medium"));
+    expect(selectModel(sel("ds", "terra", "max"), astra ?? never())).toEqual(sel("ds", "astra", "max"));
+    expect(selectModel(sel("gm", "haiku", "minimal"), opus ?? never())).toEqual(sel("gm", "opus", "high"));
   });
 
   it("choosing a model in the list applies the rule", () => {
-    const { onChange, dialog } = open(sel("gm", "neon", "xhigh"));
-    fireEvent.click(within(dialog).getByRole("button", { name: /^Gemini Carbon/ }));
-    expect(onChange).toHaveBeenCalledWith(sel("gm", "carbon", "medium")); // carbon has no xhigh
+    const { onChange, dialog } = open(sel("gm", "opus", "xhigh"));
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Sonnet 5.5/ }));
+    expect(onChange).toHaveBeenCalledWith(sel("gm", "sonnet", "medium")); // sonnet has no xhigh
   });
 
   it("choosing a level keeps account and model", () => {
